@@ -1,6 +1,6 @@
 # Plumb — spec
 
-Domain: useplumb.io (bought by Subomi 29 Oct). App + API on the same origin (Vercel), mail from a subdomain.
+Domain: plumbcompliance.com (bought by Subomi 30 Oct; useplumb.io dropped). App + API on the same origin (Vercel), mail from a subdomain.
 
 Plumb keeps the compliance record for the one-to-five person SEC- or state-registered investment
 adviser (RIA), where the owner is also the Chief Compliance Officer. Plumb means true, exactly
