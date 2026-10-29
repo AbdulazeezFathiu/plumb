@@ -1,0 +1,385 @@
+"""Crawl up to N pages of an adviser's website and run the text detectors on each.
+
+SSRF note: this module only validates the scheme. Private-address checks live in the API layer
+(app/netguard.py), which must vet the URL before calling scan_site. Callers that need politeness
+(robots.txt, rate limits) pass their own `fetch`.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import re
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Awaitable, Callable
+from urllib.parse import urldefrag, urlparse
+
+from .catalog import make_finding, sort_findings
+from .htmltext import Extracted, extract
+from .models import Finding, ScanResult
+from .text import review_text
+
+MAX_BYTES = 2 * 1024 * 1024
+TIMEOUT = 15.0
+UA = "Mozilla/5.0 (compatible; PlumbCheck/0.1; website compliance check)"
+THIN_TEXT_CHARS = 400  # below this across all pages we do not judge site-level absences
+
+
+@dataclass
+class FetchResult:
+    url: str  # final URL after redirects
+    status: int
+    content_type: str
+    text: str
+
+
+Fetch = Callable[[str], Awaitable[FetchResult]]
+
+# ---------------------------------------------------------------------------------- URLs
+
+_MULTI_SUFFIX = {
+    "co.uk", "org.uk", "ac.uk", "gov.uk", "com.au", "net.au", "org.au", "co.nz", "co.jp", "com.br", "com.mx",
+    "co.za", "com.sg", "com.hk", "co.in", "us.com",
+}
+
+
+def registrable_domain(host: str) -> str:
+    host = (host or "").lower().strip(".")
+    if host.startswith("www."):
+        host = host[4:]
+    parts = host.split(".")
+    if len(parts) >= 3 and ".".join(parts[-2:]) in _MULTI_SUFFIX:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def normalize_start_url(url: str) -> str:
+    url = (url or "").strip()
+    if not url:
+        raise ValueError("empty url")
+    if "://" not in url:
+        url = "https://" + url
+    p = urlparse(url)
+    if p.scheme.lower() not in ("http", "https"):
+        raise ValueError("only http(s) URLs can be scanned")
+    if not p.hostname:
+        raise ValueError("url has no host")
+    return p._replace(scheme=p.scheme.lower(), netloc=p.netloc.lower(), fragment="").geturl()
+
+
+_PRIORITY = [
+    (re.compile(r"form[\s_-]?crs|relationship[\s_-]?summary|\bcrs\b|adv|disclos|legal|important[\s_-]?info", re.I), 9),
+    (re.compile(r"testimonial|review|what[\s_-]?clients|kind[\s_-]?words", re.I), 8),
+    (re.compile(r"award|recognition|accolade|press|media|in[\s_-]?the[\s_-]?news|honou?r", re.I), 7),
+    (re.compile(r"performance|results|returns|track[\s_-]?record|strateg|portfolio", re.I), 6),
+    (re.compile(r"about|team|who[\s_-]?we[\s_-]?are|our[\s_-]?story|people|founder|meet", re.I), 5),
+    (re.compile(r"services|what[\s_-]?we[\s_-]?do|how[\s_-]?we|approach|process|fees|pricing|planning|wealth", re.I), 4),
+]
+_NOT_PAGES = re.compile(
+    r"\.(?:pdf|jpe?g|png|gif|webp|svg|zip|docx?|xlsx?|pptx?|mp4|mp3|mov|ics|xml|rss|css|js|json)(?:$|\?)|"
+    r"/wp-admin|/wp-login|/login|/sign-?in|/cart|/feed/?$|/tag/|/category/|/author/|/page/\d|\?replytocom|/wp-json|"
+    r"/cdn-cgi/|calendly|/blog/.+|/news/.+|/insights?/.+|/articles?/.+|/podcast|/events?/.+|/\d{4}/\d{2}/",
+    re.I,
+)
+
+
+def _score(link_url: str, link_text: str) -> int:
+    hay = f"{urlparse(link_url).path} {link_text}"
+    best = 0
+    for pat, sc in _PRIORITY:
+        if pat.search(hay):
+            best = max(best, sc)
+    return best
+
+
+_CRS_TEXT = re.compile(r"form\s*crs|client\s+relationship\s+summary|relationship\s+summary|\bcrs\b|adv\s*part\s*3|part\s*3\s*(?:of\s*)?(?:form\s*)?adv", re.I)
+_CRS_HREF = re.compile(r"(?<![a-z])crs(?![a-z])|relationship[-_ ]?summary|adv[-_ ]?part[-_ ]?3|form[-_ ]?adv[-_ ]?3|reports\.adviserinfo\.sec\.gov/crs", re.I)
+_ADV_TEXT = re.compile(r"\badv\b|brochure|part\s*2|adviserinfo|iapd|investment adviser public disclosure|firm\s+disclosure", re.I)
+_ADV_HREF = re.compile(r"adviserinfo\.sec\.gov|reports\.adviserinfo|adv[-_ ]?part[-_ ]?2|part[-_ ]?2a|form[-_ ]?adv|(?<![a-z])adv(?:[-_.]|$)|brochure|iapd", re.I)
+_EMAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,24}\b")
+_BAD_EMAIL = re.compile(
+    r"\.(?:png|jpe?g|gif|webp|svg)$|@(?:example|domain|email|yourdomain|sentry|wixpress|sentry-next|"
+    r"[a-z0-9-]*\.?ingest)\.|^(?:name|user|your|you|email|john\.?doe|jane\.?doe)@|u00",
+    re.I,
+)
+_OWNER = re.compile(
+    r"([A-Z][a-z]+(?:\s+[A-Z]\.)?\s+[A-Z][a-zA-Z'\-]+)(?:,\s*(?:[A-Z][A-Za-z]{1,6}®?,?\s*){0,4})?\s*[\n,|–—-]\s*"
+    r"(?:\w+\s+){0,2}(?:Founder|Owner|President|Principal|CEO|Managing (?:Partner|Director|Member)|Chief Compliance Officer)",
+)
+
+
+_LEGAL_PATH = re.compile(r"terms|tos\b|privacy|legal|disclos|disclaimer|policy|policies|form-?crs|/adv(?:[-_/]|$)|compliance|regulatory", re.I)
+
+
+def _is_crs_link(href: str, text: str) -> bool:
+    if _CRS_TEXT.search(text or ""):
+        return True
+    return bool(_CRS_HREF.search(urlparse(href).path + "?" + urlparse(href).query)) or "reports.adviserinfo.sec.gov/crs" in href.lower()
+
+
+def _is_adv_link(href: str, text: str) -> bool:
+    return bool(_ADV_TEXT.search(text or "")) or bool(_ADV_HREF.search(href or ""))
+
+
+def _clean_title_firm(title: str, og: str) -> str | None:
+    if og and 2 <= len(og) <= 80:
+        return og.strip()
+    if not title:
+        return None
+    parts = [p.strip() for p in re.split(r"\s+[|\-–—:•·]\s+", title) if p.strip()]
+    generic = re.compile(r"^(?:home|homepage|welcome|about(?: us)?|index|contact)$", re.I)
+    parts = [p for p in parts if not generic.match(p)]
+    if not parts:
+        return None
+    firmish = [p for p in parts if re.search(r"wealth|capital|advis|financial|partners|management|planning|investment|group|llc|inc", p, re.I)]
+    pick = firmish[0] if firmish else min(parts, key=len)
+    return pick[:80]
+
+
+# ---------------------------------------------------------------------------------- fetch
+
+
+async def default_fetch_factory():
+    import httpx
+
+    client = httpx.AsyncClient(
+        follow_redirects=True,
+        timeout=httpx.Timeout(TIMEOUT, connect=10.0),
+        headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"},
+        max_redirects=6,
+    )
+
+    async def fetch(url: str) -> FetchResult:
+        async with client.stream("GET", url) as r:
+            ctype = r.headers.get("content-type", "")
+            buf = bytearray()
+            if "html" in ctype.lower() or not ctype:
+                async for chunk in r.aiter_bytes():
+                    buf.extend(chunk)
+                    if len(buf) >= MAX_BYTES:
+                        break
+            enc = r.encoding or "utf-8"
+            try:
+                text = bytes(buf[:MAX_BYTES]).decode(enc, errors="replace")
+            except LookupError:
+                text = bytes(buf[:MAX_BYTES]).decode("utf-8", errors="replace")
+            return FetchResult(str(r.url), r.status_code, ctype, text)
+
+    return client, fetch
+
+
+# ---------------------------------------------------------------------------------- scan
+
+
+async def scan_site(
+    url: str,
+    max_pages: int = 8,
+    *,
+    fetch: Fetch | None = None,
+    use_llm: bool | None = None,
+    concurrency: int = 4,
+) -> ScanResult:
+    """Crawl up to max_pages same-site HTML pages starting at url and review them."""
+    start = normalize_start_url(url)
+    scanned_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    result = ScanResult(url=start, scanned_at=scanned_at)
+    client = None
+    if fetch is None:
+        client, fetch = await default_fetch_factory()
+    try:
+        await _crawl(start, max(1, max_pages), fetch, result, concurrency)
+    finally:
+        if client is not None:
+            await client.aclose()
+    if use_llm is None:
+        use_llm = bool(os.environ.get("ANTHROPIC_API_KEY"))
+    if use_llm and result.findings is not None and getattr(result, "_texts", None):
+        from . import llm
+
+        result.findings = await llm.review_site(result._texts, result.findings)  # type: ignore[attr-defined]
+        result.llm_used = True
+    if hasattr(result, "_texts"):
+        del result._texts  # type: ignore[attr-defined]
+    return result
+
+
+async def _crawl(start: str, max_pages: int, fetch: Fetch, result: ScanResult, concurrency: int) -> None:
+    site = registrable_domain(urlparse(start).hostname or "")
+    seen: set[str] = set()
+    pages: list[tuple[str, Extracted]] = []
+    all_links: list[tuple[str, str, str]] = []  # (href, text, page)
+    candidates: dict[str, tuple[int, str]] = {}  # url -> (score, link text)
+    sem = asyncio.Semaphore(max(1, concurrency))
+
+    def norm(u: str) -> str:
+        u = urldefrag(u)[0]
+        p = urlparse(u)
+        path = p.path or "/"
+        if path != "/" and path.endswith("/"):
+            path = path[:-1]
+        host = (p.hostname or "").lower()
+        if host.startswith("www."):
+            host = host[4:]
+        return f"{host}{path}?{p.query}" if p.query else f"{host}{path}"
+
+    async def get(u: str) -> tuple[str, FetchResult | None, str | None]:
+        async with sem:
+            try:
+                return u, await fetch(u), None
+            except Exception as e:  # network errors are reported per page
+                return u, None, f"{type(e).__name__}: {e}"[:200]
+
+    # homepage first (follow its redirect to learn the canonical host)
+    _, home, err = await get(start)
+    seen.add(norm(start))
+    if home is None or home.status >= 400 or "html" not in (home.content_type or "html").lower():
+        result.pages.append({"url": start, "title": "", "status": home.status if home else 0})
+        if home is not None and home.status in (403, 503) and re.search(r"just a moment|cf-chl|captcha|attention required", home.text[:5000], re.I):
+            result.error = f"blocked by bot protection (HTTP {home.status})"
+        else:
+            result.error = err or (f"HTTP {home.status}" if home else "fetch failed")
+        return
+    if re.search(r"/(?:login|log-in|signin|sign-in|usersecurity|auth)\b", urlparse(home.url).path, re.I):
+        result.pages.append({"url": home.url, "title": "", "status": home.status})
+        result.error = "the address leads to a login page, not a public website"
+        return
+    final_site = registrable_domain(urlparse(home.url).hostname or "")
+    allowed = {site, final_site}
+    seen.add(norm(home.url))
+
+    def ingest(fr: FetchResult) -> Extracted:
+        ex = extract(fr.text, fr.url)
+        pages.append((fr.url, ex))
+        result.pages.append({"url": fr.url, "title": ex.title, "status": fr.status})
+        for ln in ex.links:
+            all_links.append((ln.href, ln.text, fr.url))
+            p = urlparse(ln.href)
+            if p.scheme not in ("http", "https") or registrable_domain(p.hostname or "") not in allowed:
+                continue
+            if _NOT_PAGES.search(ln.href):
+                continue
+            n = norm(ln.href)
+            if n in seen:
+                continue
+            sc = _score(ln.href, ln.text)
+            if n not in candidates or candidates[n][0] < sc:
+                candidates[n] = (sc, ln.href)
+        return ex
+
+    home_ex = ingest(home)
+    # breadth: fetch the best candidates from the homepage, then refill from new pages
+    while len(pages) < max_pages and candidates:
+        ranked = sorted(candidates.items(), key=lambda kv: (-kv[1][0], len(kv[1][1])))
+        batch = []
+        for n, (sc, href) in ranked:
+            if len(pages) + len(batch) >= max_pages:
+                break
+            batch.append(href)
+            seen.add(n)
+            del candidates[n]
+        if not batch:
+            break
+        for u, fr, err in await asyncio.gather(*(get(u) for u in batch)):
+            if fr is None:
+                result.pages.append({"url": u, "title": "", "status": 0})
+                continue
+            if fr.status >= 400 or "html" not in (fr.content_type or "html").lower():
+                result.pages.append({"url": fr.url, "title": "", "status": fr.status})
+                continue
+            if norm(fr.url) in {norm(p[0]) for p in pages}:
+                continue
+            seen.add(norm(fr.url))
+            ingest(fr)
+
+    _analyse(pages, all_links, home_ex, result)
+
+
+def _analyse(pages: list[tuple[str, Extracted]], all_links, home_ex: Extracted, result: ScanResult) -> None:
+    total_chars = sum(len(ex.text) for _, ex in pages)
+    result.thin_content = total_chars < THIN_TEXT_CHARS
+    result.firm_name_guess = _clean_title_firm(home_ex.title, home_ex.og_site_name)
+
+    # text of the other pages, so a disclosure on a separate page counts as "elsewhere"
+    findings: list[Finding] = []
+    texts: list[tuple[str, str]] = []
+    for url, ex in pages:
+        if not ex.text:
+            continue
+        texts.append((url, ex.text))
+        own = set(ex.text.split("\n"))
+        offsite = "\n".join(ln for u2, ex2 in pages if u2 != url for ln in ex2.text.split("\n") if ln not in own)
+        legal = bool(_LEGAL_PATH.search(urlparse(url).path))
+        findings += review_text(
+            ex.text, "website",
+            {"location": url, "offsite_text": offsite, "widgets": ex.widgets, "legal_page": legal},
+            use_llm=False,
+        )
+
+    # merge across pages: same rule + same excerpt (footer badges repeat on every page) -> keep worst
+    rank = {"high": 0, "medium": 1, "low": 2}
+    merged: dict[tuple[str, str], Finding] = {}
+    for f in findings:
+        k = (f.rule_id, (f.excerpt or "").lower()[:160])
+        if k not in merged or rank[f.severity] < rank[merged[k].severity]:
+            merged[k] = f
+    # testimonial findings: one per rule per site (the same gap repeats page after page)
+    best_te: dict[str, Finding] = {}
+    for f in merged.values():
+        if f.rule_id.startswith("TE-") and (f.rule_id not in best_te or rank[f.severity] < rank[best_te[f.rule_id].severity]):
+            best_te[f.rule_id] = f
+    merged = {k: f for k, f in merged.items() if not f.rule_id.startswith("TE-") or best_te[f.rule_id] is f}
+    # cap per rule so one noisy page cannot flood the report
+    per_rule: dict[str, int] = {}
+    final: list[Finding] = []
+    for f in sort_findings(list(merged.values())):
+        per_rule[f.rule_id] = per_rule.get(f.rule_id, 0) + 1
+        if per_rule[f.rule_id] <= 3:
+            final.append(f)
+
+    # site-level links
+    crs = next((h for h, t, _ in all_links if _is_crs_link(h, t)), None)
+    adv = next((h for h, t, _ in all_links if _is_adv_link(h, t)), None)
+    result.form_crs_link = crs
+    result.adv_link = adv
+    home_url = pages[0][0] if pages else result.url
+    # a disclosures/compliance page we could not read might hold the CRS link: then stay silent
+    unread_disclosure_page = any(
+        p.get("status") != 200 and re.search(r"disclos|legal|complian|crs|adv|regulatory", p.get("url", ""), re.I)
+        for p in result.pages
+    ) or any(
+        len(ex.text) < 200 and re.search(r"disclos|legal|complian|crs|adv|regulatory", u, re.I) for u, ex in pages
+    )
+    if not result.thin_content and not unread_disclosure_page:
+        if not crs:
+            mentions = re.search(r"form crs|client relationship summary|relationship summary", "\n".join(ex.text for _, ex in pages), re.I)
+            note = "The text mentions Form CRS but we found no link to the document itself." if mentions else None
+            final.append(make_finding("RD-1", None, home_url, note=note))
+        if not adv:
+            final.append(make_finding("RD-2", None, home_url))
+
+    # contacts
+    emails: list[str] = []
+    for _, ex in pages:
+        emails += ex.mailtos
+        emails += _EMAIL.findall(ex.text)
+    seen_e: set[str] = set()
+    site_dom = registrable_domain(urlparse(home_url).hostname or "")
+    clean = []
+    for e in emails:
+        e = e.strip().strip(".").lower()
+        if not e or e in seen_e or _BAD_EMAIL.search(e) or len(e) > 80:
+            continue
+        seen_e.add(e)
+        clean.append(e)
+    # "nfo@x.com" next to "info@x.com" is an extraction artefact: drop strict suffixes of another address
+    clean = [e for e in clean if not any(o != e and o.endswith(e) and o[-len(e) - 1].isalnum() for o in clean)]
+    clean.sort(key=lambda e: (0 if e.split("@")[-1].endswith(site_dom) else 1))
+    result.emails_found = clean[:10]
+    for _, ex in pages:
+        m = _OWNER.search(ex.text)
+        if m:
+            result.owner_name_guess = m.group(1)
+            break
+
+    result.findings = sort_findings(final)
+    result._texts = texts  # type: ignore[attr-defined]  # consumed by the optional LLM pass
