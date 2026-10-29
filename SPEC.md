@@ -39,8 +39,10 @@ asks for:
    to 8 pages of the adviser's site and reports findings against the 16 Dec 2025 SEC risk alert
    checklist. Shareable result URL.
 
-Pricing: **$249/mo**, or **Founding: $1,990/yr prepaid** (first 50 firms, price locked). 14-day trial
-with no card. Stripe Checkout.
+Pricing (revised 2026-10-29, see docs/unit-economics.md): **no free trial**. The free thing is the
+website check. **Founding $1,990/yr prepaid** (first 50 firms, price locked while subscribed) or
+**$249/mo**, both paid at signup via Stripe Checkout, with a 30-day money-back guarantee (manual refund).
+Cost guards: no LLM on public scans by default, global daily scan cap, per-firm monthly LLM cap.
 
 Disclaimer everywhere it matters: Plumb is a record-keeping tool, not legal advice, and the CCO makes
 every decision.
@@ -139,7 +141,7 @@ Each generated item carries `source` (rule cite) and `approximate: bool`. Custom
 ## API (FastAPI, prefix /api, JSON, cookie session `plumb_session`, httpOnly, SameSite=Lax)
 
 Auth:
-- `POST /api/auth/signup {email, password, firm_name, crd?}` -> user + firm, starts 14-day trial
+- `POST /api/auth/signup {email, password, firm_name, crd?}` -> user + firm with plan "none" (pays at Checkout next)
 - `POST /api/auth/login {email, password}`; `POST /api/auth/logout`; `GET /api/auth/me`
 - `POST /api/auth/forgot {email}`; `POST /api/auth/reset {token, password}` (mail via Resend when
   `RESEND_API_KEY` set, else logged)
@@ -168,7 +170,7 @@ Firm (auth):
   /api/billing/portal` -> `{url}`; `POST /api/stripe/webhook` (verifies signature). Env:
   `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_FOUNDING`.
   Without keys, checkout returns 503 `{detail: "billing not configured"}`.
-- Access: trial active or plan active, else 402 on write endpoints (reads and export always allowed:
+- Access: plan active, else 402 on write endpoints (reads and export always allowed:
   never hold a firm's own records hostage).
 
 Errors: `{detail: str}`. All timestamps ISO 8601 UTC.
