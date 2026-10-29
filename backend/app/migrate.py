@@ -21,4 +21,20 @@ def alembic_config(url: str) -> Config:
 
 
 def upgrade(url: str) -> None:
-    command.upgrade(alembic_config(url), "head")
+    """Upgrade to head. On Postgres, an advisory lock serialises concurrent cold starts."""
+    norm = normalize_url(url)
+    if not norm.startswith("postgresql"):
+        command.upgrade(alembic_config(url), "head")
+        return
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(norm, pool_pre_ping=True)
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("SELECT pg_advisory_lock(727272)"))
+            try:
+                command.upgrade(alembic_config(url), "head")
+            finally:
+                conn.execute(text("SELECT pg_advisory_unlock(727272)"))
+    finally:
+        engine.dispose()

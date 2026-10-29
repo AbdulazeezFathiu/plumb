@@ -1,3 +1,4 @@
+import os
 """Plumb API."""
 import logging
 from contextlib import asynccontextmanager
@@ -33,7 +34,8 @@ async def lifespan(_app: FastAPI):
     if s.auto_migrate:
         from .migrate import upgrade
 
-        upgrade(s.DATABASE_URL)
+        # DDL goes over the direct (unpooled) connection when the platform provides one.
+        upgrade(os.environ.get("DATABASE_URL_UNPOOLED") or s.DATABASE_URL)
         with dbmod.SessionLocal() as db:
             roster.ensure_loaded(db)
     yield
