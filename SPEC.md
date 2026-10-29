@@ -1,0 +1,208 @@
+# Plumb — spec
+
+Plumb keeps the compliance record for the one-to-five person SEC- or state-registered investment
+adviser (RIA), where the owner is also the Chief Compliance Officer. Plumb means true, exactly
+vertical: the record is straight, dated and checkable.
+
+Source research: `~/Desktop/research/reports/B2B niche search 2026.md`.
+
+## Who it is for
+
+- Owner-adviser who is also CCO, 1 to 5 staff, retail clients, usually not in XY Planning Network.
+- New SEC registrants (about 120 a month) building a compliance programme from scratch, who are
+  examined early.
+- They pay today: consultants $8k to $15k/yr, RIA in a Box $350 to $900/mo, Smartria $200 to $500/mo.
+
+## What they buy (the product)
+
+Not a website scanner (ChatGPT does that free). The product is the **system of record** an examiner
+asks for:
+
+1. **Marketing review log.** Every ad (website page, social post, newsletter, pitch deck, email) gets
+   a pre-review against the SEC Marketing Rule (206(4)-1) checklist, then a human decision
+   (approve / approve with changes / reject) with notes. Each decision is stored with the exact
+   content reviewed (sha256), reviewer, timestamp. Immutable.
+2. **Evidence chain.** Every record-changing event is appended to a per-firm hash chain
+   (`prev_hash`, `hash = sha256(prev_hash + canonical_json(event))`). The export verifies the chain,
+   so the binder proves nothing was back-dated. This is the moat story: "your record, provably
+   unedited".
+3. **Promoters and ratings register.** Testimonials, endorsements, third-party ratings: who, paid or
+   not, written agreement on file and date, disclosure text used, rating date / provider / period.
+4. **Compliance calendar.** Generated from firm profile (fiscal year end, SEC vs state, has private
+   funds, 13F filer, custody). Each deadline can be completed with an evidence note. Items below.
+5. **Vendor register (Reg S-P, in force for small advisers since 3 Jun 2026).** Service providers that
+   touch customer info: due diligence date, 72-hour breach notice clause in contract (y/n), next
+   review date.
+6. **Exam binder export.** One ZIP: index.html (printable), CSVs of every register, the review log
+   with contents, the hash chain plus a verification result.
+7. **Free public website check** (lead magnet and the cold-email hook): paste a URL, Plumb crawls up
+   to 8 pages of the adviser's site and reports findings against the 16 Dec 2025 SEC risk alert
+   checklist. Shareable result URL.
+
+Pricing: **$249/mo**, or **Founding: $1,990/yr prepaid** (first 50 firms, price locked). 14-day trial
+with no card. Stripe Checkout.
+
+Disclaimer everywhere it matters: Plumb is a record-keeping tool, not legal advice, and the CCO makes
+every decision.
+
+## Rule checklist (rule ids are stable; content lives in backend/app/rules/catalog.py)
+
+Citations: Rule 206(4)-1 (Marketing Rule), SEC Division of Examinations Risk Alert 16 Dec 2025,
+Form CRS instructions (Rule 204-5), Rule 204-2 books and records.
+
+General prohibitions:
+- `GP-1` untrue statement of material fact / unsubstantiated material claims ("best", "top-rated",
+  "#1", "guaranteed", "risk-free", "no risk", "beat the market") with no substantiation.
+- `GP-2` benefits without fair and balanced treatment of material risks.
+- `GP-3` misleading implication, e.g. "SEC approved/endorsed", "RIA" used after an individual's name,
+  implying registration means skill.
+- `GP-4` cherry-picked or extracted results without offering full results.
+
+Testimonials and endorsements:
+- `TE-1` testimonial/endorsement without clear and prominent disclosure that the person is or is not
+  a client.
+- `TE-2` no disclosure whether cash or non-cash compensation was paid.
+- `TE-3` no disclosure of material conflicts.
+- `TE-4` paid promoter (> $1,000 in 12 months) with no written agreement on file (register check).
+- `TE-5` client reviews / star ratings embedded from third-party sites (Google, Yelp, Wealthtender,
+  etc.) without disclosures, or adoption/entanglement of third-party content.
+
+Third-party ratings:
+- `TR-1` rating/award ("Five Star Wealth Manager", "Forbes Best-in-State", "Barron's Top") without
+  the date of the rating.
+- `TR-2` without the period the rating is based on.
+- `TR-3` without the identity of the third party that created it.
+- `TR-4` without disclosure of compensation paid to obtain or use it.
+
+Performance:
+- `PF-1` gross performance without net performance shown with at least equal prominence.
+- `PF-2` portfolio performance without 1, 5 and 10-year periods (or since inception).
+- `PF-3` hypothetical / model / backtested performance on a public (mass) website.
+- `PF-4` predecessor performance without required disclosures.
+- `PF-5` implies the SEC reviewed or approved performance.
+
+Retail disclosures:
+- `RD-1` retail-facing firm's website has no prominent link to Form CRS.
+- `RD-2` no link to Form ADV Part 2 / adviserinfo.sec.gov (best practice, severity low).
+
+Severity: `high` (common deficiency in the Dec 2025 alert), `medium`, `low` (best practice).
+
+## Rules engine interface (backend/app/rules/)
+
+```python
+@dataclass
+class Finding:
+    rule_id: str          # e.g. "TR-1"
+    severity: str         # "high" | "medium" | "low"
+    title: str            # short plain-English headline
+    detail: str           # what is wrong and what to add, 1-3 sentences
+    citation: str         # e.g. "Rule 206(4)-1(b)(3); Risk Alert 16 Dec 2025"
+    excerpt: str | None   # the offending text, <= 300 chars
+    location: str | None  # URL or "paragraph 3"
+
+def review_text(text: str, channel: str = "website", context: dict | None = None) -> list[Finding]
+async def scan_site(url: str, max_pages: int = 8) -> ScanResult
+# ScanResult: url, pages: list[{url, title, status}], findings: list[Finding],
+#             firm_name_guess, emails_found: list[str], form_crs_link: str | None, scanned_at
+```
+
+Deterministic first (regex + HTML structure: link text, nearby disclosure text within N chars of the
+claim), with an optional LLM pass when `ANTHROPIC_API_KEY` is set (model `claude-haiku-4-5-20251001`
+for the scan, `claude-sonnet-5-5` for in-app review) that may add findings or drop false positives,
+but deterministic findings never silently disappear: LLM verdicts are labelled. Must run with no key.
+Never claims a site is "compliant": the best result reads "no issues found by these checks".
+
+## Compliance calendar (backend/app/calendar.py)
+
+Generated per firm for the next 15 months from: `registration` (sec|state), `fiscal_year_end`
+(month/day, default 12-31), `has_retail_clients`, `files_13f`, `has_private_funds`, `has_custody`,
+`iar_ce_state` (bool).
+
+- Annual updating amendment to Form ADV: 90 days after FYE (Rule 204-1).
+- Deliver or offer Form ADV Part 2A brochure summary of material changes: 120 days after FYE.
+- Form CRS: re-file within 30 days of a material change (event-driven reminder, shown as standing).
+- Annual compliance programme review, Rule 206(4)-7: annually (default 11 months after onboarding,
+  editable).
+- Code of ethics: quarterly transaction reports due 30 days after quarter end; annual holdings reports.
+- Form 13F: 45 days after each calendar quarter end, if `files_13f`.
+- Form PF: if `has_private_funds` (annual, 120 days after FYE for smaller filers).
+- Custody surprise examination: if `has_custody` (annual, date set by user).
+- IARD renewal: preliminary statement mid November, payment by mid December (dates are published by
+  FINRA each year; store as approximate and say so).
+- IAR continuing education (NASAA, 12 credits) by 31 December, if `iar_ce_state`.
+- Business continuity plan test: annually.
+- Reg S-P: annual review of incident response programme and vendor oversight.
+- Marketing review log check: quarterly self-review.
+
+Each generated item carries `source` (rule cite) and `approximate: bool`. Custom items allowed.
+
+## API (FastAPI, prefix /api, JSON, cookie session `plumb_session`, httpOnly, SameSite=Lax)
+
+Auth:
+- `POST /api/auth/signup {email, password, firm_name, crd?}` -> user + firm, starts 14-day trial
+- `POST /api/auth/login {email, password}`; `POST /api/auth/logout`; `GET /api/auth/me`
+- `POST /api/auth/forgot {email}`; `POST /api/auth/reset {token, password}` (mail via Resend when
+  `RESEND_API_KEY` set, else logged)
+
+Public:
+- `POST /api/scan {url}` -> `{id}` (rate limit 5/hour/IP); `GET /api/scan/{id}` -> ScanResult
+- `GET /api/firms/search?q=` -> up to 10 SEC roster matches `{crd, name, city, state, website,
+  employees}` (from the bundled roster table, see Data)
+- `GET /api/health`
+
+Firm (auth):
+- `GET/PATCH /api/firm` profile incl. calendar inputs
+- Marketing: `GET /api/reviews`, `POST /api/reviews {title, channel, content_text?, url?}` (runs
+  review_text, or scan of a single URL), `GET /api/reviews/{id}`,
+  `POST /api/reviews/{id}/decision {decision: approved|approved_with_changes|rejected, notes}`
+  (immutable once decided; a new version is a new review linked by `supersedes_id`),
+  `POST /api/reviews/{id}/upload` (pdf/docx/png text-extracted; pdf via pypdf)
+- Promoters: CRUD `/api/promoters`
+- Vendors: CRUD `/api/vendors`
+- Calendar: `GET /api/calendar`, `POST /api/calendar` (custom), `POST /api/calendar/{id}/complete
+  {note}`, `POST /api/calendar/regenerate`
+- Evidence: `GET /api/evidence` (chain events, paged), `GET /api/evidence/verify` -> `{ok, length,
+  broken_at?}`
+- Export: `GET /api/export` -> zip
+- Billing: `POST /api/billing/checkout {plan: monthly|founding}` -> `{url}`; `POST
+  /api/billing/portal` -> `{url}`; `POST /api/stripe/webhook` (verifies signature). Env:
+  `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_FOUNDING`.
+  Without keys, checkout returns 503 `{detail: "billing not configured"}`.
+- Access: trial active or plan active, else 402 on write endpoints (reads and export always allowed:
+  never hold a firm's own records hostage).
+
+Errors: `{detail: str}`. All timestamps ISO 8601 UTC.
+
+## Data
+
+- `backend/app/data/roster.csv.gz`: slim SEC roster (CRD, name, city, state, phone, website,
+  employees, status, effective date) built from `data/ia100226/ia09012026.csv` by
+  `backend/scripts/build_roster.py`. Loaded into a `roster` table on startup if empty.
+- DB: SQLAlchemy 2.x + Alembic. `DATABASE_URL` (Postgres in prod, `sqlite:///./plumb.db` local).
+
+## Frontend (React + Vite + TypeScript, react-router)
+
+Design is Kiitan's, see `~/Kiitan/control/app/templates/landing.html`: paper `#f5f4f2`, ink
+`#121213`, Michroma display face, system mono for bracketed eyebrows `[ 01 / RECORD ]`, ruler ticks
+and crosshairs in margins, hatched dashed frames around visuals, notched buttons, alternating invert
+(dark) band, grey band `#eceae6`, slate `#3b3846` with pale lime figures. Alarm red `#b82e29`
+reserved for high-severity findings. Light only is fine for the app but tokens on `:root`.
+
+Routes: `/` landing, `/check` free website check, `/r/:id` scan report (shareable, printable),
+`/pricing`, `/signup`, `/login`, `/forgot`, `/reset`, `/app` dashboard (next deadlines, open
+reviews, chain status), `/app/reviews`, `/app/reviews/new`, `/app/reviews/:id`, `/app/promoters`,
+`/app/vendors`, `/app/calendar`, `/app/evidence`, `/app/export`, `/app/billing`, `/app/settings`.
+Dev proxy `/api` -> `http://localhost:8000`.
+
+## Outreach (outreach/, nothing is ever sent by code)
+
+- `enrich.py`: from `prospects_small_retail.csv`, fetch each website (polite: 1 req/s, robots.txt,
+  UA "PlumbBot/0.1 (+https://plumb...)"), extract contact emails and owner name, run scan_site,
+  write `outreach/out/prospects_enriched.csv` and per-firm JSON.
+- `audit_page.py`: per firm one-page printable audit HTML (top 3 findings, plain English).
+- `draft_emails.py`: first-touch email drafts (short, specific, no hype, one finding in subject),
+  CAN-SPAM compliant footer, written to `outreach/out/drafts/`. Sending is Subomi's decision.
+
+## Non-goals for v1
+
+No client data, no PHI, no SSNs, no trading data (keeps Reg S-P scope small). No mobile app.
