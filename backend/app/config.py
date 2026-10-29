@@ -23,7 +23,10 @@ class Settings(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str = ""
     STRIPE_PRICE_MONTHLY: str = ""
     STRIPE_PRICE_FOUNDING: str = ""
-    FOUNDING_SEATS: int = 50
+    FOUNDING_SEATS_LIMIT: int = 50
+    MONTHLY_USD: int = 249
+    FOUNDING_USD_PER_YEAR: int = 1990
+    GUARANTEE_DAYS: int = 30
 
     RESEND_API_KEY: str = ""
     MAIL_FROM: str = "Plumb <noreply@plumb.local>"
@@ -31,8 +34,14 @@ class Settings(BaseSettings):
     ANTHROPIC_API_KEY: str = ""
     OCR_MODEL: str = "claude-sonnet-5-5"
 
-    TRIAL_DAYS: int = 14
     SCAN_RATE_PER_HOUR: int = 5
+    # Global cap on public scans per UTC day (cost guard), on top of the per-IP limit.
+    PUBLIC_SCAN_DAILY_CAP: int = 300
+    # The public scan never uses the LLM unless this is explicitly turned on.
+    ENABLE_LLM_PUBLIC_SCAN: bool = False
+    # In-app reviews may use the LLM (only when ANTHROPIC_API_KEY is set) up to this many per
+    # firm per calendar month; beyond it reviews are deterministic-only.
+    LLM_REVIEWS_PER_FIRM_MONTH: int = 200
     # "background" runs public scans after the response; "inline" runs them inside the request
     # (use inline on serverless hosts where work after the response is not guaranteed).
     SCAN_MODE: str = ""

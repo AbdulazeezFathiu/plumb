@@ -1,0 +1,149 @@
+"""Shared domain helpers: serialisers and calendar regeneration."""
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .calendar import CalendarProfile, generate_calendar
+from .db import iso, utcnow
+from .evidence import append_event
+from .models import Deadline, Firm, Promoter, Review, User, Vendor
+
+CALENDAR_FIELDS = (
+    "registration", "fiscal_year_end_month", "fiscal_year_end_day", "has_retail_clients", "files_13f",
+    "has_private_funds", "has_custody", "iar_ce_state", "annual_review_date", "custody_exam_date",
+)
+
+
+def firm_to_dict(f: Firm) -> dict:
+    return {
+        "id": f.id, "name": f.name, "crd": f.crd, "website": f.website,
+        "registration": f.registration,
+        "fiscal_year_end_month": f.fiscal_year_end_month, "fiscal_year_end_day": f.fiscal_year_end_day,
+        "has_retail_clients": f.has_retail_clients, "files_13f": f.files_13f,
+        "has_private_funds": f.has_private_funds, "has_custody": f.has_custody, "iar_ce_state": f.iar_ce_state,
+        "annual_review_date": f.annual_review_date.isoformat() if f.annual_review_date else None,
+        "custody_exam_date": f.custody_exam_date.isoformat() if f.custody_exam_date else None,
+        "plan": f.plan or "none", "plan_status": f.plan_status,
+        "current_period_end": iso(f.current_period_end),
+        "created_at": iso(f.created_at),
+    }
+
+
+def profile_of(f: Firm) -> CalendarProfile:
+    return CalendarProfile(
+        registration=f.registration, fiscal_year_end_month=f.fiscal_year_end_month,
+        fiscal_year_end_day=f.fiscal_year_end_day, has_retail_clients=f.has_retail_clients,
+        files_13f=f.files_13f, has_private_funds=f.has_private_funds, has_custody=f.has_custody,
+        iar_ce_state=f.iar_ce_state, annual_review_date=f.annual_review_date,
+        custody_exam_date=f.custody_exam_date,
+    )
+
+
+def regenerate_calendar(db: Session, firm: Firm, actor: str, today: date | None = None) -> dict:
+    """Bring generated deadlines in line with the firm profile.
+
+    Never touches completed items, custom items, or past-due open items (an overdue deadline does
+    not silently vanish). Adds missing generated items and removes open future items that no
+    longer apply. Records one evidence event."""
+    today = today or utcnow().date()
+    wanted = {i.key: i for i in generate_calendar(profile_of(firm), today)}
+    existing = db.execute(select(Deadline).where(Deadline.firm_id == firm.id)).scalars().all()
+    by_key = {d.key: d for d in existing}
+
+    removed = []
+    for d in existing:
+        if d.custom or d.completed_at is not None or d.key in wanted:
+            continue
+        if d.standing or (d.due_date is not None and d.due_date >= today):
+            removed.append(d.key)
+            db.delete(d)
+    added = []
+    for key, item in wanted.items():
+        if key in by_key:
+            continue
+        db.add(Deadline(firm_id=firm.id, key=key, title=item.title, description=item.description,
+                        due_date=item.due_date, source=item.source, approximate=item.approximate,
+                        standing=item.standing, custom=False))
+        added.append(key)
+    db.flush()
+    append_event(db, firm.id, "calendar.regenerated", {
+        "actor": actor, "as_of": today.isoformat(), "added": sorted(added), "removed": sorted(removed),
+    })
+    return {"added": len(added), "removed": len(removed)}
+
+
+def _email(db: Session, user_id: int | None) -> str | None:
+    if user_id is None:
+        return None
+    u = db.get(User, user_id)
+    return u.email if u else None
+
+
+def review_to_dict(db: Session, r: Review, include_content: bool = True) -> dict:
+    findings = r.findings or []
+    d = {
+        "id": r.id, "title": r.title, "channel": r.channel, "url": r.url,
+        "content_sha256": r.content_sha256, "attachment_name": r.attachment_name,
+        "attachment_sha256": r.attachment_sha256,
+        "findings": findings,
+        "findings_count": len(findings),
+        "high_count": sum(1 for f in findings if f.get("severity") == "high"),
+        "llm_used": r.llm_used,
+        "status": r.status, "decision": r.decision, "decision_notes": r.decision_notes,
+        "decided_by": _email(db, r.decided_by), "decided_at": iso(r.decided_at),
+        "supersedes_id": r.supersedes_id, "created_by": _email(db, r.created_by), "created_at": iso(r.created_at),
+    }
+    if include_content:
+        d["content_text"] = r.content_text
+    return d
+
+
+PROMOTER_FIELDS = (
+    "name", "kind", "is_client", "compensated", "compensation_description", "compensation_12m_usd",
+    "written_agreement", "agreement_date", "disclosure_text", "conflicts", "rating_provider", "rating_date",
+    "rating_period", "notes",
+)
+VENDOR_FIELDS = (
+    "name", "service", "touches_customer_info", "due_diligence_date", "breach_notice_72h", "contract_on_file",
+    "next_review_date", "notes",
+)
+
+
+def _plain(v):
+    if isinstance(v, date):
+        return v.isoformat()
+    return v
+
+
+def promoter_to_dict(p: Promoter) -> dict:
+    d = {f: _plain(getattr(p, f)) for f in PROMOTER_FIELDS}
+    # Marketing Rule 206(4)-1(b)(2)(ii): written agreement required above de minimis ($1,000 / 12 months).
+    d["needs_written_agreement"] = bool(
+        p.compensated and (p.compensation_12m_usd or 0) > 1000 and not p.written_agreement
+    )
+    d.update(id=p.id, archived=p.archived_at is not None, archived_at=iso(p.archived_at),
+             created_at=iso(p.created_at), updated_at=iso(p.updated_at))
+    return d
+
+
+def vendor_to_dict(v: Vendor) -> dict:
+    d = {f: _plain(getattr(v, f)) for f in VENDOR_FIELDS}
+    d["review_overdue"] = bool(v.next_review_date and v.next_review_date < utcnow().date())
+    d.update(id=v.id, archived=v.archived_at is not None, archived_at=iso(v.archived_at),
+             created_at=iso(v.created_at), updated_at=iso(v.updated_at))
+    return d
+
+
+def deadline_to_dict(db: Session, d: Deadline) -> dict:
+    today = utcnow().date()
+    return {
+        "id": d.id, "key": d.key, "title": d.title, "description": d.description,
+        "due_date": d.due_date.isoformat() if d.due_date else None,
+        "source": d.source, "approximate": d.approximate, "standing": d.standing, "custom": d.custom,
+        "completed": d.completed_at is not None, "completed_at": iso(d.completed_at),
+        "completed_by": _email(db, d.completed_by), "completion_note": d.completion_note,
+        "overdue": bool(d.completed_at is None and d.due_date and d.due_date < today),
+    }

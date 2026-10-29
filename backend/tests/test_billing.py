@@ -1,0 +1,172 @@
+import hashlib
+import hmac
+import json
+import time
+
+import pytest
+import stripe
+from fastapi.testclient import TestClient
+from sqlalchemy import func, select
+
+from app.main import app
+from app.models import BillingEvent, EvidenceEvent, Firm
+from tests.conftest import signup
+
+WHSEC = "whsec_test_secret"
+
+
+def sign(payload: bytes, secret: str = WHSEC, ts: int | None = None) -> str:
+    ts = ts or int(time.time())
+    sig = hmac.new(secret.encode(), f"{ts}.".encode() + payload, hashlib.sha256).hexdigest()
+    return f"t={ts},v1={sig}"
+
+
+@pytest.fixture
+def stripe_on(settings_env):
+    return settings_env(STRIPE_SECRET_KEY="sk_test_x", STRIPE_WEBHOOK_SECRET=WHSEC,
+                        STRIPE_PRICE_MONTHLY="price_monthly", STRIPE_PRICE_FOUNDING="price_founding")
+
+
+def post_event(etype, obj, eid=None):
+    body = json.dumps({"id": eid or f"evt_{time.time_ns()}", "type": etype, "data": {"object": obj}}).encode()
+    with TestClient(app) as c:
+        return c.post("/api/stripe/webhook", content=body, headers={"stripe-signature": sign(body)})
+
+
+def test_pricing_public(client):
+    p = client.get("/api/pricing").json()
+    assert p == {"monthly_usd": 249, "founding_usd_per_year": 1990, "founding_remaining": 50, "guarantee_days": 30}
+
+
+def test_billing_not_configured(client):
+    signup(client)
+    r = client.post("/api/billing/checkout", json={"plan": "monthly"})
+    assert r.status_code == 503 and r.json() == {"detail": "billing not configured"}
+    assert client.post("/api/billing/portal").status_code == 503
+    assert TestClient(app).post("/api/stripe/webhook", content=b"{}").status_code == 503
+
+
+def test_webhook_rejects_bad_signatures(client, stripe_on):
+    body = json.dumps({"id": "evt_1", "type": "checkout.session.completed", "data": {"object": {}}}).encode()
+    c = TestClient(app)
+    assert c.post("/api/stripe/webhook", content=body).status_code == 400
+    assert c.post("/api/stripe/webhook", content=body, headers={"stripe-signature": "t=1,v1=deadbeef"}).status_code == 400
+    assert c.post("/api/stripe/webhook", content=body, headers={"stripe-signature": sign(body, "whsec_wrong")}).status_code == 400
+    old = sign(body, ts=int(time.time()) - 3600)  # outside Stripe's 5-minute tolerance
+    assert c.post("/api/stripe/webhook", content=body, headers={"stripe-signature": old}).status_code == 400
+    tampered = body.replace(b"evt_1", b"evt_2")
+    assert c.post("/api/stripe/webhook", content=tampered, headers={"stripe-signature": sign(body)}).status_code == 400
+
+
+def test_checkout_creates_session(client, stripe_on, monkeypatch):
+    me = signup(client)
+    captured = {}
+
+    def fake_create(**kw):
+        captured.update(kw)
+        return {"id": "cs_test_1", "url": "https://checkout.stripe.com/c/pay/cs_test_1"}
+
+    monkeypatch.setattr(stripe.checkout.Session, "create", fake_create)
+    r = client.post("/api/billing/checkout", json={"plan": "founding"})
+    assert r.status_code == 200 and r.json()["url"].startswith("https://checkout.stripe.com/")
+    assert captured["mode"] == "subscription"
+    assert captured["line_items"] == [{"price": "price_founding", "quantity": 1}]
+    assert captured["client_reference_id"] == str(me["firm"]["id"])
+    assert captured["subscription_data"]["metadata"] == {"firm_id": str(me["firm"]["id"]), "plan": "founding"}
+    assert captured["customer_email"] == "cco@example.com"
+    assert client.post("/api/billing/checkout", json={"plan": "weekly"}).status_code == 422
+
+
+def test_full_lifecycle(client, stripe_on, db):
+    me = signup(client)
+    fid = me["firm"]["id"]
+    assert client.post("/api/vendors", json={"name": "V"}).status_code == 402
+    chain_before = client.get("/api/evidence/verify").json()["length"]
+
+    r = post_event("checkout.session.completed", {
+        "object": "checkout.session", "id": "cs_1", "client_reference_id": str(fid), "customer": "cus_1",
+        "subscription": "sub_1", "payment_status": "paid", "metadata": {"firm_id": str(fid), "plan": "monthly"}})
+    assert r.status_code == 200
+    me2 = client.get("/api/auth/me").json()
+    assert me2["plan"] == "monthly" and me2["plan_status"] == "active" and me2["can_write"]
+    assert client.post("/api/vendors", json={"name": "V"}).status_code == 201
+
+    end = int(time.time()) + 30 * 86400
+    post_event("customer.subscription.updated", {
+        "object": "subscription", "id": "sub_1", "customer": "cus_1", "status": "active", "metadata": {},
+        "items": {"data": [{"price": {"id": "price_monthly"}, "current_period_end": end}]}})
+    me3 = client.get("/api/auth/me").json()
+    assert me3["current_period_end"] is not None and me3["plan"] == "monthly"
+
+    # Full refund (30-day guarantee) switches access off, and a later update cannot re-enable it.
+    post_event("charge.refunded", {"object": "charge", "id": "ch_1", "customer": "cus_1", "refunded": True,
+                                   "amount_refunded": 24900})
+    assert client.get("/api/auth/me").json()["plan_status"] == "refunded"
+    assert client.post("/api/vendors", json={"name": "V2"}).status_code == 402
+    post_event("customer.subscription.updated", {"object": "subscription", "id": "sub_1", "customer": "cus_1",
+                                                 "status": "active", "items": {"data": []}})
+    assert client.get("/api/auth/me").json()["plan_status"] == "refunded"
+    # Reads + export still work
+    assert client.get("/api/vendors").status_code == 200 and client.get("/api/export").status_code == 200
+
+    # Billing history is recorded outside the evidence chain
+    types = db.execute(select(BillingEvent.type).where(BillingEvent.firm_id == fid)).scalars().all()
+    assert {"checkout.session.completed", "customer.subscription.updated", "charge.refunded"} <= set(types)
+    kinds = db.execute(select(EvidenceEvent.kind).where(EvidenceEvent.firm_id == fid)).scalars().all()
+    assert not any("checkout" in k or "charge" in k or "subscription" in k for k in kinds)
+    assert client.get("/api/evidence/verify").json()["length"] == chain_before + 1  # just vendor.created
+
+
+def test_subscription_deleted_cancels(client, stripe_on):
+    me = signup(client)
+    fid = me["firm"]["id"]
+    post_event("customer.subscription.updated", {
+        "object": "subscription", "id": "sub_9", "customer": "cus_9", "status": "active",
+        "metadata": {"firm_id": str(fid), "plan": "founding"},
+        "items": {"data": [{"price": {"id": "price_founding"}}]}})
+    assert client.get("/api/auth/me").json()["plan"] == "founding"
+    post_event("customer.subscription.deleted", {"object": "subscription", "id": "sub_9", "customer": "cus_9",
+                                                 "status": "canceled", "items": {"data": []}})
+    me2 = client.get("/api/auth/me").json()
+    assert me2["plan_status"] == "canceled" and me2["can_write"] is False
+
+
+def test_duplicate_events_processed_once(client, stripe_on, db):
+    me = signup(client)
+    obj = {"object": "charge", "id": "ch_x", "customer": None, "refunded": False,
+           "metadata": {"firm_id": str(me["firm"]["id"])}}
+    post_event("charge.refunded", obj, eid="evt_dup")
+    r = post_event("charge.refunded", obj, eid="evt_dup")
+    assert r.json().get("duplicate") is True
+    n = db.execute(select(func.count()).select_from(BillingEvent).where(BillingEvent.stripe_event_id == "evt_dup")).scalar_one()
+    assert n == 1
+
+
+def test_founding_places_limit(client, stripe_on, settings_env, db, monkeypatch):
+    settings_env(FOUNDING_SEATS_LIMIT=1)
+    monkeypatch.setattr(stripe.checkout.Session, "create", lambda **kw: {"id": "cs", "url": "https://x"})
+    signup(client)
+    db.add(Firm(name="Earlier founder", plan="founding", plan_status="active"))
+    db.commit()
+    assert client.get("/api/pricing").json()["founding_remaining"] == 0
+    r = client.post("/api/billing/checkout", json={"plan": "founding"})
+    assert r.status_code == 409 and r.json()["detail"] == "founding places are taken"
+    assert client.post("/api/billing/checkout", json={"plan": "monthly"}).status_code == 200
+
+
+def test_checkout_refused_when_already_active(client, stripe_on):
+    from tests.conftest import activate
+
+    me = signup(client)
+    activate(me["firm"]["id"])
+    assert client.post("/api/billing/checkout", json={"plan": "monthly"}).status_code == 409
+
+
+def test_portal_needs_customer(client, stripe_on, monkeypatch, db):
+    me = signup(client)
+    assert client.post("/api/billing/portal").status_code == 409
+    f = db.get(Firm, me["firm"]["id"])
+    f.stripe_customer_id = "cus_1"
+    db.commit()
+    monkeypatch.setattr(stripe.billing_portal.Session, "create", lambda **kw: {"url": "https://billing.stripe.com/p"})
+    assert client.post("/api/billing/portal").json() == {"url": "https://billing.stripe.com/p"}

@@ -1,0 +1,71 @@
+"""Request dependencies: current user/firm, write-access gate, client IP."""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from fastapi import Depends, HTTPException, Request
+from sqlalchemy import select
+from sqlalchemy.orm import Session as DBSession
+
+from .config import get_settings
+from .db import as_utc, get_db, utcnow
+from .models import Firm, Membership, Session, User
+from .security import token_hash
+
+COOKIE_NAME = "plumb_session"
+ACTIVE_STATUSES = {"active", "trialing"}
+
+
+@dataclass
+class Ctx:
+    user: User
+    firm: Firm
+    role: str
+    session: Session
+
+
+def current_ctx(request: Request, db: DBSession = Depends(get_db)) -> Ctx:
+    token = request.cookies.get(COOKIE_NAME)
+    if not token:
+        raise HTTPException(401, "not signed in")
+    sess = db.execute(select(Session).where(Session.token_hash == token_hash(token))).scalar_one_or_none()
+    if sess is None or as_utc(sess.expires_at) <= utcnow():
+        raise HTTPException(401, "session expired")
+    user = db.get(User, sess.user_id)
+    membership = db.execute(
+        select(Membership).where(Membership.user_id == sess.user_id).order_by(Membership.id)
+    ).scalars().first()
+    if user is None or membership is None:
+        raise HTTPException(401, "not signed in")
+    return Ctx(user=user, firm=db.get(Firm, membership.firm_id), role=membership.role, session=sess)
+
+
+def has_write_access(firm: Firm) -> bool:
+    """No free trial: writes need a paid plan that Stripe reports as active (or trialing)."""
+    if (firm.plan or "none") == "none" or firm.plan_status not in ACTIVE_STATUSES:
+        return False
+    end = as_utc(firm.current_period_end)
+    # Stripe keeps status in sync via webhooks; the period end is a backstop if a webhook is lost.
+    # A small grace window covers the gap between period end and the renewal webhook.
+    if end is not None:
+        from datetime import timedelta
+
+        if end + timedelta(days=3) < utcnow():
+            return False
+    return True
+
+
+def writable_ctx(ctx: Ctx = Depends(current_ctx)) -> Ctx:
+    """Write endpoints. Reads and export never use this: a firm's records are never held hostage."""
+    if not has_write_access(ctx.firm):
+        raise HTTPException(402, "an active plan is required to add or change records")
+    return ctx
+
+
+def client_ip(request: Request) -> str:
+    if get_settings().trust_proxy:
+        for header in ("x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"):
+            value = request.headers.get(header)
+            if value:
+                return value.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
