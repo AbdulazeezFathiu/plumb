@@ -23,14 +23,19 @@ DISCLAIMER = ("Plumb is a record-keeping tool, not legal advice. The firm's Chie
 
 VERIFY_SCRIPT = '''"""Independently verify evidence_chain.jsonl from a Plumb export. Python 3, standard library only.
 
-    python verify_chain.py evidence_chain.jsonl FIRM_ID
+    python3 verify_chain.py                      (from the unzipped binder folder)
+    python3 verify_chain.py evidence_chain.jsonl FIRM_ID
 """
-import hashlib, json, sys
+import hashlib, json, os, sys
+
+FIRM_ID = __FIRM_ID__
 
 def canonical(o):
     return json.dumps(o, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
-path, firm_id = sys.argv[1], int(sys.argv[2])
+here = os.path.dirname(os.path.abspath(__file__))
+path = sys.argv[1] if len(sys.argv) > 1 else os.path.join(here, "evidence_chain.jsonl")
+firm_id = int(sys.argv[2]) if len(sys.argv) > 2 else FIRM_ID
 prev, n = "0" * 64, 0
 for line in open(path, encoding="utf-8"):
     e = json.loads(line)
@@ -125,7 +130,7 @@ def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
         "evidence_chain.jsonl": "".join(
             json.dumps(event_to_dict(e), ensure_ascii=False, sort_keys=True) + "\n" for e in events
         ),
-        "verify_chain.py": VERIFY_SCRIPT,
+        "verify_chain.py": VERIFY_SCRIPT.replace("__FIRM_ID__", str(int(firm.id))),
     }
     for r in reviews:
         files[f"reviews/{r.id}.txt"] = r.content_text or ""
@@ -219,7 +224,7 @@ ul.files li {{ margin:2px 0; }}
 <h2>1. Evidence chain</h2>
 {chain}
 <p class="meta">Each event's hash is SHA-256 of the previous hash followed by the canonical JSON of the event.
-Verify independently: <code>python verify_chain.py evidence_chain.jsonl {firm.id}</code></p>
+Verify independently from this folder: <code>python3 verify_chain.py</code></p>
 
 <h2>2. Firm profile</h2>
 {profile_tbl}

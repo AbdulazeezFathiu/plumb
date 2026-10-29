@@ -56,6 +56,11 @@ def test_export_contents(client, paid, tmp_path):
     out = subprocess.run([sys.executable, str(tmp_path / "verify.py"), str(tmp_path / "chain.jsonl"),
                           str(paid["firm"]["id"])], capture_output=True, text=True)
     assert out.returncode == 0 and out.stdout.startswith("OK:"), out.stdout + out.stderr
+    # ...and with no arguments from the unzipped folder (the firm id is baked in).
+    folder = tmp_path / "binder"
+    z.extractall(folder)
+    out = subprocess.run([sys.executable, "verify_chain.py"], cwd=folder, capture_output=True, text=True)
+    assert out.returncode == 0 and out.stdout.startswith("OK:"), out.stdout + out.stderr
 
 
 def test_export_reports_broken_chain(client, paid, db):

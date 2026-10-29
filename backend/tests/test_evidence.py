@@ -102,6 +102,7 @@ def test_review_decision_edit_detected(client, paid, db):
     v = client.get("/api/evidence/verify").json()
     assert v["ok"] is False
     assert {"record": "review", "id": rv["id"], "field": "decision"} in v["mismatches"]
+    assert "no longer match" in v["reason"]
 
 
 def test_orm_blocks_evidence_update_and_delete(client, paid, db):

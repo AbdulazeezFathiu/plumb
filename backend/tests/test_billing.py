@@ -35,7 +35,8 @@ def post_event(etype, obj, eid=None):
 
 def test_pricing_public(client):
     p = client.get("/api/pricing").json()
-    assert p == {"monthly_usd": 249, "founding_usd_per_year": 1990, "founding_remaining": 50, "guarantee_days": 30}
+    assert p == {"monthly_usd": 249, "founding_usd_per_year": 1990, "founding_remaining": 50, "founding_total": 50,
+                 "guarantee_days": 30}
 
 
 def test_billing_not_configured(client):

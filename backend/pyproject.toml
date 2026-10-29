@@ -29,3 +29,7 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.vercel]
+# Vercel Services: the FastAPI app (also set as the service entrypoint in ../vercel.json).
+entrypoint = "app.main:app"

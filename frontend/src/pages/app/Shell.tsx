@@ -63,9 +63,19 @@ export default function Shell() {
     };
   }, [nav, refresh]);
 
-  // A firm with no plan lands on the plan picker the first time it opens the app.
+  // A firm with no plan lands on the plan picker the first time it opens the app. Having seen the
+  // picker once (signup and login go straight to it) counts, so "Dashboard" is not bounced back.
   useEffect(() => {
-    if (me && !isPlanActive(me.firm) && loc.pathname === '/app' && !sessionStorage.getItem('plumb-picked')) {
+    if (loc.pathname.startsWith('/app/billing')) {
+      try {
+        sessionStorage.setItem('plumb-picked', '1');
+      } catch {
+        /* ignore */
+      }
+    }
+  }, [loc.pathname]);
+  useEffect(() => {
+    if (me && !isPlanActive(me.firm) && loc.pathname === '/app' && !loc.search.includes('checkout=') && !sessionStorage.getItem('plumb-picked')) {
       try {
         sessionStorage.setItem('plumb-picked', '1');
       } catch {
@@ -73,7 +83,7 @@ export default function Shell() {
       }
       nav('/app/billing', { replace: true });
     }
-  }, [me, loc.pathname, nav]);
+  }, [me, loc.pathname, loc.search, nav]);
 
   useEffect(() => setMenu(false), [loc.pathname]);
 
@@ -105,6 +115,7 @@ export default function Shell() {
   const active = isPlanActive(me.firm);
   const canWrite = active && !blocked;
   const onBilling = loc.pathname.startsWith('/app/billing');
+  const confirmingCheckout = !active && loc.search.includes('checkout=success');
 
   return (
     <SessionContext.Provider value={{ me, refresh, canWrite }}>
@@ -146,7 +157,7 @@ export default function Shell() {
         </aside>
 
         <main className="main">
-          {!onBilling && (!active || blocked) && (
+          {!onBilling && !confirmingCheckout && (!active || blocked) && (
             <div className="banner" role="status">
               <div>
                 <b>{!active ? 'Choose a plan to start recording.' : 'Your plan is not active.'}</b>{' '}

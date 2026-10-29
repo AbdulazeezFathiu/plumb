@@ -66,3 +66,16 @@ def test_guarded_transport_blocks_redirect_to_private(monkeypatch):
 
     with pytest.raises(UnsafeURLError):
         asyncio.run(run())
+
+
+def test_test_allow_hosts_only_outside_production(settings_env):
+    # Default: loopback with an odd port is refused.
+    with pytest.raises(UnsafeURLError):
+        check_url("http://127.0.0.1:8765/")
+    settings_env(NETGUARD_ALLOW_HOSTS="127.0.0.1:8765")
+    assert check_url("http://127.0.0.1:8765/") == "http://127.0.0.1:8765/"
+    with pytest.raises(UnsafeURLError):  # other ports on the same host stay blocked
+        check_url("http://127.0.0.1:8766/")
+    settings_env(NETGUARD_ALLOW_HOSTS="127.0.0.1:8765", ENV="production", SESSION_SECRET="x" * 40)
+    with pytest.raises(UnsafeURLError):
+        check_url("http://127.0.0.1:8765/")

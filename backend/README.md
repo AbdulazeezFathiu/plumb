@@ -23,13 +23,20 @@ Tests: `uv run pytest -q`
    `DATABASE_URL` (Postgres; `postgres://` URLs are accepted), `APP_BASE_URL`.
 2. Run migrations + roster load once per deploy: `uv run python scripts/migrate.py`
    (idempotent). Production never migrates at request time.
-3. Vercel: `api/index.py` exposes `app`; `vercel.json` routes everything to it and bundles `app/**`
-   (incl. `app/data/roster.csv.gz`). On Vercel, public scans run inline in the request
+3. Vercel: one project serves the frontend and this API on the same origin via Vercel Services
+   (`../vercel.json`, service `api`, entrypoint `app.main:app`, `/api/*` routed here). Full steps
+   and the env var list: `../docs/DEPLOY.md`. On Vercel, public scans run inline in the request
    (`SCAN_MODE=inline`), client IPs come from Vercel's forwarding headers, and the roster loads
    lazily on the first `/api/firms/search`. `requirements.txt` is generated with
    `uv export --no-dev --no-hashes --format requirements-txt > requirements.txt`.
 4. Stripe webhook endpoint: `POST /api/stripe/webhook`, events `checkout.session.completed`,
    `customer.subscription.created|updated|deleted`, `charge.refunded`.
+
+## Test-only settings
+
+- `NETGUARD_ALLOW_HOSTS` (comma list of `host` or `host:port`): lets the SSRF guard fetch these
+  hosts, e.g. `127.0.0.1:8799` for the end-to-end suite's fixture website (`../e2e/`). It is
+  ignored entirely when `ENV=production`. Never set it on a deployed environment.
 
 ## Conventions the frontend relies on
 
@@ -92,5 +99,4 @@ app/extract.py         PDF/DOCX/image/HTML text extraction
 app/roster.py          SEC roster load + search
 alembic/               migrations (0001 = full schema)
 scripts/               build_roster.py, migrate.py
-api/index.py           Vercel entrypoint
 ```

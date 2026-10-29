@@ -1,6 +1,7 @@
 """Firm-scoped record endpoints: profile, reviews, promoters, vendors, calendar, evidence, export."""
 import calendar as _cal
 import hashlib
+import json
 import secrets
 from datetime import date, datetime
 from typing import Literal
@@ -151,6 +152,31 @@ def _get_review(db: DBSession, ctx: Ctx, review_id: int) -> Review:
     return r
 
 
+def _decision_event_hash(db: DBSession, firm_id: int, review_id: int) -> str | None:
+    """Hash of the evidence event that recorded this review's decision (shown on the locked review)."""
+    rows = db.execute(
+        select(EvidenceEvent.payload, EvidenceEvent.hash).where(
+            EvidenceEvent.firm_id == firm_id, EvidenceEvent.kind == "review.decided"
+        ).order_by(EvidenceEvent.seq.desc())
+    ).all()
+    for payload, h in rows:
+        try:
+            if json.loads(payload).get("review_id") == review_id:
+                return h
+        except (ValueError, AttributeError):
+            continue
+    return None
+
+
+def _review_detail(db: DBSession, ctx: Ctx, r: Review) -> dict:
+    d = review_to_dict(db, r)
+    d["superseded_by"] = db.execute(
+        select(Review.id).where(Review.supersedes_id == r.id, Review.firm_id == ctx.firm.id).order_by(Review.id)
+    ).scalars().all()
+    d["event_hash"] = _decision_event_hash(db, ctx.firm.id, r.id) if r.decision else None
+    return d
+
+
 def _findings_sha(findings: list) -> str:
     return sha256_text(canonical_json(findings))
 
@@ -221,12 +247,7 @@ async def create_review(body: ReviewIn, ctx: Ctx = Depends(writable_ctx), db: DB
 
 @router.get("/reviews/{review_id}")
 def get_review(review_id: int, ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
-    r = _get_review(db, ctx, review_id)
-    d = review_to_dict(db, r)
-    d["superseded_by"] = db.execute(
-        select(Review.id).where(Review.supersedes_id == r.id, Review.firm_id == ctx.firm.id)
-    ).scalars().all()
-    return d
+    return _review_detail(db, ctx, _get_review(db, ctx, review_id))
 
 
 @router.post("/reviews/{review_id}/decision")
@@ -253,7 +274,7 @@ def decide_review(review_id: int, body: DecisionIn, ctx: Ctx = Depends(writable_
     })
     db.commit()
     db.refresh(r)
-    return review_to_dict(db, r)
+    return _review_detail(db, ctx, r)
 
 
 @router.post("/reviews/{review_id}/upload")

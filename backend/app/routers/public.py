@@ -41,6 +41,7 @@ def pricing(db: DBSession = Depends(get_db)):
         "monthly_usd": s.MONTHLY_USD,
         "founding_usd_per_year": s.FOUNDING_USD_PER_YEAR,
         "founding_remaining": max(0, s.FOUNDING_SEATS_LIMIT - founding_taken(db)),
+        "founding_total": s.FOUNDING_SEATS_LIMIT,
         "guarantee_days": s.GUARANTEE_DAYS,
     }
 

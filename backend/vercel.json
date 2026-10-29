@@ -1,6 +1,0 @@
-{
-  "functions": {
-    "api/index.py": { "includeFiles": "app/**", "maxDuration": 120 }
-  },
-  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
-}

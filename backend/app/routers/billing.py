@@ -46,7 +46,7 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(current_ctx), db: DBSession = 
     params = dict(
         mode="subscription",
         line_items=[{"price": price, "quantity": 1}],
-        success_url=f"{base}/app/billing?checkout=success&session_id={{CHECKOUT_SESSION_ID}}",
+        success_url=f"{base}/app?checkout=success&session_id={{CHECKOUT_SESSION_ID}}",
         cancel_url=f"{base}/app/billing?checkout=cancel",
         client_reference_id=str(firm.id),
         metadata={"firm_id": str(firm.id), "plan": body.plan},

@@ -41,7 +41,11 @@ def _make_engine(url: str) -> Engine:
             cur.close()
 
         return eng
-    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=5)
+    # Serverless + a pooled endpoint (Neon's PgBouncer in transaction mode): keep the per-instance
+    # pool small, recycle idle connections, and turn off psycopg's server-side prepared
+    # statements, which do not survive transaction pooling.
+    return create_engine(url, pool_pre_ping=True, pool_size=3, max_overflow=5, pool_recycle=300,
+                         connect_args={"prepare_threshold": None})
 
 
 def configure(url: str | None = None) -> Engine:

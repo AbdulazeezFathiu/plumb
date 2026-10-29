@@ -149,5 +149,8 @@ def verify_chain(db: Session, firm_id: int) -> dict:
             ):
                 result["mismatches"].append({"record": "review", "id": r.id, "field": "decision"})
         if result["mismatches"]:
+            n = len(result["mismatches"])
             result["ok"] = False
+            result["reason"] = (f"{n} record{'s' if n != 1 else ''} no longer match{'es' if n == 1 else ''} "
+                                "what the evidence chain recorded (changed outside Plumb)")
     return result

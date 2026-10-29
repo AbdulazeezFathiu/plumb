@@ -190,6 +190,13 @@ function CalRow({ c, children }: { c: CalendarItem; children?: ReactNode }) {
 
 const PAGE = 25;
 
+const MISMATCH_LABEL: Record<string, string> = {
+  content: 'the stored content no longer matches the hash the chain recorded',
+  decision: 'the decision, notes or time differ from what the chain recorded',
+  'decision not in chain': 'has a decision the chain never recorded',
+  'missing from chain': 'is not in the chain at all',
+};
+
 export function Evidence() {
   const [items, setItems] = useState<EvidenceEvent[]>([]);
   const [total, setTotal] = useState(0);
@@ -246,12 +253,34 @@ export function Evidence() {
         <div className={'verify-result ' + (verify.ok ? 'ok' : 'bad')} role="status">
           <span className="chain-mark" aria-hidden="true">{verify.ok ? '✓' : '!'}</span>
           <div>
-            <b>{verify.ok ? `Intact. All ${verify.length} events recomputed and linked.` : `Broken at event ${verify.broken_at}.`}</b>
+            <b>
+              {verify.ok
+                ? `Intact. All ${verify.length} events recomputed and linked.`
+                : verify.broken_at
+                  ? `Broken at event ${verify.broken_at}.`
+                  : 'The records do not match the chain.'}
+            </b>
             <span>
               {verify.ok
-                ? `Every hash was recomputed from its event and the hash before it. Checked ${fmtDateTime(checkedAt)}.`
-                : 'An event no longer matches its hash, or does not point to the one before it. Export the binder now and contact us.'}
+                ? `Every hash was recomputed from its event and the hash before it, and every review was checked against what the chain recorded. Checked ${fmtDateTime(checkedAt)}.`
+                : `${verify.reason ? verify.reason.charAt(0).toUpperCase() + verify.reason.slice(1) + '.' : 'Something was changed outside Plumb after it was recorded.'} Export the binder now and contact us.`}
             </span>
+            {verify.head && (
+              <span className="verify-head">
+                Head <Hash h={verify.head} n={64} />
+              </span>
+            )}
+            {!verify.ok && verify.mismatches && verify.mismatches.length > 0 && (
+              <ul className="verify-mismatches">
+                {verify.mismatches.map((m, i) => (
+                  <li key={i}>
+                    {m.record === 'review' ? <Link to={`/app/reviews/${m.id}`}>Review #{m.id}</Link> : `${m.record} #${m.id}`}
+                    {': '}
+                    {MISMATCH_LABEL[m.field] ?? m.field}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
         </div>
       )}
@@ -510,12 +539,12 @@ export function Settings() {
     setBusy(true);
     setProblem('');
     try {
-      const { id: _id, plan: _p, plan_status: _s, plan_renews_at: _r, created_at: _c, ...body } = f;
-      void _id; void _p; void _s; void _r; void _c;
+      const { id: _id, plan: _p, plan_status: _s, plan_renews_at: _r, created_at: _c, can_write: _w, ...body } = f;
+      void _id; void _p; void _s; void _r; void _c; void _w;
       const updated = await api.updateFirm(body);
       setF(updated);
       await refresh();
-      setSaved('Saved. Regenerate the calendar if the deadlines should change.');
+      setSaved('Saved. The calendar follows the profile: deadlines that no longer apply are dropped, new ones added.');
     } catch (err) {
       setProblem((err as ApiError).detail);
     } finally {
@@ -527,8 +556,8 @@ export function Settings() {
     if (!confirm('Regenerate the calendar from this profile? Completed and custom items are kept.')) return;
     setRegen('working');
     try {
-      const items = await api.regenerateCalendar();
-      setRegen(`Calendar regenerated: ${items.length} items.`);
+      const r = await api.regenerateCalendar();
+      setRegen(`Calendar regenerated: ${r.added} added, ${r.removed} removed. Completed and custom items are kept.`);
     } catch (err) {
       setRegen('');
       setProblem((err as ApiError).detail);
@@ -586,6 +615,18 @@ export function Settings() {
             </div>
             <span className="hint">Form ADV is due 90 days after, the brochure 120 days after.</span>
           </div>
+          <label className="field">
+            <span>Annual compliance review</span>
+            <input type="date" value={f.annual_review_date ?? ''} onChange={(e) => set('annual_review_date', e.target.value || null)} />
+            <span className="hint">Rule 206(4)-7. Defaults to 11 months after you joined.</span>
+          </label>
+          {f.has_custody && (
+            <label className="field">
+              <span>Custody surprise examination</span>
+              <input type="date" value={f.custody_exam_date ?? ''} onChange={(e) => set('custody_exam_date', e.target.value || null)} />
+              <span className="hint">The date your accountant sets.</span>
+            </label>
+          )}
         </div>
         <div className="checks-grid">
           <label className="check">

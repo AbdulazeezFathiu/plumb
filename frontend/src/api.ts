@@ -15,7 +15,7 @@
  */
 
 export type Severity = 'high' | 'medium' | 'low';
-export type Channel = 'website' | 'social' | 'newsletter' | 'email' | 'deck' | 'other';
+export type Channel = 'website' | 'social' | 'newsletter' | 'email' | 'pitch_deck' | 'video' | 'print' | 'other';
 export type Decision = 'approved' | 'approved_with_changes' | 'rejected';
 export type Plan = 'none' | 'monthly' | 'founding';
 
@@ -27,8 +27,13 @@ export interface Finding {
   citation: string;
   excerpt: string | null;
   location: string | null;
-  /** Set by the backend when a finding came from (or was confirmed by) the LLM pass. */
-  source?: 'rules' | 'llm' | string;
+  /** "deterministic" (rules) or "llm" when the language-model pass raised it. */
+  source?: 'deterministic' | 'rules' | 'llm' | string;
+  /** Plain-English fix, when the engine gives one separately from `detail`. */
+  fix?: string | null;
+  /** The LLM pass thinks this deterministic finding may be a false positive (it is kept). */
+  llm_disputed?: boolean;
+  llm_note?: string | null;
 }
 
 export interface User {
@@ -52,15 +57,23 @@ export interface Firm {
   has_private_funds: boolean;
   has_custody: boolean;
   iar_ce_state: boolean;
+  /** Annual compliance programme review date (Rule 206(4)-7), YYYY-MM-DD. */
+  annual_review_date?: string | null;
+  /** Custody surprise examination date, YYYY-MM-DD. */
+  custody_exam_date?: string | null;
   plan: Plan;
-  plan_status?: 'active' | 'past_due' | 'cancelled' | 'none' | string;
+  plan_status?: 'active' | 'trialing' | 'past_due' | 'canceled' | 'refunded' | 'none' | string | null;
+  /** Backend `current_period_end`. */
   plan_renews_at?: string | null;
+  /** From /api/auth/me: the server's answer to "may this firm add or change records?". */
+  can_write?: boolean;
   created_at?: string;
 }
 
 export interface Me {
   user: User;
   firm: Firm;
+  can_write?: boolean;
 }
 
 export interface Pricing {
@@ -109,6 +122,8 @@ export interface Review {
   status: 'pending' | Decision;
   decision?: Decision | null;
   notes?: string | null;
+  attachment_name?: string | null;
+  llm_used?: boolean;
   content_sha256?: string | null;
   decided_at?: string | null;
   decided_by?: string | null;
@@ -121,6 +136,8 @@ export interface Review {
 }
 
 export type PromoterKind = 'testimonial' | 'endorsement' | 'rating';
+/* Backend field names differ (kind third_party_rating, compensation_description,
+   written_agreement); toPromoter / fromPromoter translate at the boundary. */
 
 export interface Promoter {
   id: number | string;
@@ -136,7 +153,10 @@ export interface Promoter {
   rating_provider?: string | null;
   rating_date?: string | null;
   rating_period?: string | null;
+  conflicts?: string | null;
   notes?: string | null;
+  /** Computed by the backend: paid > $1,000 in 12 months with no written agreement (TE-4). */
+  needs_written_agreement?: boolean;
   created_at?: string;
 }
 
@@ -147,7 +167,9 @@ export interface Vendor {
   touches_customer_info: boolean;
   due_diligence_date?: string | null;
   breach_notice_72h: boolean;
+  contract_on_file?: boolean;
   next_review_date?: string | null;
+  review_overdue?: boolean;
   notes?: string | null;
   created_at?: string;
 }
@@ -182,10 +204,22 @@ export interface Page<T> {
   total: number;
 }
 
+export interface VerifyMismatch {
+  record: string;
+  id: number | string;
+  field: string;
+}
+
 export interface VerifyResult {
   ok: boolean;
   length: number;
   broken_at?: number | null;
+  /** Hash of the last event (the chain head). */
+  head?: string | null;
+  /** Why verification failed, in plain words. */
+  reason?: string | null;
+  /** Live records that disagree with what the chain recorded (e.g. a decision edited in the database). */
+  mismatches?: VerifyMismatch[];
 }
 
 export class ApiError extends Error {
@@ -267,21 +301,157 @@ function list<T>(data: T[] | { items: T[] } | null | undefined): T[] {
   return Array.isArray(data) ? data : data.items ?? [];
 }
 
-function normaliseMe(data: Me | (User & { firm: Firm })): Me {
-  if ('user' in data && data.user) return data as Me;
-  const { firm, ...user } = data as User & { firm: Firm };
-  return { user, firm };
+/* ------------------------------------------------------- boundary adapter
+ * The backend's JSON differs from the shapes the pages use in a few places.
+ * Inbound converters are idempotent (they leave already-converted data alone,
+ * which is what the mock serves); outbound converters are skipped in mock mode.
+ */
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+const pad2 = (n: unknown) => String(n ?? '').padStart(2, '0');
+
+export function toFirm(f: Json, extra: Json = {}): Firm {
+  const out: Json = { ...f };
+  if (f.fiscal_year_end_month != null) out.fiscal_year_end = `${pad2(f.fiscal_year_end_month)}-${pad2(f.fiscal_year_end_day ?? 31)}`;
+  if (!out.fiscal_year_end) out.fiscal_year_end = '12-31';
+  if (out.plan_renews_at === undefined) out.plan_renews_at = f.current_period_end ?? extra.current_period_end ?? null;
+  if (extra.can_write !== undefined) out.can_write = extra.can_write;
+  out.plan = out.plan || 'none';
+  out.registration = out.registration || 'sec';
+  return out as Firm;
+}
+
+function fromFirm(b: Partial<Firm>): Json {
+  if (MOCK) return b;
+  const { fiscal_year_end, plan_renews_at, can_write, plan, plan_status, created_at, id, city, state, ...rest } = b as Json;
+  void plan_renews_at; void can_write; void plan; void plan_status; void created_at; void id; void city; void state;
+  const out: Json = { ...rest };
+  if (typeof fiscal_year_end === 'string' && /^\d{2}-\d{2}$/.test(fiscal_year_end)) {
+    out.fiscal_year_end_month = Number(fiscal_year_end.slice(0, 2));
+    out.fiscal_year_end_day = Number(fiscal_year_end.slice(3));
+  }
+  for (const k of ['crd', 'website', 'annual_review_date', 'custody_exam_date']) if (out[k] === '') out[k] = null;
+  if (out.crd != null) out.crd = String(out.crd);
+  return out;
+}
+
+function normaliseMe(data: Json): Me {
+  if (data.user) {
+    const can = data.can_write;
+    return { user: data.user, firm: toFirm(data.firm, data), ...(can !== undefined ? { can_write: can } : {}) };
+  }
+  const { firm, ...user } = data;
+  return { user: user as User, firm: toFirm(firm) };
+}
+
+export function toReview(r: Json): Review {
+  const out: Json = { ...r };
+  if (r.status === 'open' || r.status === 'decided' || r.status == null) out.status = r.decision ?? 'pending';
+  if (out.notes === undefined) out.notes = r.decision_notes ?? null;
+  if (out.superseded_by_id === undefined && Array.isArray(r.superseded_by)) out.superseded_by_id = r.superseded_by[0] ?? null;
+  out.findings = r.findings ?? [];
+  return out as Review;
+}
+
+const PROMOTER_KIND_IN: Record<string, PromoterKind> = { third_party_rating: 'rating' };
+export function toPromoter(p: Json): Promoter {
+  const out: Json = { ...p };
+  out.kind = PROMOTER_KIND_IN[p.kind] ?? p.kind;
+  if ('compensation_description' in p) out.compensation_desc = p.compensation_description;
+  if ('written_agreement' in p) out.agreement_on_file = !!p.written_agreement;
+  return out as Promoter;
+}
+
+function fromPromoter(p: Partial<Promoter>): Json {
+  if (MOCK) return p;
+  const { compensation_desc, agreement_on_file, kind, id, created_at, needs_written_agreement, ...rest } = p as Json;
+  void id; void created_at; void needs_written_agreement;
+  const out: Json = { ...rest };
+  for (const k of ['archived', 'archived_at', 'updated_at']) delete out[k];
+  if (kind !== undefined) out.kind = kind === 'rating' ? 'third_party_rating' : kind;
+  if (compensation_desc !== undefined) out.compensation_description = compensation_desc || null;
+  if (agreement_on_file !== undefined) out.written_agreement = !!agreement_on_file;
+  for (const k of ['agreement_date', 'rating_date']) if (out[k] === '') out[k] = null;
+  return out;
+}
+
+function fromVendor(v: Partial<Vendor>): Json {
+  if (MOCK) return v;
+  const out: Json = { ...v };
+  for (const k of ['id', 'created_at', 'archived', 'archived_at', 'updated_at', 'review_overdue']) delete out[k];
+  for (const k of ['due_diligence_date', 'next_review_date']) if (out[k] === '') out[k] = null;
+  return out;
+}
+
+export function toCalendarItem(c: Json): CalendarItem {
+  const out: Json = { ...c };
+  if (out.notes === undefined) out.notes = c.description ?? null;
+  if (out.due_date == null) out.due_date = '';
+  return out as CalendarItem;
+}
+
+function toScan(d: Json): ScanResult {
+  // Backend: {id, url, status: pending|done|error, error, result: ScanResult|null, created_at, finished_at}
+  const res: Json = d.result ?? {};
+  const status = d.status === 'pending' ? 'running' : d.status;
+  return {
+    pages: [],
+    findings: [],
+    ...res,
+    ...d,
+    id: d.id,
+    url: res.url ?? d.url,
+    status: status === 'done' && res.error && !(res.pages ?? []).length ? 'error' : status,
+    error: d.error ?? res.error ?? null,
+    scanned_at: res.scanned_at ?? d.scanned_at ?? d.finished_at ?? null,
+  } as ScanResult;
+}
+
+const KIND_SUMMARY: Record<string, string> = {
+  'firm.created': 'Firm record opened',
+  'firm.updated': 'Firm profile changed',
+  'calendar.regenerated': 'Calendar generated from the profile',
+  'review.created': 'Review opened',
+  'review.content_uploaded': 'Content uploaded to review',
+  'review.decided': 'Decision recorded',
+  'promoter.created': 'Promoter added',
+  'promoter.updated': 'Promoter changed',
+  'promoter.archived': 'Promoter removed from register',
+  'vendor.created': 'Vendor added',
+  'vendor.updated': 'Vendor changed',
+  'vendor.archived': 'Vendor removed from register',
+  'deadline.created': 'Deadline added',
+  'deadline.completed': 'Deadline completed',
+};
+
+function toEvent(e: Json): EvidenceEvent {
+  const p: Json = e.payload && typeof e.payload === 'object' ? e.payload : {};
+  let summary: string | null = e.summary ?? null;
+  if (!summary) {
+    const base = KIND_SUMMARY[e.kind] ?? e.kind;
+    const what =
+      p.title ??
+      p.record?.name ??
+      (p.review_id != null ? `review #${p.review_id}` : null) ??
+      (p.changes ? Object.keys(p.changes).join(', ') : null) ??
+      p.firm_name ??
+      null;
+    const dec = e.kind === 'review.decided' && p.decision ? ` · ${String(p.decision).replace(/_/g, ' ')}` : '';
+    const added = e.kind === 'calendar.regenerated' && Array.isArray(p.added) ? ` · ${p.added.length} added` : '';
+    summary = what ? `${base}: ${what}${dec}` : base + dec + added;
+  }
+  return { ...e, summary, actor: e.actor ?? p.actor ?? null } as EvidenceEvent;
 }
 
 const enc = encodeURIComponent;
 
 export const api = {
   // auth
-  me: (quiet = false) => request<Me>('GET', '/api/auth/me', undefined, { quiet }).then(normaliseMe),
+  me: (quiet = false) => request<Json>('GET', '/api/auth/me', undefined, { quiet }).then(normaliseMe),
   signup: (b: { email: string; password: string; firm_name: string; crd?: string | number | null }) =>
-    request<Me>('POST', '/api/auth/signup', b).then(normaliseMe),
+    request<Json>('POST', '/api/auth/signup', { ...b, crd: b.crd == null || b.crd === '' ? null : String(b.crd) }).then(normaliseMe),
   login: (b: { email: string; password: string }) =>
-    request<Me>('POST', '/api/auth/login', b, { quiet: true }).then(normaliseMe),
+    request<Json>('POST', '/api/auth/login', b, { quiet: true }).then(normaliseMe),
   logout: () => request<void>('POST', '/api/auth/logout', {}),
   forgot: (email: string) => request<void>('POST', '/api/auth/forgot', { email }),
   reset: (token: string, password: string) => request<void>('POST', '/api/auth/reset', { token, password }),
@@ -289,57 +459,66 @@ export const api = {
   // public
   pricing: () => request<Pricing>('GET', '/api/pricing', undefined, { quiet: true }),
   scan: (url: string) => request<{ id: string }>('POST', '/api/scan', { url }),
-  getScan: (id: string) => request<ScanResult>('GET', `/api/scan/${enc(id)}`, undefined, { quiet: true }),
+  getScan: (id: string) => request<Json>('GET', `/api/scan/${enc(id)}`, undefined, { quiet: true }).then(toScan),
   searchFirms: (q: string) =>
     request<RosterFirm[] | { items: RosterFirm[] }>('GET', `/api/firms/search?q=${enc(q)}`, undefined, { quiet: true }).then(list),
 
   // firm
-  firm: () => request<Firm>('GET', '/api/firm'),
-  updateFirm: (b: Partial<Firm>) => request<Firm>('PATCH', '/api/firm', b),
+  firm: () => request<Json>('GET', '/api/firm').then((f) => toFirm(f)),
+  updateFirm: (b: Partial<Firm>) => request<Json>('PATCH', '/api/firm', fromFirm(b)).then((f) => toFirm(f)),
 
   // reviews
-  reviews: () => request<Review[] | Page<Review>>('GET', '/api/reviews').then(list),
-  review: (id: string | number) => request<Review>('GET', `/api/reviews/${enc(String(id))}`),
+  reviews: () => request<Json[] | Page<Json>>('GET', '/api/reviews').then(list).then((l) => l.map(toReview)),
+  review: (id: string | number) => request<Json>('GET', `/api/reviews/${enc(String(id))}`).then(toReview),
   createReview: (b: {
     title: string;
     channel: Channel;
     content_text?: string;
     url?: string;
     supersedes_id?: string | number;
-  }) => request<Review>('POST', '/api/reviews', b),
+  }) =>
+    request<Json>('POST', '/api/reviews', {
+      ...b,
+      ...(b.supersedes_id != null ? { supersedes_id: MOCK ? b.supersedes_id : Number(b.supersedes_id) } : {}),
+    }).then(toReview),
   uploadReviewFile: (id: string | number, file: File) => {
     const fd = new FormData();
     fd.append('file', file);
-    return request<Review>('POST', `/api/reviews/${enc(String(id))}/upload`, fd);
+    return request<Json>('POST', `/api/reviews/${enc(String(id))}/upload`, fd).then(toReview);
   },
   decide: (id: string | number, b: { decision: Decision; notes: string }) =>
-    request<Review>('POST', `/api/reviews/${enc(String(id))}/decision`, b),
+    request<Json>('POST', `/api/reviews/${enc(String(id))}/decision`, b).then(toReview),
 
   // promoters
-  promoters: () => request<Promoter[] | Page<Promoter>>('GET', '/api/promoters').then(list),
-  createPromoter: (b: Omit<Promoter, 'id'>) => request<Promoter>('POST', '/api/promoters', b),
+  promoters: () => request<Json[] | Page<Json>>('GET', '/api/promoters').then(list).then((l) => l.map(toPromoter)),
+  createPromoter: (b: Omit<Promoter, 'id'>) => request<Json>('POST', '/api/promoters', fromPromoter(b)).then(toPromoter),
   updatePromoter: (id: Promoter['id'], b: Partial<Promoter>) =>
-    request<Promoter>('PATCH', `/api/promoters/${enc(String(id))}`, b),
+    request<Json>('PATCH', `/api/promoters/${enc(String(id))}`, fromPromoter(b)).then(toPromoter),
   deletePromoter: (id: Promoter['id']) => request<void>('DELETE', `/api/promoters/${enc(String(id))}`),
 
   // vendors
   vendors: () => request<Vendor[] | Page<Vendor>>('GET', '/api/vendors').then(list),
-  createVendor: (b: Omit<Vendor, 'id'>) => request<Vendor>('POST', '/api/vendors', b),
-  updateVendor: (id: Vendor['id'], b: Partial<Vendor>) => request<Vendor>('PATCH', `/api/vendors/${enc(String(id))}`, b),
+  createVendor: (b: Omit<Vendor, 'id'>) => request<Vendor>('POST', '/api/vendors', fromVendor(b)),
+  updateVendor: (id: Vendor['id'], b: Partial<Vendor>) => request<Vendor>('PATCH', `/api/vendors/${enc(String(id))}`, fromVendor(b)),
   deleteVendor: (id: Vendor['id']) => request<void>('DELETE', `/api/vendors/${enc(String(id))}`),
 
   // calendar
-  calendar: () => request<CalendarItem[] | Page<CalendarItem>>('GET', '/api/calendar').then(list),
-  addCalendarItem: (b: { title: string; due_date: string; notes?: string; source?: string }) =>
-    request<CalendarItem>('POST', '/api/calendar', b),
+  calendar: () => request<Json[] | Page<Json>>('GET', '/api/calendar').then(list).then((l) => l.map(toCalendarItem)),
+  addCalendarItem: ({ notes, ...b }: { title: string; due_date: string; notes?: string; source?: string }) =>
+    request<Json>('POST', '/api/calendar', MOCK ? { ...b, notes } : { ...b, description: notes || null }).then(toCalendarItem),
   completeCalendarItem: (id: CalendarItem['id'], note: string) =>
-    request<CalendarItem>('POST', `/api/calendar/${enc(String(id))}/complete`, { note }),
-  regenerateCalendar: () => request<CalendarItem[] | Page<CalendarItem>>('POST', '/api/calendar/regenerate', {}).then(list),
+    request<Json>('POST', `/api/calendar/${enc(String(id))}/complete`, { note }).then(toCalendarItem),
+  /** Backend answers {added, removed}; the mock answers the new list. */
+  regenerateCalendar: () =>
+    request<Json[] | Page<Json> | { added: number; removed: number }>('POST', '/api/calendar/regenerate', {}).then((d) =>
+      d && !Array.isArray(d) && 'added' in d ? { added: d.added, removed: d.removed } : { added: list(d as Json[]).length, removed: 0 },
+    ),
 
   // evidence
   evidence: (offset = 0, limit = 50) =>
-    request<EvidenceEvent[] | Page<EvidenceEvent>>('GET', `/api/evidence?offset=${offset}&limit=${limit}`).then(
-      (d): Page<EvidenceEvent> => (Array.isArray(d) ? { items: d, total: d.length } : { items: d.items ?? [], total: d.total ?? 0 }),
+    request<Json[] | Page<Json>>('GET', `/api/evidence?offset=${offset}&limit=${limit}&order=desc`).then(
+      (d): Page<EvidenceEvent> =>
+        Array.isArray(d) ? { items: d.map(toEvent), total: d.length } : { items: (d.items ?? []).map(toEvent), total: d.total ?? 0 },
     ),
   verify: () => request<VerifyResult>('GET', '/api/evidence/verify'),
 
@@ -358,7 +537,9 @@ export const CHANNELS: { value: Channel; label: string }[] = [
   { value: 'social', label: 'Social' },
   { value: 'newsletter', label: 'Newsletter' },
   { value: 'email', label: 'Email' },
-  { value: 'deck', label: 'Pitch deck' },
+  { value: 'pitch_deck', label: 'Pitch deck' },
+  { value: 'video', label: 'Video' },
+  { value: 'print', label: 'Print' },
   { value: 'other', label: 'Other' },
 ];
 
@@ -397,8 +578,11 @@ export function fmtDateTime(iso?: string | null): string {
   );
 }
 
+/** May this firm write? Prefers the server's own `can_write` (from /api/auth/me): the backend
+ * allows writes only for plan_status active|trialing within the paid period. */
 export function isPlanActive(f?: Firm | null): boolean {
   if (!f) return false;
+  if (typeof f.can_write === 'boolean') return f.can_write;
   if (f.plan === 'none') return false;
-  return !f.plan_status || f.plan_status === 'active' || f.plan_status === 'past_due';
+  return !f.plan_status || f.plan_status === 'active' || f.plan_status === 'trialing';
 }

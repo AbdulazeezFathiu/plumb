@@ -24,6 +24,18 @@ class UnsafeURLError(ValueError):
     pass
 
 
+def _test_allowed(host: str, port: int | None) -> bool:
+    """Test-only escape hatch: NETGUARD_ALLOW_HOSTS (comma list of `host` or `host:port`) lets the
+    end-to-end suite scan a fixture site on loopback. Ignored entirely when ENV=production."""
+    from .config import get_settings
+
+    s = get_settings()
+    if s.is_production or not s.NETGUARD_ALLOW_HOSTS.strip():
+        return False
+    allowed = {h.strip().lower() for h in s.NETGUARD_ALLOW_HOSTS.split(",") if h.strip()}
+    return host in allowed or (port is not None and f"{host}:{port}" in allowed)
+
+
 def is_public_ip(ip: str) -> bool:
     try:
         addr = ipaddress.ip_address(ip.split("%", 1)[0])
@@ -73,7 +85,7 @@ def normalize_url(raw: str) -> str:
         port = parts.port
     except ValueError as e:
         raise UnsafeURLError("invalid port") from e
-    if port not in ALLOWED_PORTS:
+    if port not in ALLOWED_PORTS and not _test_allowed(host, port):
         raise UnsafeURLError("only standard web ports (80, 443) are allowed")
     netloc = host if port is None else f"{host}:{port}"
     if ":" in host and not host.startswith("["):  # IPv6 literal
@@ -92,7 +104,10 @@ def resolve(host: str) -> list[str]:
 def check_url(raw: str) -> str:
     """Return the normalised URL if it is safe to fetch, else raise UnsafeURLError."""
     url = normalize_url(raw)
-    host = urlsplit(url).hostname or ""
+    parts = urlsplit(url)
+    host = parts.hostname or ""
+    if _test_allowed(host, parts.port):
+        return url
     if host in ("localhost",) or host.endswith(".localhost") or host.endswith(".local") or host.endswith(".internal"):
         raise UnsafeURLError("internal hostnames are not allowed")
     ips = resolve(host)

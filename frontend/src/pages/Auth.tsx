@@ -29,6 +29,22 @@ function AuthFrame({ eyebrow, title, children, foot }: { eyebrow: string; title:
 
 /* --------------------------------------------------------------- signup */
 
+// The SEC roster is ALL CAPS. Show and prefill firm names the way a firm writes its own name,
+// keeping legal suffixes and short acronyms in capitals.
+const KEEP_UPPER = new Set(['LLC', 'LP', 'LLP', 'PLLC', 'PC', 'PA', 'INC', 'II', 'III', 'IV', 'USA', 'US', 'RIA', 'CPA', 'CFP', 'NA']);
+function niceFirmName(name: string): string {
+  if (name !== name.toUpperCase()) return name;
+  return name
+    .split(/(\s+|-|\/|&)/)
+    .map((w) => {
+      const bare = w.replace(/[^A-Z]/g, '');
+      if (!bare) return w;
+      if (KEEP_UPPER.has(bare) || (bare.length <= 3 && !/[AEIOUY]/.test(bare))) return w;
+      return w.charAt(0) + w.slice(1).toLowerCase();
+    })
+    .join('');
+}
+
 function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: string) => void; onPick: (f: RosterFirm | null) => void }) {
   const [results, setResults] = useState<RosterFirm[]>([]);
   const [open, setOpen] = useState(false);
@@ -57,7 +73,7 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
 
   const pick = (f: RosterFirm) => {
     skip.current = true;
-    onChange(f.name);
+    onChange(niceFirmName(f.name));
     onPick(f);
     setOpen(false);
   };
@@ -101,7 +117,7 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
               onMouseDown={(e) => { e.preventDefault(); pick(f); }}
               onMouseEnter={() => setActive(i)}
             >
-              <span className="ta-name">{f.name}</span>
+              <span className="ta-name">{niceFirmName(f.name)}</span>
               <span className="ta-meta">
                 {[f.city, f.state].filter(Boolean).join(', ')} · CRD {f.crd}
               </span>

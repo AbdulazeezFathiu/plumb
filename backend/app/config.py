@@ -50,6 +50,9 @@ class Settings(BaseSettings):
     # Run Alembic migrations + roster load at process start. Defaults to on outside production.
     AUTO_MIGRATE: bool | None = None
     MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
+    # TEST ONLY: comma list of `host` or `host:port` the SSRF guard lets through (e.g.
+    # "127.0.0.1:8765" for the e2e fixture site). Ignored when ENV=production.
+    NETGUARD_ALLOW_HOSTS: str = ""
 
     @property
     def is_production(self) -> bool:

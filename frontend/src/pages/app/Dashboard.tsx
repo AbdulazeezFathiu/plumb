@@ -1,9 +1,10 @@
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, CHANNELS, fmtDate, fmtDateTime, isPlanActive } from '../../api';
 import { dueLabel, ErrorLine, Loading, PageHead, useLoad, useSession } from './ui';
 
 export default function Dashboard() {
-  const { me } = useSession();
+  const { me, refresh } = useSession();
   const [params] = useSearchParams();
   const cal = useLoad(() => api.calendar());
   const rev = useLoad(() => api.reviews());
@@ -22,6 +23,26 @@ export default function Dashboard() {
 
   const firm = me.firm;
   const active = isPlanActive(firm);
+  const justPaid = params.get('checkout') === 'success';
+  const [waited, setWaited] = useState(0);
+
+  // Back from Stripe Checkout: the plan turns on when Stripe's webhook arrives, usually within
+  // seconds. Poll /me until it does (for about a minute), then say so plainly.
+  useEffect(() => {
+    if (!justPaid || active || waited >= 30) return;
+    const t = setTimeout(async () => {
+      await refresh();
+      setWaited((n) => n + 1);
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [justPaid, active, waited, refresh]);
+  useEffect(() => {
+    if (justPaid && active) {
+      cal.reload();
+      rev.reload();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [justPaid, active]);
 
   return (
     <>
@@ -31,7 +52,21 @@ export default function Dashboard() {
         </Link>
       </PageHead>
 
-      {params.get('checkout') === 'success' && active && (
+      {justPaid && !active && (
+        <div className="notice" role="status">
+          {waited < 30 ? (
+            <>
+              <span className="spinner" /> Payment received. Waiting for Stripe to confirm it, which usually takes a few seconds.
+            </>
+          ) : (
+            <>
+              Stripe has not confirmed the payment yet. Nothing is lost: refresh this page in a minute, or see{' '}
+              <Link to="/app/billing">Plan &amp; billing</Link>.
+            </>
+          )}
+        </div>
+      )}
+      {justPaid && active && (
         <div className="notice ok">
           Your {firm.plan === 'founding' ? 'Founding' : 'Monthly'} plan is active. Everything you record from here on is added to the evidence chain.
         </div>

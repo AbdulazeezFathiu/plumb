@@ -26,9 +26,20 @@ export function FindingCard({ f }: { f: Finding }) {
       <h3>{f.title}</h3>
       {f.excerpt && <blockquote>{f.excerpt}</blockquote>}
       <p className="fix">
-        <span className="label">How to fix</span>
+        <span className="label">{f.fix ? 'What is wrong' : 'How to fix'}</span>
         {f.detail}
       </p>
+      {f.fix && (
+        <p className="fix">
+          <span className="label">How to fix</span>
+          {f.fix}
+        </p>
+      )}
+      {f.llm_disputed && (
+        <span className="disputed">
+          Model check: possibly a false positive{f.llm_note ? `. ${f.llm_note}` : ''}. Kept so you can judge it.
+        </span>
+      )}
       <footer>
         <span>{f.citation}</span>
         {f.location && <span className="loc">{f.location.replace(/^https?:\/\//, '')}</span>}

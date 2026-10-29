@@ -110,6 +110,8 @@ export function ReviewList() {
 /* ------------------------------------------------------------------- new */
 
 type Source = 'text' | 'url' | 'file';
+// The hosting platform caps request bodies at about 4.5 MB; refuse bigger files before uploading.
+const MAX_UPLOAD = 4 * 1024 * 1024;
 
 export function NewReview() {
   const nav = useNavigate();
@@ -150,6 +152,7 @@ export function NewReview() {
     if (source === 'text' && !text.trim()) return setProblem('Paste the text to review.');
     if (source === 'url' && !url.trim()) return setProblem('Give the address of the page to review.');
     if (source === 'file' && !file) return setProblem('Choose a file to upload.');
+    if (source === 'file' && file && file.size > MAX_UPLOAD) return setProblem('That file is over 4 MB. Export a smaller PDF, or paste the text instead.');
     setBusy(true);
     try {
       const base = { title: title.trim(), channel, ...(supersedes ? { supersedes_id: supersedes } : {}) };
