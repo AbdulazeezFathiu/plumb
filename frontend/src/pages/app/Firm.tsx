@@ -1,0 +1,627 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { api, ApiError, fmtDate, fmtDateTime, isPlanActive, type CalendarItem, type EvidenceEvent, type Firm, type VerifyResult } from '../../api';
+import { usePricing } from '../../components/Sections';
+import { dueLabel, Empty, ErrorLine, Hash, Loading, PageHead, useLoad, useSession } from './ui';
+
+/* ============================================================== calendar */
+
+export function Calendar() {
+  const { canWrite } = useSession();
+  const { data, setData, error, loading } = useLoad(() => api.calendar());
+  const [completing, setCompleting] = useState<CalendarItem['id'] | null>(null);
+  const [note, setNote] = useState('');
+  const [adding, setAdding] = useState(false);
+  const [custom, setCustom] = useState({ title: '', due_date: '', notes: '' });
+  const [problem, setProblem] = useState('');
+  const [showDone, setShowDone] = useState(false);
+  // Items completed in this visit stay on screen, so the tick is seen.
+  const [justDone, setJustDone] = useState<Set<CalendarItem['id']>>(new Set());
+
+  const complete = async (e: FormEvent) => {
+    e.preventDefault();
+    if (completing == null) return;
+    if (!note.trim()) return setProblem('Add a note: what was done and where the evidence is.');
+    try {
+      const row = await api.completeCalendarItem(completing, note);
+      setData((d) => (d ?? []).map((c) => (c.id === row.id ? row : c)));
+      setJustDone((s) => new Set(s).add(row.id));
+      setCompleting(null);
+      setNote('');
+      setProblem('');
+    } catch (err) {
+      setProblem((err as ApiError).detail);
+    }
+  };
+
+  const add = async (e: FormEvent) => {
+    e.preventDefault();
+    try {
+      const row = await api.addCalendarItem(custom);
+      setData((d) => [...(d ?? []), row]);
+      setAdding(false);
+      setCustom({ title: '', due_date: '', notes: '' });
+    } catch (err) {
+      setProblem((err as ApiError).detail);
+    }
+  };
+
+  const items = (data ?? []).filter((c) => showDone || !c.completed_at || justDone.has(c.id));
+  const standing = items.filter((c) => c.standing);
+  const dated = items.filter((c) => !c.standing).sort((a, b) => a.due_date.localeCompare(b.due_date));
+  const months = new Map<string, CalendarItem[]>();
+  dated.forEach((c) => {
+    const k = c.due_date.slice(0, 7);
+    months.set(k, [...(months.get(k) ?? []), c]);
+  });
+  const doneCount = (data ?? []).filter((c) => c.completed_at).length;
+
+  return (
+    <>
+      <PageHead
+        eyebrow="Register · deadlines"
+        title="Compliance calendar"
+        lede={
+          <>
+            Generated from your <Link to="/app/settings">firm profile</Link> for the next 15 months. Complete each item with a note saying what
+            was done and where the evidence is.
+          </>
+        }
+      >
+        {canWrite && (
+          <button className="button small" onClick={() => setAdding((a) => !a)}>
+            {adding ? 'Cancel' : 'Add deadline'}
+          </button>
+        )}
+      </PageHead>
+
+      {adding && (
+        <form className="drawer" onSubmit={add}>
+          <div className="form-grid">
+            <label className="field">
+              <span>Deadline</span>
+              <input value={custom.title} onChange={(e) => setCustom({ ...custom, title: e.target.value })} required placeholder="State notice filing, board meeting" />
+            </label>
+            <label className="field">
+              <span>Due</span>
+              <input type="date" value={custom.due_date} onChange={(e) => setCustom({ ...custom, due_date: e.target.value })} required />
+            </label>
+          </div>
+          <label className="field">
+            <span>Notes</span>
+            <input value={custom.notes} onChange={(e) => setCustom({ ...custom, notes: e.target.value })} />
+          </label>
+          <button className="button small" type="submit">
+            Add to calendar
+          </button>
+        </form>
+      )}
+
+      <div className="toolbar">
+        <label className="check" style={{ margin: 0 }}>
+          <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+          <span>Show completed ({doneCount})</span>
+        </label>
+      </div>
+
+      {loading && !data && <Loading />}
+      <ErrorLine>{error || problem}</ErrorLine>
+      {data && data.length === 0 && (
+        <Empty title="No deadlines yet.">
+          <p>
+            Fill in the <Link to="/app/settings">firm profile</Link> and regenerate the calendar.
+          </p>
+        </Empty>
+      )}
+
+      {standing.length > 0 && (
+        <div className="month">
+          <h2 className="month-title">Standing · event-driven</h2>
+          {standing.map((c) => (
+            <CalRow key={c.id} c={c} />
+          ))}
+        </div>
+      )}
+
+      {[...months.entries()].map(([k, list]) => (
+        <div className="month" key={k}>
+          <h2 className="month-title">{fmtDate(k + '-15', { month: 'long', year: 'numeric' })}</h2>
+          {list.map((c) => (
+            <CalRow key={c.id} c={c}>
+              {!c.completed_at && canWrite && completing !== c.id && (
+                <button className="button small outline" onClick={() => { setCompleting(c.id); setNote(''); setProblem(''); }}>
+                  Complete
+                </button>
+              )}
+              {completing === c.id && (
+                <form className="complete-form" onSubmit={complete}>
+                  <input className="input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was done, where the evidence is" />
+                  <button className="button small" type="submit">Save</button>
+                  <button className="button link" type="button" onClick={() => setCompleting(null)}>Cancel</button>
+                </form>
+              )}
+            </CalRow>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}
+
+function CalRow({ c, children }: { c: CalendarItem; children?: ReactNode }) {
+  const due = c.standing ? null : dueLabel(c.due_date);
+  return (
+    <div className={'cal-row' + (c.completed_at ? ' done' : '')}>
+      <div className="cal-date">
+        {c.standing ? (
+          <span className="tag">standing</span>
+        ) : (
+          <>
+            <span className="d">{fmtDate(c.due_date, { day: 'numeric' })}</span>
+            <span className="m">{fmtDate(c.due_date, { month: 'short' })}</span>
+          </>
+        )}
+      </div>
+      <div className="cal-body">
+        <div className="cal-title">
+          {c.title}
+          {c.approximate && (
+            <span className="tag" title="The exact date is published each year. This is the usual date, so check it.">
+              approximate
+            </span>
+          )}
+          {c.custom && <span className="tag">custom</span>}
+        </div>
+        <div className="cal-src">{c.source}</div>
+        {c.completed_at && (
+          <div className="cal-done">
+            ✓ Completed {fmtDate(c.completed_at)}
+            {c.completion_note && <span> · {c.completion_note}</span>}
+          </div>
+        )}
+        {children && <div className="cal-act">{children}</div>}
+      </div>
+      <div className={'cal-due due ' + (c.completed_at ? '' : due?.tone ?? '')}>{c.completed_at ? 'done' : due?.text ?? ''}</div>
+    </div>
+  );
+}
+
+/* ============================================================== evidence */
+
+const PAGE = 25;
+
+export function Evidence() {
+  const [items, setItems] = useState<EvidenceEvent[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [verify, setVerify] = useState<VerifyResult | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [checkedAt, setCheckedAt] = useState('');
+
+  const load = async (offset: number) => {
+    setLoading(true);
+    try {
+      const p = await api.evidence(offset, PAGE);
+      setItems((prev) => (offset === 0 ? p.items : [...prev, ...p.items]));
+      setTotal(p.total);
+    } catch (e) {
+      setError((e as ApiError).detail);
+    } finally {
+      setLoading(false);
+    }
+  };
+  const runVerify = async () => {
+    setVerifying(true);
+    try {
+      setVerify(await api.verify());
+      setCheckedAt(new Date().toISOString());
+    } catch (e) {
+      setError((e as ApiError).detail);
+    } finally {
+      setVerifying(false);
+    }
+  };
+  useEffect(() => {
+    load(0);
+  }, []);
+
+  return (
+    <>
+      <PageHead
+        eyebrow="Record · append only"
+        title="Evidence chain"
+        lede="Every event that changed the record, in order. Each event's hash covers the one before it, so editing or back-dating anything breaks every link after it."
+      >
+        <button className="button small" onClick={runVerify} disabled={verifying}>
+          {verifying ? 'Verifying' : 'Verify the chain'}
+        </button>
+      </PageHead>
+
+      <div className="formula-line">
+        hash<sub>n</sub> = sha256( hash<sub>n−1</sub> + canonical_json( event<sub>n</sub> ) )
+      </div>
+
+      {verify && (
+        <div className={'verify-result ' + (verify.ok ? 'ok' : 'bad')} role="status">
+          <span className="chain-mark" aria-hidden="true">{verify.ok ? '✓' : '!'}</span>
+          <div>
+            <b>{verify.ok ? `Intact. All ${verify.length} events recomputed and linked.` : `Broken at event ${verify.broken_at}.`}</b>
+            <span>
+              {verify.ok
+                ? `Every hash was recomputed from its event and the hash before it. Checked ${fmtDateTime(checkedAt)}.`
+                : 'An event no longer matches its hash, or does not point to the one before it. Export the binder now and contact us.'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      <ErrorLine>{error}</ErrorLine>
+      {items.length === 0 && loading && <Loading />}
+      {items.length > 0 && (
+        <table className="data chain-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>When</th>
+              <th>Event</th>
+              <th>Prev</th>
+              <th>Hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((e) => (
+              <tr key={e.seq} className={verify && !verify.ok && verify.broken_at === e.seq ? 'broken' : ''}>
+                <td data-label="#" className="mono-cell">{e.seq}</td>
+                <td data-label="When" className="mono-cell">{fmtDateTime(e.created_at)}</td>
+                <td data-label="Event" className="primary">
+                  {e.summary || e.kind}
+                  <small>
+                    {e.kind}
+                    {e.actor ? ` · ${e.actor}` : ''}
+                  </small>
+                </td>
+                <td data-label="Prev"><Hash h={e.prev_hash} /></td>
+                <td data-label="Hash"><Hash h={e.hash} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {items.length < total && (
+        <div className="more">
+          <button className="button small outline" onClick={() => load(items.length)} disabled={loading}>
+            {loading ? 'Loading' : `Show older (${total - items.length} more)`}
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ================================================================ export */
+
+export function ExportPage() {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [done, setDone] = useState('');
+
+  const download = async () => {
+    setBusy(true);
+    setProblem('');
+    try {
+      const res = await api.exportZip();
+      const blob = await res.blob();
+      const cd = res.headers.get('Content-Disposition') ?? '';
+      const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? `plumb-exam-binder-${new Date().toISOString().slice(0, 10)}.zip`;
+      const href = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = href;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(href), 2000);
+      setDone(`${name} · ${(blob.size / 1024).toFixed(0)} KB`);
+    } catch (e) {
+      setProblem((e as ApiError).detail);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHead
+        eyebrow="Firm · Rule 204-2"
+        title="Exam binder"
+        lede="Everything in one ZIP, for when the examination letter arrives. Available on every plan and after cancelling."
+      />
+      <div className="export-grid">
+        <div className="frame">
+          <div className="sheet">
+            <ul className="ledger">
+              <li>index.html <b>printable summary and contents</b></li>
+              <li>reviews.csv + content <b>every review, as reviewed</b></li>
+              <li>promoters.csv <b>promoters and ratings register</b></li>
+              <li>vendors.csv <b>Reg S-P vendor register</b></li>
+              <li>calendar.csv <b>deadlines and completion notes</b></li>
+              <li>evidence_chain.json <b>every event with its hashes</b></li>
+              <li>verification <b>chain re-checked at export</b></li>
+            </ul>
+            <div className="form-actions" style={{ marginTop: 24 }}>
+              <button className="button" onClick={download} disabled={busy}>
+                {busy ? 'Building the binder' : 'Download exam binder'}
+              </button>
+            </div>
+            {done && <p className="notice ok" style={{ marginTop: 16 }}>Downloaded {done}.</p>}
+            <ErrorLine>{problem}</ErrorLine>
+          </div>
+        </div>
+        <div className="export-side">
+          <h3>What an examiner gets</h3>
+          <p className="muted">
+            The index opens in any browser and prints cleanly. The CSVs open in Excel. The chain file lets anyone recompute every hash
+            independently, so the verification result does not have to be taken on trust, including ours.
+          </p>
+          <p className="muted">Plumb holds no client data, so the binder contains none.</p>
+        </div>
+      </div>
+    </>
+  );
+}
+
+/* =============================================================== billing */
+
+export function Billing() {
+  const { me, refresh } = useSession();
+  const [params] = useSearchParams();
+  const pricing = usePricing();
+  const [busy, setBusy] = useState<string>('');
+  const [problem, setProblem] = useState('');
+  const [unconfigured, setUnconfigured] = useState(false);
+  const firm = me.firm;
+  const active = isPlanActive(firm);
+  const preferred = params.get('plan');
+
+  useEffect(() => {
+    if (params.get('checkout') === 'success') refresh();
+  }, [params, refresh]);
+
+  const go = async (what: 'monthly' | 'founding' | 'portal') => {
+    setBusy(what);
+    setProblem('');
+    try {
+      const { url } = what === 'portal' ? await api.portal() : await api.checkout(what);
+      window.location.assign(url);
+    } catch (e) {
+      const err = e as ApiError;
+      if (err.status === 503) setUnconfigured(true);
+      else setProblem(err.detail);
+      setBusy('');
+    }
+  };
+
+  const perMonth = Math.round(pricing.founding_usd_per_year / 12);
+  const saves = pricing.monthly_usd * 12 - pricing.founding_usd_per_year;
+
+  return (
+    <>
+      <PageHead
+        eyebrow="Firm · plan"
+        title={active ? 'Plan & billing' : 'Choose a plan'}
+        lede={active ? undefined : 'Your account is ready. Choose how to pay and you can start recording straight away.'}
+      />
+
+      {unconfigured && (
+        <div className="notice">
+          <b>Payments are not switched on for this server yet.</b> Nothing has been charged. Your records are safe and readable; try again
+          later, or write to us and we will set your plan up by hand.
+        </div>
+      )}
+
+      {active ? (
+        <div className="frame" style={{ maxWidth: 640 }}>
+          <div className="sheet">
+            <ul className="ledger">
+              <li>Plan <b>{firm.plan === 'founding' ? `Founding · $${pricing.founding_usd_per_year.toLocaleString()} a year, locked` : `Monthly · $${pricing.monthly_usd} a month`}</b></li>
+              <li>Status <b>{firm.plan_status ?? 'active'}</b></li>
+              {firm.plan_renews_at && <li>Renews <b>{fmtDate(firm.plan_renews_at)}</b></li>}
+              <li>Money back <b>{pricing.guarantee_days} days from first payment</b></li>
+            </ul>
+            <div className="form-actions" style={{ marginTop: 22 }}>
+              <button className="button" onClick={() => go('portal')} disabled={!!busy}>
+                {busy === 'portal' ? 'Opening' : 'Manage billing, invoices, cancel'}
+              </button>
+            </div>
+            <p className="muted small" style={{ marginTop: 14 }}>
+              Billing is handled by Stripe. If you cancel, your records stay readable and exportable.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <>
+          <div className="plan-pick">
+            <div className={'frame' + (preferred !== 'monthly' ? ' preferred' : '')}>
+              <div className="sheet plan-card">
+                <span className="eyebrow">Founding · first {pricing.founding_total ?? 50} firms</span>
+                <div className="plan-price">
+                  ${pricing.founding_usd_per_year.toLocaleString()}
+                  <small> a year</small>
+                </div>
+                <p className="muted">
+                  About ${perMonth} a month. Locked for as long as you stay. Saves ${saves.toLocaleString()} a year against monthly.
+                </p>
+                {pricing.founding_remaining >= 0 && (
+                  <p className="places-line">
+                    {pricing.founding_remaining} of {pricing.founding_total ?? 50} places left
+                  </p>
+                )}
+                <button className="button" onClick={() => go('founding')} disabled={!!busy || pricing.founding_remaining === 0}>
+                  {busy === 'founding' ? 'Opening checkout' : pricing.founding_remaining === 0 ? 'Founding places taken' : 'Pay $' + pricing.founding_usd_per_year.toLocaleString() + ' a year'}
+                </button>
+              </div>
+            </div>
+            <div className={'frame' + (preferred === 'monthly' ? ' preferred' : '')}>
+              <div className="sheet plan-card">
+                <span className="eyebrow">Monthly</span>
+                <div className="plan-price">
+                  ${pricing.monthly_usd}
+                  <small> a month</small>
+                </div>
+                <p className="muted">Month to month. Cancel whenever you like and keep every record.</p>
+                <p className="places-line">&nbsp;</p>
+                <button className="button outline" onClick={() => go('monthly')} disabled={!!busy}>
+                  {busy === 'monthly' ? 'Opening checkout' : `Pay $${pricing.monthly_usd} a month`}
+                </button>
+              </div>
+            </div>
+          </div>
+          <p className="guarantee-line">
+            If Plumb is not worth it in the first {pricing.guarantee_days} days, email us and we refund in full. Payment is by card through Stripe.
+          </p>
+        </>
+      )}
+      <ErrorLine>{problem}</ErrorLine>
+    </>
+  );
+}
+
+/* ============================================================== settings */
+
+const MONTHS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+
+export function Settings() {
+  const { me, refresh, canWrite } = useSession();
+  const [f, setF] = useState<Firm>(me.firm);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState('');
+  const [problem, setProblem] = useState('');
+  const [regen, setRegen] = useState('');
+  const [mm, dd] = (f.fiscal_year_end || '12-31').split('-');
+
+  const set = <K extends keyof Firm>(k: K, v: Firm[K]) => {
+    setF((x) => ({ ...x, [k]: v }));
+    setSaved('');
+  };
+
+  const save = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setProblem('');
+    try {
+      const { id: _id, plan: _p, plan_status: _s, plan_renews_at: _r, created_at: _c, ...body } = f;
+      void _id; void _p; void _s; void _r; void _c;
+      const updated = await api.updateFirm(body);
+      setF(updated);
+      await refresh();
+      setSaved('Saved. Regenerate the calendar if the deadlines should change.');
+    } catch (err) {
+      setProblem((err as ApiError).detail);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const regenerate = async () => {
+    if (!confirm('Regenerate the calendar from this profile? Completed and custom items are kept.')) return;
+    setRegen('working');
+    try {
+      const items = await api.regenerateCalendar();
+      setRegen(`Calendar regenerated: ${items.length} items.`);
+    } catch (err) {
+      setRegen('');
+      setProblem((err as ApiError).detail);
+    }
+  };
+
+  const daysIn = new Date(Date.UTC(2025, Number(mm), 0)).getUTCDate();
+
+  return (
+    <>
+      <PageHead eyebrow="Firm · profile" title="Firm profile" lede="The calendar is generated from these answers. Change them and regenerate." />
+      <form className="form-sheet" onSubmit={save}>
+        <h2 className="form-section">The firm</h2>
+        <div className="form-grid">
+          <label className="field">
+            <span>Firm name</span>
+            <input value={f.name} onChange={(e) => set('name', e.target.value)} required />
+          </label>
+          <label className="field">
+            <span>CRD number</span>
+            <input value={f.crd ?? ''} onChange={(e) => set('crd', e.target.value)} inputMode="numeric" />
+          </label>
+          <label className="field">
+            <span>Website</span>
+            <input value={f.website ?? ''} onChange={(e) => set('website', e.target.value)} placeholder="https://" />
+          </label>
+          <label className="field">
+            <span>Registered with</span>
+            <select value={f.registration} onChange={(e) => set('registration', e.target.value as Firm['registration'])}>
+              <option value="sec">SEC</option>
+              <option value="state">State securities regulator</option>
+            </select>
+          </label>
+        </div>
+
+        <h2 className="form-section">Calendar inputs</h2>
+        <div className="form-grid">
+          <div className="field">
+            <span>Fiscal year end</span>
+            <div className="inline-pair">
+              <select aria-label="Month" value={mm} onChange={(e) => set('fiscal_year_end', `${e.target.value}-${dd}`)}>
+                {MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {fmtDate(`2026-${m}-15`, { month: 'long' })}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Day" value={dd} onChange={(e) => set('fiscal_year_end', `${mm}-${e.target.value}`)}>
+                {Array.from({ length: daysIn }, (_, i) => String(i + 1).padStart(2, '0')).map((d) => (
+                  <option key={d} value={d}>
+                    {Number(d)}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <span className="hint">Form ADV is due 90 days after, the brochure 120 days after.</span>
+          </div>
+        </div>
+        <div className="checks-grid">
+          <label className="check">
+            <input type="checkbox" checked={f.has_retail_clients} onChange={(e) => set('has_retail_clients', e.target.checked)} />
+            <span>Retail clients<small>Form CRS applies</small></span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={f.files_13f} onChange={(e) => set('files_13f', e.target.checked)} />
+            <span>Files Form 13F<small>45 days after each quarter</small></span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={f.has_private_funds} onChange={(e) => set('has_private_funds', e.target.checked)} />
+            <span>Advises private funds<small>Form PF</small></span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={f.has_custody} onChange={(e) => set('has_custody', e.target.checked)} />
+            <span>Has custody<small>Annual surprise examination</small></span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={f.iar_ce_state} onChange={(e) => set('iar_ce_state', e.target.checked)} />
+            <span>IARs in a state with CE<small>12 credits by 31 December</small></span>
+          </label>
+        </div>
+
+        <div className="form-actions">
+          <button className="button" type="submit" disabled={busy || !canWrite}>
+            {busy ? 'Saving' : 'Save profile'}
+          </button>
+          <button className="button outline" type="button" onClick={regenerate} disabled={!canWrite || regen === 'working'}>
+            {regen === 'working' ? 'Regenerating' : 'Regenerate calendar'}
+          </button>
+        </div>
+        {saved && <p className="notice ok" style={{ marginTop: 16 }}>{saved}</p>}
+        {regen && regen !== 'working' && <p className="notice ok" style={{ marginTop: 16 }}>{regen} <Link to="/app/calendar">Open the calendar</Link></p>}
+        <ErrorLine>{problem}</ErrorLine>
+      </form>
+    </>
+  );
+}

@@ -1,0 +1,175 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { api, ApiError } from '../api';
+import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
+
+const POLL_MS = 1500;
+const GIVE_UP_MS = 150_000;
+
+export default function Check() {
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const [url, setUrl] = useState(params.get('url') ?? '');
+  const [phase, setPhase] = useState<'idle' | 'starting' | 'running' | 'error'>('idle');
+  const [problem, setProblem] = useState('');
+  const [log, setLog] = useState<string[]>([]);
+  const cancelled = useRef(false);
+  const started = useRef(false);
+
+  useEffect(() => {
+    cancelled.current = false;
+    return () => {
+      cancelled.current = true;
+    };
+  }, []);
+
+  async function run(target: string) {
+    setProblem('');
+    setLog([]);
+    setPhase('starting');
+    let id: string;
+    try {
+      ({ id } = await api.scan(target));
+    } catch (e) {
+      const err = e as ApiError;
+      setPhase('error');
+      setProblem(
+        err.status === 429
+          ? 'That is the limit of five checks an hour from one connection. Try again in a little while.'
+          : err.detail || 'The check could not start.',
+      );
+      return;
+    }
+    setPhase('running');
+    const t0 = Date.now();
+    let seen = 0;
+    while (!cancelled.current) {
+      try {
+        const r = await api.getScan(id);
+        if (r.pages.length > seen) {
+          const fresh = r.pages.slice(seen).map((p) => `read  ${p.url.replace(/^https?:\/\//, '')}`);
+          seen = r.pages.length;
+          setLog((l) => [...l, ...fresh]);
+        }
+        if (r.status === 'error') {
+          setPhase('error');
+          setProblem(r.error || 'The site could not be read. Check the address and try again.');
+          return;
+        }
+        const finished = r.status ? r.status === 'done' : !!r.scanned_at;
+        if (finished) {
+          nav(`/r/${encodeURIComponent(id)}`);
+          return;
+        }
+      } catch (e) {
+        const err = e as ApiError;
+        if (err.status !== 404) {
+          setPhase('error');
+          setProblem(err.detail);
+          return;
+        }
+      }
+      if (Date.now() - t0 > GIVE_UP_MS) {
+        setPhase('error');
+        setProblem('This is taking longer than it should. The report will still be at its link when it finishes.');
+        setLog((l) => [...l, `report  ${location.origin}/r/${id}`]);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, POLL_MS));
+    }
+  }
+
+  useEffect(() => {
+    if (params.get('go') === '1' && url && !started.current) {
+      started.current = true;
+      run(url);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!url.trim()) return;
+    run(url.trim());
+  };
+
+  const busy = phase === 'starting' || phase === 'running';
+
+  return (
+    <div className="site">
+      <Scaffold />
+      <SiteHeader />
+      <section className="marked check-page">
+        <div className="wrap narrow">
+          <span className="eyebrow">Free website check</span>
+          <h1>Check your website against the December 2025 risk alert.</h1>
+          <p className="lede">
+            Plumb reads up to eight pages of your site and looks for testimonials, third-party ratings, performance figures and
+            the Form CRS link, then says what an examiner would likely ask about, with the rule each point comes from.
+          </p>
+
+          <div className="frame">
+            <form className="sheet check-form" onSubmit={submit}>
+              <label className="field" style={{ marginBottom: 0 }}>
+                <span>Website address</span>
+                <input
+                  type="text"
+                  inputMode="url"
+                  autoComplete="url"
+                  placeholder="https://yourfirm.com"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  disabled={busy}
+                  autoFocus={!url}
+                  required
+                />
+              </label>
+              <div className="check-actions">
+                <button className="button" type="submit" disabled={busy}>
+                  {busy ? (
+                    <>
+                      <span className="spinner" style={{ borderTopColor: 'var(--paper)' }} /> Checking
+                    </>
+                  ) : (
+                    'Run the check'
+                  )}
+                </button>
+                <span className="note">No account. Five checks an hour.</span>
+              </div>
+              {problem && <p className="problem">{problem}</p>}
+
+              {(busy || log.length > 0) && (
+                <div className="scan-log" aria-live="polite">
+                  <div>start  {url.replace(/^https?:\/\//, '')}</div>
+                  {log.map((l, i) => (
+                    <div key={i}>{l}</div>
+                  ))}
+                  {busy && (
+                    <div className="cursor">
+                      {phase === 'starting' ? 'queueing' : 'reading and checking'}
+                      <span>_</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </form>
+          </div>
+
+          <ul className="ledger check-facts">
+            <li>
+              Pages read <b>up to 8</b>
+            </li>
+            <li>
+              Checked against <b>Rule 206(4)-1 · Risk Alert 16 Dec 2025 · Form CRS</b>
+            </li>
+            <li>
+              Result <b>a report at its own link</b>
+            </li>
+          </ul>
+          <p className="src">Automated checks, not legal advice. No issues found does not mean compliant.</p>
+        </div>
+      </section>
+      <SiteFooter />
+    </div>
+  );
+}

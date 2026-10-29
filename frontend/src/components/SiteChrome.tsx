@@ -1,0 +1,81 @@
+import { Link } from 'react-router-dom';
+import { Wordmark } from './Mark';
+
+export function Scaffold() {
+  return (
+    <div className="scaffold" aria-hidden="true">
+      <i />
+      <i />
+      <i />
+      <i />
+    </div>
+  );
+}
+
+export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
+  return (
+    <header className="site-header">
+      <div className="bar">
+        <Wordmark />
+        <nav>
+          {!minimal && (
+            <>
+              <a className="hide-small" href="/#record">The record</a>
+              <a className="hide-small" href="/#product">Product</a>
+              <Link className="hide-small" to="/pricing">Pricing</Link>
+            </>
+          )}
+          <Link to="/login">Sign in</Link>
+          <Link className="button small" to="/check">
+            Check your site
+          </Link>
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+export const DISCLAIMER =
+  'Plumb is a record-keeping tool. It is not legal advice and it is not a substitute for a compliance professional. The firm and its Chief Compliance Officer make every decision recorded in Plumb. Automated checks can miss things and can flag things that are fine. Plumb is not affiliated with or endorsed by the SEC, FINRA, NASAA or any state regulator.';
+
+export function SiteFooter() {
+  return (
+    <footer className="site-footer">
+      <div className="wrap">
+        <div className="foot-cols">
+          <div>
+            <Wordmark />
+            <p className="quiet" style={{ fontSize: 13, marginTop: 14, maxWidth: '36ch' }}>
+              The compliance record for the small investment adviser, kept straight, dated and checkable.
+            </p>
+          </div>
+          <div>
+            <h4>Product</h4>
+            <a href="/#record">The record</a>
+            <a href="/#product">What is in it</a>
+            <Link to="/pricing">Pricing</Link>
+            <Link to="/check">Free website check</Link>
+          </div>
+          <div>
+            <h4>Account</h4>
+            <Link to="/signup">Create an account</Link>
+            <Link to="/login">Sign in</Link>
+            <Link to="/forgot">Reset password</Link>
+          </div>
+          <div>
+            <h4>Rules cited</h4>
+            <span>Rule 206(4)-1</span>
+            <span>Rule 204-2</span>
+            <span>Rule 206(4)-7</span>
+            <span>Regulation S-P</span>
+          </div>
+        </div>
+        <p className="disclaimer">{DISCLAIMER}</p>
+        <div className="colophon">
+          <span>Plumb · true, exactly vertical</span>
+          <span>No client data stored</span>
+        </div>
+      </div>
+    </footer>
+  );
+}
