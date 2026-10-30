@@ -217,8 +217,8 @@ export default function Landing() {
               <div className="num">05</div>
               <h3>Reg S-P vendor register</h3>
               <p>
-                The service providers that touch customer information: last due diligence, whether the contract has a 72-hour
-                breach notice clause, and when each is next due for review. In force for small advisers since 3 June 2026.
+                The service providers that touch customer information: last due diligence, how you know each will tell you of a
+                breach within 72 hours (contract, vendor terms or a written attestation), and when each is next due for review. In force for small advisers since 3 June 2026.
               </p>
               <p className="figure-line">Regulation S-P, as amended 2024</p>
             </div>
@@ -336,7 +336,7 @@ export default function Landing() {
           </div>
           <p className="trust-ask">
             Still have a question? <a href={mailto('A question about Plumb')} onClick={() => track('contact_click', { where: 'landing' })}>Write to {CONTACT_EMAIL}</a>.
-            The person who built Plumb answers.
+            Refund requests and anything about your account are handled by a person.
           </p>
         </div>
       </section>

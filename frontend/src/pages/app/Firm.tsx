@@ -4,13 +4,16 @@ import { api, ApiError, fmtDate, fmtDateTime, isPlanActive, type CalendarItem, t
 import { SHOW_PLACES_FROM, usePricing } from '../../components/Sections';
 import { CONTACT_EMAIL, mailto } from '../../contact';
 import { track } from '../../track';
-import { dueLabel, Empty, ErrorLine, Hash, Loading, PageHead, useLoad, useSession } from './ui';
+import { markCalendarSeen } from './FirstRun';
+import { dueLabel, Empty, ErrorLine, Hash, LoadError, PageHead, Skeleton, toast, useLoad, useSession } from './ui';
 
 /* ============================================================== calendar */
 
 export function Calendar() {
-  const { canWrite } = useSession();
-  const { data, setData, error, loading } = useLoad(() => api.calendar());
+  const { canWrite, me } = useSession();
+  const { data, setData, error, status, loading, reload } = useLoad(() => api.calendar());
+  const [saving, setSaving] = useState(false);
+  useEffect(() => markCalendarSeen(me.firm), [me.firm]);
   const [completing, setCompleting] = useState<CalendarItem['id'] | null>(null);
   const [note, setNote] = useState('');
   const [adding, setAdding] = useState(false);
@@ -22,8 +25,9 @@ export function Calendar() {
 
   const complete = async (e: FormEvent) => {
     e.preventDefault();
-    if (completing == null) return;
-    if (!note.trim()) return setProblem('Add a note: what was done and where the evidence is.');
+    if (completing == null || saving) return;
+    if (!note.trim()) return setProblem('Add a short note: what was done, and where the evidence is kept.');
+    setSaving(true);
     try {
       const row = await api.completeCalendarItem(completing, note);
       setData((d) => (d ?? []).map((c) => (c.id === row.id ? row : c)));
@@ -31,20 +35,35 @@ export function Calendar() {
       setCompleting(null);
       setNote('');
       setProblem('');
+      toast('Marked complete. Your note is in the record.');
     } catch (err) {
-      setProblem((err as ApiError).detail);
+      const e2 = err as ApiError;
+      if (e2.status === 409) {
+        setCompleting(null);
+        reload();
+      }
+      setProblem(e2.detail);
+    } finally {
+      setSaving(false);
     }
   };
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    if (!custom.title.trim() || !custom.due_date) return setProblem('Give the deadline a name and a date.');
+    setSaving(true);
     try {
       const row = await api.addCalendarItem(custom);
       setData((d) => [...(d ?? []), row]);
       setAdding(false);
       setCustom({ title: '', due_date: '', notes: '' });
+      setProblem('');
+      toast(`Added "${row.title}" to the calendar.`);
     } catch (err) {
       setProblem((err as ApiError).detail);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -78,7 +97,7 @@ export function Calendar() {
       </PageHead>
 
       {adding && (
-        <form className="drawer" onSubmit={add}>
+        <form className="drawer" onSubmit={add} noValidate aria-busy={saving}>
           <div className="form-grid">
             <label className="field">
               <span>Deadline</span>
@@ -93,8 +112,8 @@ export function Calendar() {
             <span>Notes</span>
             <input value={custom.notes} onChange={(e) => setCustom({ ...custom, notes: e.target.value })} />
           </label>
-          <button className="button small" type="submit">
-            Add to calendar
+          <button className="button small" type="submit" disabled={saving}>
+            {saving ? 'Adding…' : 'Add to calendar'}
           </button>
         </form>
       )}
@@ -106,8 +125,9 @@ export function Calendar() {
         </label>
       </div>
 
-      {loading && !data && <Loading />}
-      <ErrorLine>{error || problem}</ErrorLine>
+      {loading && !data && <Skeleton rows={6} tall />}
+      <LoadError error={error} status={status} onRetry={reload} what="the calendar" />
+      <ErrorLine>{problem}</ErrorLine>
       {data && data.length === 0 && (
         <Empty title="No deadlines yet.">
           <p>
@@ -131,15 +151,34 @@ export function Calendar() {
           {list.map((c) => (
             <CalRow key={c.id} c={c}>
               {!c.completed_at && canWrite && completing !== c.id && (
-                <button className="button small outline" onClick={() => { setCompleting(c.id); setNote(''); setProblem(''); }}>
+                <button
+                  className="button small outline"
+                  onClick={() => { setCompleting(c.id); setNote(''); setProblem(''); }}
+                  aria-label={`Complete: ${c.title}`}
+                >
                   Complete
                 </button>
               )}
               {completing === c.id && (
-                <form className="complete-form" onSubmit={complete}>
-                  <input className="input" autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was done, where the evidence is" />
-                  <button className="button small" type="submit">Save</button>
-                  <button className="button link" type="button" onClick={() => setCompleting(null)}>Cancel</button>
+                <form className="complete-form" onSubmit={complete} noValidate aria-busy={saving}>
+                  <label className="sr-only" htmlFor={`note-${c.id}`}>
+                    Completion note for {c.title}
+                  </label>
+                  <input
+                    id={`note-${c.id}`}
+                    className="input"
+                    autoFocus
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Escape' && setCompleting(null)}
+                    placeholder="What was done, where the evidence is"
+                  />
+                  <button className="button small" type="submit" disabled={saving}>
+                    {saving ? 'Saving…' : 'Save'}
+                  </button>
+                  <button className="button link" type="button" onClick={() => setCompleting(null)}>
+                    Cancel
+                  </button>
                 </form>
               )}
             </CalRow>
@@ -168,12 +207,13 @@ function CalRow({ c, children }: { c: CalendarItem; children?: ReactNode }) {
         <div className="cal-title">
           {c.title}
           {c.approximate && (
-            <span className="tag" title="The exact date is published each year. This is the usual date, so check it.">
-              approximate
+            <span className="tag" title="The exact date is published each year. This is an estimate from past years, so check it.">
+              estimated date
             </span>
           )}
           {c.custom && <span className="tag">custom</span>}
         </div>
+        {c.notes && !c.completed_at && <div className="cal-desc">{c.notes}</div>}
         <div className="cal-src">{c.source}</div>
         {c.completed_at && (
           <div className="cal-done">
@@ -210,6 +250,7 @@ export function Evidence() {
 
   const load = async (offset: number) => {
     setLoading(true);
+    setError('');
     try {
       const p = await api.evidence(offset, PAGE);
       setItems((prev) => (offset === 0 ? p.items : [...prev, ...p.items]));
@@ -287,8 +328,8 @@ export function Evidence() {
         </div>
       )}
 
-      <ErrorLine>{error}</ErrorLine>
-      {items.length === 0 && loading && <Loading />}
+      <LoadError error={error} onRetry={() => load(0)} what="the evidence chain" />
+      {items.length === 0 && loading && <Skeleton rows={6} tall />}
       {items.length > 0 && (
         <table className="data chain-table">
           <thead>
@@ -322,7 +363,7 @@ export function Evidence() {
       {items.length < total && (
         <div className="more">
           <button className="button small outline" onClick={() => load(items.length)} disabled={loading}>
-            {loading ? 'Loading' : `Show older (${total - items.length} more)`}
+            {loading ? 'Loading…' : `Show older (${total - items.length} more)`}
           </button>
         </div>
       )}
@@ -354,6 +395,7 @@ export function ExportPage() {
       a.remove();
       setTimeout(() => URL.revokeObjectURL(href), 2000);
       setDone(`${name} · ${(blob.size / 1024).toFixed(0)} KB`);
+      toast('Exam binder downloaded. Open index.html in the folder to read or print it.');
     } catch (e) {
       setProblem((e as ApiError).detail);
     } finally {
@@ -382,7 +424,13 @@ export function ExportPage() {
             </ul>
             <div className="form-actions" style={{ marginTop: 24 }}>
               <button className="button" onClick={download} disabled={busy}>
-                {busy ? 'Building the binder' : 'Download exam binder'}
+                {busy ? (
+                  <>
+                    <span className="spinner" aria-hidden="true" /> Building the binder
+                  </>
+                ) : (
+                  'Download exam binder'
+                )}
               </button>
             </div>
             {done && <p className="notice ok" style={{ marginTop: 16 }}>Downloaded {done}.</p>}
@@ -555,6 +603,9 @@ export function Settings() {
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    if (!f.name.trim()) return setProblem('The firm needs a name.');
+    if (f.crd && !/^\d+$/.test(String(f.crd).trim())) return setProblem('The CRD number is digits only. You can find it on adviserinfo.sec.gov.');
     setBusy(true);
     setProblem('');
     try {
@@ -564,6 +615,7 @@ export function Settings() {
       setF(updated);
       await refresh();
       setSaved('Saved. The calendar follows the profile: deadlines that no longer apply are dropped, new ones added.');
+      toast('Firm profile saved. The calendar has been updated to match.');
     } catch (err) {
       setProblem((err as ApiError).detail);
     } finally {
@@ -577,6 +629,7 @@ export function Settings() {
     try {
       const r = await api.regenerateCalendar();
       setRegen(`Calendar regenerated: ${r.added} added, ${r.removed} removed. Completed and custom items are kept.`);
+      toast('Calendar regenerated from the profile.');
     } catch (err) {
       setRegen('');
       setProblem((err as ApiError).detail);
@@ -587,8 +640,12 @@ export function Settings() {
 
   return (
     <>
-      <PageHead eyebrow="Firm · profile" title="Firm profile" lede="The calendar is generated from these answers. Change them and regenerate." />
-      <form className="form-sheet" onSubmit={save}>
+      <PageHead
+        eyebrow="Firm · profile"
+        title="Firm profile"
+        lede="Your compliance calendar is built from these answers. Check them once, press Save, and the calendar updates itself."
+      />
+      <form className="form-sheet" onSubmit={save} noValidate aria-busy={busy}>
         <h2 className="form-section">The firm</h2>
         <div className="form-grid">
           <label className="field">
@@ -597,7 +654,8 @@ export function Settings() {
           </label>
           <label className="field">
             <span>CRD number</span>
-            <input value={f.crd ?? ''} onChange={(e) => set('crd', e.target.value)} inputMode="numeric" />
+            <input value={f.crd ?? ''} onChange={(e) => set('crd', e.target.value)} inputMode="numeric" autoComplete="off" />
+            <span className="hint">On adviserinfo.sec.gov. Digits only.</span>
           </label>
           <label className="field">
             <span>Website</span>
@@ -650,15 +708,28 @@ export function Settings() {
         <div className="checks-grid">
           <label className="check">
             <input type="checkbox" checked={f.has_retail_clients} onChange={(e) => set('has_retail_clients', e.target.checked)} />
-            <span>Retail clients<small>Form CRS applies</small></span>
+            <span>Retail clients<small>{f.registration === 'sec' ? 'Form CRS applies' : 'Form CRS is for SEC-registered firms only'}</small></span>
           </label>
           <label className="check">
             <input type="checkbox" checked={f.files_13f} onChange={(e) => set('files_13f', e.target.checked)} />
-            <span>Files Form 13F<small>45 days after each quarter</small></span>
+            <span>Files Form 13F<small>$100 million or more in 13(f) securities; 45 days after each quarter</small></span>
           </label>
           <label className="check">
             <input type="checkbox" checked={f.has_private_funds} onChange={(e) => set('has_private_funds', e.target.checked)} />
-            <span>Advises private funds<small>Form PF</small></span>
+            <span>Advises private funds<small>Form PF only from $150 million in private fund assets</small></span>
+          </label>
+          {f.has_private_funds && f.registration === 'sec' && (
+            <label className="check">
+              <input type="checkbox" checked={!!f.private_fund_aum_150m} onChange={(e) => set('private_fund_aum_150m', e.target.checked)} />
+              <span>$150 million or more in private fund assets<small>At your last fiscal year end. Adds the Form PF filing.</small></span>
+            </label>
+          )}
+          <label className="check">
+            <input type="checkbox" checked={!!f.sole_access_person} onChange={(e) => set('sole_access_person', e.target.checked)} />
+            <span>
+              I am the only access person
+              <small>No personal trading reports to yourself (Rule 204A-1(d)); you keep records of your own trades instead.</small>
+            </span>
           </label>
           <label className="check">
             <input type="checkbox" checked={f.has_custody} onChange={(e) => set('has_custody', e.target.checked)} />
@@ -672,7 +743,7 @@ export function Settings() {
 
         <div className="form-actions">
           <button className="button" type="submit" disabled={busy || !canWrite}>
-            {busy ? 'Saving' : 'Save profile'}
+            {busy ? 'Saving…' : 'Save profile'}
           </button>
           <button className="button outline" type="button" onClick={regenerate} disabled={!canWrite || regen === 'working'}>
             {regen === 'working' ? 'Regenerating' : 'Regenerate calendar'}

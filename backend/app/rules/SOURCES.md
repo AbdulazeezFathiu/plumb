@@ -62,7 +62,11 @@ Checked 29-30 Oct 2026 against primary sources.
     easily accessible for retail investors"). It applies to SEC-registered advisers with retail
     investors. It is medium severity because it is not part of the Dec 2025 alert, and because a crawl
     of up to 8 pages can't prove a negative. The engine says nothing when a disclosures or compliance
-    page couldn't be read.
+    page couldn't be read. Form CRS is only for SEC-registered advisers (Form ADV General Instructions:
+    Part 3 applies to advisers "registered or applying for registration with the SEC"; Rule 204-5(a)
+    "If you are registered under the Act"), so `app/crs.py` adjusts RD-1 after the scan: kept when the
+    SEC roster lists the site's domain, dropped when the site says it is state-registered, and worded
+    "if you are SEC-registered" otherwise. In-app reviews use the firm profile's registration.
 13. **Award lexicon.** NAPFA (in SPEC's list) is a membership, not a third-party rating, so it is
     **not** flagged. "As seen in Forbes/Barron's" media logos are not ratings either and are excluded.
     Only named rankings (Forbes Best-in-State, Barron's Top, Five Star Wealth Manager, and similar)

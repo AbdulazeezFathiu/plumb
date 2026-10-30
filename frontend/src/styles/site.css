@@ -547,8 +547,11 @@
   background: var(--paper);
 }
 .foot-cols { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 30px; }
-.foot-cols h4 {
+.site .foot-cols h2 {
   font-family: var(--mono);
+  line-height: 1.4;
+  letter-spacing: 0.2em;
+  max-width: none;
   font-size: 10px;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -802,7 +805,7 @@
   background: var(--ink);
   color: var(--paper);
   --quiet: rgba(243, 242, 240, 0.62);
-  --faint: rgba(243, 242, 240, 0.4);
+  --faint: rgba(243, 242, 240, 0.6);
   --hair: rgba(243, 242, 240, 0.2);
   display: grid;
   gap: 20px;
@@ -891,7 +894,7 @@
 .site h1.auth-title { font-size: 22px; line-height: 1.3; margin: 0 0 22px; max-width: none; }
 .auth-lede { font-size: 14.5px; color: var(--quiet); margin: 0 0 24px; }
 .auth-small { font-size: 12.5px; color: var(--faint); margin: 18px 0 0; }
-.auth-small a { color: var(--quiet); }
+.auth-small a { color: var(--quiet); display: inline-block; padding: 8px 0; }
 .auth-foot { margin-top: 22px; font-size: 14px; color: var(--quiet); }
 .hint-line { font-family: var(--mono); font-size: 11px; color: var(--faint); margin: 8px 0 20px; letter-spacing: 0.02em; }
 .typeahead { position: relative; }
@@ -1016,4 +1019,12 @@
 .site article.guide { padding: 64px 0 92px; position: relative; }
 @media (max-width: 700px) {
   .site article.guide { padding-top: 36px; }
+}
+
+/* Phones: every public control at least 44px tall (WCAG 2.5.5 / Apple HIG). */
+@media (max-width: 700px) {
+  .site .button,
+  .site button.button { min-height: 44px; }
+  .site .field input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  .site .field select { min-height: 44px; }
 }

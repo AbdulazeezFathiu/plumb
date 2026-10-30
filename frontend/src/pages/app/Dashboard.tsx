@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, CHANNELS, fmtDate, fmtDateTime, isPlanActive } from '../../api';
-import { dueLabel, ErrorLine, Loading, PageHead, useLoad, useSession } from './ui';
+import { FirstRun } from './FirstRun';
+import { dueLabel, ErrorLine, LoadError, PageHead, Skeleton, useLoad, useSession } from './ui';
 
 export default function Dashboard() {
   const { me, refresh } = useSession();
@@ -40,6 +41,7 @@ export default function Dashboard() {
     if (justPaid && active) {
       cal.reload();
       rev.reload();
+      refresh();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [justPaid, active]);
@@ -71,6 +73,8 @@ export default function Dashboard() {
           Your {firm.plan === 'founding' ? 'Founding' : 'Monthly'} plan is active. Everything you record from here on is added to the evidence chain.
         </div>
       )}
+
+      {active && <FirstRun firm={firm} reviews={rev.data} promoters={prom.data} vendors={vend.data} calendar={cal.data} />}
 
       <div className="plan-strip">
         <span>
@@ -121,11 +125,15 @@ export default function Dashboard() {
             <Link to="/app/calendar">Calendar</Link>
           </header>
           {cal.loading && !cal.data ? (
-            <Loading />
+            <Skeleton rows={5} />
           ) : (
             <>
-              <ErrorLine>{cal.error}</ErrorLine>
-              {upcoming.length === 0 && !cal.error && <p className="muted pad">Nothing outstanding. Regenerate the calendar from the firm profile if this looks wrong.</p>}
+              <LoadError error={cal.error} status={cal.status} onRetry={cal.reload} what="deadlines" />
+              {upcoming.length === 0 && !cal.error && (
+                <p className="muted pad">
+                  Nothing outstanding. If that looks wrong, check the <Link to="/app/settings">firm profile</Link>: the calendar is built from it.
+                </p>
+              )}
               <ul className="rows">
                 {upcoming.map((c) => {
                   const due = dueLabel(c.due_date);
@@ -151,10 +159,10 @@ export default function Dashboard() {
             <Link to="/app/reviews">All reviews</Link>
           </header>
           {rev.loading && !rev.data ? (
-            <Loading />
+            <Skeleton rows={3} />
           ) : (
             <>
-              <ErrorLine>{rev.error}</ErrorLine>
+              <LoadError error={rev.error} status={rev.status} onRetry={rev.reload} what="reviews" />
               {open.length === 0 && !rev.error && (
                 <p className="muted pad">
                   Nothing waiting. <Link to="/app/reviews/new">Start a review</Link> before the next piece of marketing goes out.
@@ -186,7 +194,9 @@ export default function Dashboard() {
             <Link to="/app/evidence">Open</Link>
           </header>
           {ver.loading && !ver.data ? (
-            <Loading what="Verifying" />
+            <p className="loading" role="status">
+              <span className="spinner" aria-hidden="true" /> Checking every link in the chain
+            </p>
           ) : ver.data ? (
             <div className={'chain-status ' + (ver.data.ok ? 'ok' : 'bad')}>
               <span className="chain-mark" aria-hidden="true">{ver.data.ok ? '✓' : '!'}</span>
@@ -196,8 +206,8 @@ export default function Dashboard() {
                   {ver.data.length} events, each linked to the one before. Checked {fmtDateTime(new Date().toISOString())}.
                 </span>
               </div>
-              <button className="button small outline" onClick={ver.reload}>
-                Verify again
+              <button className="button small outline" onClick={ver.reload} disabled={ver.loading}>
+                {ver.loading ? 'Checking…' : 'Verify again'}
               </button>
             </div>
           ) : (

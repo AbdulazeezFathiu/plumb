@@ -53,6 +53,31 @@ def registrable_domain(host: str) -> str:
     return ".".join(parts[-2:])
 
 
+_SEC_REG = re.compile(
+    r"\bSEC[- ]registered\b"
+    r"|registered (?:as an? investment advis[eo]r )?with the (?:U\.?S\.? )?(?:Securities and Exchange Commission|SEC)\b"
+    r"|registered investment advis[eo]r with the (?:U\.?S\.? )?(?:Securities and Exchange Commission|SEC)\b",
+    re.I,
+)
+_STATE_REG = re.compile(
+    r"\bstate[- ]registered (?:investment )?advis[eo]r"
+    r"|registered (?:as an? )?(?:investment advis[eo]r )?(?:with|in) the (?:states?|commonwealth) of\b"
+    r"|registered investment advis[eo]r (?:with|in) the (?:states?|commonwealth) of\b"
+    r"|registered (?:as an? investment advis[eo]r )?with the [A-Z][A-Za-z ]{2,40}(?:Securities (?:Board|Division|Commission|Department)|Department of (?:Financial|Banking|Commerce)|Division of Securities)",
+    re.I,
+)
+
+
+def registration_hint(text: str) -> str | None:
+    """'sec' or 'state' when the site says how the firm is registered, else None. A site that
+    says both (common in boilerplate) counts as SEC."""
+    if _SEC_REG.search(text or ""):
+        return "sec"
+    if _STATE_REG.search(text or ""):
+        return "state"
+    return None
+
+
 def normalize_start_url(url: str) -> str:
     url = (url or "").strip()
     if not url:
@@ -382,4 +407,5 @@ def _analyse(pages: list[tuple[str, Extracted]], all_links, home_ex: Extracted, 
             break
 
     result.findings = sort_findings(final)
+    result.registration_hint = registration_hint("\n".join(t for _, t in texts))
     result._texts = texts  # type: ignore[attr-defined]  # consumed by the optional LLM pass

@@ -28,16 +28,23 @@ def current_ctx(request: Request, db: DBSession = Depends(get_db)) -> Ctx:
     token = request.cookies.get(COOKIE_NAME)
     if not token:
         raise HTTPException(401, "not signed in")
-    sess = db.execute(select(Session).where(Session.token_hash == token_hash(token))).scalar_one_or_none()
-    if sess is None or as_utc(sess.expires_at) <= utcnow():
+    # One round trip for session, user, membership and firm: every authenticated request pays
+    # this, and from a serverless function each query is a network hop to the database.
+    row = db.execute(
+        select(Session, User, Membership, Firm)
+        .join(User, User.id == Session.user_id)
+        .join(Membership, Membership.user_id == Session.user_id)
+        .join(Firm, Firm.id == Membership.firm_id)
+        .where(Session.token_hash == token_hash(token))
+        .order_by(Membership.id)
+        .limit(1)
+    ).first()
+    if row is None:
         raise HTTPException(401, "session expired")
-    user = db.get(User, sess.user_id)
-    membership = db.execute(
-        select(Membership).where(Membership.user_id == sess.user_id).order_by(Membership.id)
-    ).scalars().first()
-    if user is None or membership is None:
-        raise HTTPException(401, "not signed in")
-    return Ctx(user=user, firm=db.get(Firm, membership.firm_id), role=membership.role, session=sess)
+    sess, user, membership, firm = row
+    if as_utc(sess.expires_at) <= utcnow():
+        raise HTTPException(401, "session expired")
+    return Ctx(user=user, firm=firm, role=membership.role, session=sess)
 
 
 def has_write_access(firm: Firm) -> bool:

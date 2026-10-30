@@ -131,7 +131,7 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
   const reportLink = typeof window !== 'undefined' ? window.location.href : `/r/${id}`;
   const ask = mailto(`Question about the website check for ${host}`, `Report: ${reportLink}\n\n`);
   const cta = (name: string) => () => track('report_cta', { cta: name, scan: id, findings: r.findings.length });
-  const crsMissing = !r.form_crs_link;
+  const crs = r.findings.find((f) => f.rule_id === 'RD-1');
 
   return (
     <div className="next-step no-print">
@@ -144,7 +144,11 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
           <ol className="steps">
             <li>
               <b>Fix the page.</b> Each item below says what to add and cites the rule.
-              {crsMissing ? ' A Form CRS link in the footer is usually a ten-minute job for whoever edits your site.' : ''}
+              {crs
+                ? crs.conditional
+                  ? ' If you are SEC-registered, a Form CRS link in the footer is usually a ten-minute job for whoever edits your site.'
+                  : ' A Form CRS link in the footer is usually a ten-minute job for whoever edits your site.'
+                : ''}
             </li>
             <li>
               <b>Check again.</b> Run the check on {host} once the change is live, so you see it clear.
@@ -183,8 +187,8 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
         {p.monthly_usd} a month. Paid at signup, {p.guarantee_days} days money back, export everything any time.
       </p>
       <p className="ask">
-        A question about a finding? Write to <a href={ask} onClick={cta('ask')}>{CONTACT_EMAIL}</a>. The person who built
-        the checks answers, usually the same day.
+        A question about a finding? Write to <a href={ask} onClick={cta('ask')}>{CONTACT_EMAIL}</a>, usually answered the same day.
+        Anything about an account or a refund is handled by a person.
       </p>
     </div>
   );
@@ -252,7 +256,19 @@ export default function Report() {
             </>
           )}
 
-          {!problem && !r && <p className="note">Loading the report…</p>}
+          {!problem && !r && (
+            /* Holds the report's shape while it loads, so nothing jumps when it arrives. */
+            <div className="report-skeleton" aria-busy="true" role="status">
+              <span className="eyebrow">Website check</span>
+              <div className="sk sk-title" />
+              <div className="sk sk-line" />
+              <div className="sk sk-line" />
+              <div className="sk sk-line short" />
+              <div className="sk sk-box" />
+              <div className="sk sk-box" />
+              <span className="sr-only">Loading the report</span>
+            </div>
+          )}
 
           {r && (
             <>
@@ -270,13 +286,19 @@ export default function Report() {
                 </li>
                 <li>
                   Form CRS link{' '}
-                  <b className={r.form_crs_link ? '' : 'missing'}>
+                  <b className={r.form_crs_link || r.registration === 'state' ? '' : 'missing'}>
                     {r.form_crs_link ? (
                       <a href={r.form_crs_link} target="_blank" rel="noopener noreferrer">
                         found
                       </a>
                     ) : finished ? (
-                      'not found'
+                      r.registration === 'state' ? (
+                        'not needed (the site says state-registered)'
+                      ) : r.registration === 'sec' ? (
+                        'not found'
+                      ) : (
+                        'not found (needed only if SEC-registered)'
+                      )
                     ) : (
                       '…'
                     )}

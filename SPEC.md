@@ -33,8 +33,9 @@ asks for:
 4. **Compliance calendar.** Generated from firm profile (fiscal year end, SEC vs state, has private
    funds, 13F filer, custody). Each deadline can be completed with an evidence note. Items below.
 5. **Vendor register (Reg S-P, in force for small advisers since 3 Jun 2026).** Service providers that
-   touch customer info: due diligence date, 72-hour breach notice clause in contract (y/n), next
-   review date.
+   touch customer info: due diligence date, evidence the provider will notify the firm within 72 hours
+   of a breach (`notice_72h_evidence`: contract / vendor terms / attestation / none; 17 CFR
+   248.30(a)(5)(i)(B) requires oversight, not a contract), next review date.
 6. **Exam binder export.** One ZIP: index.html (printable), CSVs of every register, the review log
    with contents, the hash chain plus a verification result.
 7. **Free public website check** (lead magnet and the cold-email hook): paste a URL, Plumb crawls up
@@ -86,7 +87,11 @@ Performance:
 - `PF-5` implies the SEC reviewed or approved performance.
 
 Retail disclosures:
-- `RD-1` retail-facing firm's website has no prominent link to Form CRS.
+- `RD-1` retail-facing firm's website has no prominent link to Form CRS. Applies only to
+  SEC-registered advisers: the public check words it as conditional unless the SEC roster (by the
+  site's domain) or the site's own text shows SEC registration, and drops it when the site says
+  state-registered; in-app URL reviews drop it for firms whose profile says `state`
+  (`backend/app/crs.py`).
 - `RD-2` no link to Form ADV Part 2 / adviserinfo.sec.gov (best practice, severity low).
 
 Severity: `high` (common deficiency in the Dec 2025 alert), `medium`, `low` (best practice).
@@ -119,20 +124,30 @@ Never claims a site is "compliant": the best result reads "no issues found by th
 ## Compliance calendar (backend/app/calendar.py)
 
 Generated per firm for the next 15 months from: `registration` (sec|state), `fiscal_year_end`
-(month/day, default 12-31), `has_retail_clients`, `files_13f`, `has_private_funds`, `has_custody`,
-`iar_ce_state` (bool).
+(month/day, default 12-31), `has_retail_clients`, `files_13f`, `has_private_funds`,
+`private_fund_aum_150m`, `sole_access_person`, `has_custody`, `iar_ce_state` (bool).
 
 - Annual updating amendment to Form ADV: 90 days after FYE (Rule 204-1).
-- Deliver or offer Form ADV Part 2A brochure summary of material changes: 120 days after FYE.
-- Form CRS: re-file within 30 days of a material change (event-driven reminder, shown as standing).
-- Annual compliance programme review, Rule 206(4)-7: annually (default 11 months after onboarding,
-  editable).
-- Code of ethics: quarterly transaction reports due 30 days after quarter end; annual holdings reports.
-- Form 13F: 45 days after each calendar quarter end, if `files_13f`.
-- Form PF: if `has_private_funds` (annual, 120 days after FYE for smaller filers).
+- Deliver or offer Form ADV Part 2A brochure summary of material changes: 120 days after FYE, if
+  the brochure changed materially (Rule 204-3(b)(2)).
+- Form CRS (SEC-registered with retail clients only): amend within 30 days of a material
+  inaccuracy, and communicate the changes to existing retail clients within 60 days (General
+  Instructions 8.A and 8.B). Standing item.
+- Annual compliance programme review, Rule 206(4)-7(b): at least annually (default 11 months after
+  onboarding, editable). No written report is mandated; records documenting the review are kept
+  under Rule 204-2(a)(17)(ii), and a written summary is recommended.
+- Code of ethics: quarterly transaction reports due 30 days after quarter end; annual holdings
+  reports. If `sole_access_person`, Rule 204A-1(d) replaces the reports with keeping records of the
+  owner's own holdings and transactions (quarterly reminder instead).
+- Form 13F: 45 days after each calendar quarter end, if `files_13f`. Otherwise a standing reminder:
+  crossing $100M of 13(f) securities at any month end makes the first 13F due 45 days after 31 Dec
+  (Rule 13f-1(a)(1); SEC 13F FAQ).
+- Form PF: only if `has_private_funds` and `private_fund_aum_150m` (Rule 204(b)-1; annual, 120 days
+  after FYE for smaller filers). Below $150M a standing note says it does not apply.
 - Custody surprise examination: if `has_custody` (annual, date set by user).
-- IARD renewal: preliminary statement mid November, payment by mid December (dates are published by
-  FINRA each year; store as approximate and say so).
+- IARD renewal: FINRA's published Renewal Program dates where known (2026 cycle: Preliminary
+  Statements 9 Nov 2026, payment received by 7 Dec 2026, Final Statement balance by 22 Jan 2027);
+  other years estimated from the pattern and marked approximate (`IARD_PUBLISHED` in calendar.py).
 - IAR continuing education (NASAA, 12 credits) by 31 December, if `iar_ce_state`.
 - Business continuity plan test: annually.
 - Reg S-P: annual review of incident response programme and vendor oversight.
@@ -160,7 +175,9 @@ Firm (auth):
   review_text, or scan of a single URL), `GET /api/reviews/{id}`,
   `POST /api/reviews/{id}/decision {decision: approved|approved_with_changes|rejected, notes}`
   (immutable once decided; a new version is a new review linked by `supersedes_id`),
-  `POST /api/reviews/{id}/upload` (pdf/docx/png text-extracted; pdf via pypdf)
+  `POST /api/reviews/{id}/upload` (pdf/docx/png text-extracted; pdf via pypdf),
+  `POST /api/reviews/file` (multipart title, channel, supersedes_id?, file: extracts first and opens
+  the review only if the file could be read, so a failed upload never leaves an empty review)
 - Promoters: CRUD `/api/promoters`
 - Vendors: CRUD `/api/vendors`
 - Calendar: `GET /api/calendar`, `POST /api/calendar` (custom), `POST /api/calendar/{id}/complete

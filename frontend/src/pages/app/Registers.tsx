@@ -1,20 +1,38 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError, fmtDate, type Promoter, type PromoterKind, type Vendor } from '../../api';
-import { dueLabel, Empty, ErrorLine, Loading, PageHead, useLoad, useSession } from './ui';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { api, ApiError, fmtDate, NOTICE_72H, type Notice72hEvidence, type Promoter, type PromoterKind, type Vendor } from '../../api';
+import { dueLabel, Empty, ErrorLine, LoadError, PageHead, Skeleton, toast, useLoad, useSession } from './ui';
 
+/* The add/edit form. Opens with the first field focused, closes on Escape, and is
+   scrolled into view so on a phone it is never off-screen above the table. */
 function Drawer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    el?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    el?.querySelector<HTMLElement>('input, select, textarea')?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
   return (
-    <div className="drawer">
+    <div className="drawer" ref={ref} role="region" aria-label={title}>
       <div className="panel-head">
         <h2>{title}</h2>
         <button className="button link" type="button" onClick={onClose}>
-          Close
+          Close without saving
         </button>
       </div>
       {children}
     </div>
   );
 }
+
+const NOTICE_SHORT: Record<Notice72hEvidence, string> = {
+  contract: 'Contract',
+  terms: 'Vendor terms',
+  attestation: 'Attestation',
+  none: 'None yet',
+};
 
 const yesNo = (v: boolean | null | undefined) => (v == null ? '' : v ? 'Yes' : 'No');
 
@@ -52,14 +70,18 @@ function promoterGaps(p: Promoter): string[] {
 
 export function Promoters() {
   const { canWrite } = useSession();
-  const { data, setData, error, loading } = useLoad(() => api.promoters());
+  const { data, setData, error, status, loading, reload } = useLoad(() => api.promoters());
   const [editing, setEditing] = useState<Promoter | Omit<Promoter, 'id'> | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [nameErr, setNameErr] = useState('');
+  const close = useRef(() => setEditing(null)).current;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || busy) return;
+    if (!editing.name.trim()) return setNameErr('Give the person, firm or rating a name.');
+    setNameErr('');
     setBusy(true);
     setProblem('');
     const body = { ...editing, compensation_12m_usd: Number(editing.compensation_12m_usd) || 0 };
@@ -68,9 +90,11 @@ export function Promoters() {
       if ('id' in editing) {
         const row = await api.updatePromoter(editing.id, body);
         setData((d) => (d ?? []).map((x) => (x.id === row.id ? row : x)));
+        toast(`${row.name} updated. The change is in the evidence chain.`);
       } else {
         const row = await api.createPromoter(body);
         setData((d) => [...(d ?? []), row]);
+        toast(`${row.name} added to the register.`);
       }
       setEditing(null);
     } catch (err) {
@@ -81,13 +105,16 @@ export function Promoters() {
   };
 
   const remove = async (p: Promoter) => {
-    if (!confirm(`Remove ${p.name} from the register? The removal is recorded in the evidence chain.`)) return;
+    if (!confirm(`Remove ${p.name} from the register? The record is kept and the removal is noted in the evidence chain.`)) return;
+    const before = data;
+    setData((d) => (d ?? []).filter((x) => x.id !== p.id));
+    setEditing(null);
     try {
       await api.deletePromoter(p.id);
-      setData((d) => (d ?? []).filter((x) => x.id !== p.id));
-      setEditing(null);
+      toast(`${p.name} removed from the register.`);
     } catch (err) {
-      setProblem((err as ApiError).detail);
+      setData(before);
+      toast((err as ApiError).detail, 'error');
     }
   };
 
@@ -101,20 +128,30 @@ export function Promoters() {
         lede="Every testimonial, endorsement and third-party rating you use in marketing, with what was paid and what you disclose."
       >
         {canWrite && !editing && (
-          <button className="button small" onClick={() => setEditing({ ...blankPromoter })}>
+          <button className="button small" onClick={() => { setProblem(''); setNameErr(''); setEditing({ ...blankPromoter }); }}>
             Add entry
           </button>
         )}
       </PageHead>
 
       {editing && (
-        <Drawer title={'id' in editing ? `Edit ${editing.name}` : 'New entry'} onClose={() => setEditing(null)}>
-          <form onSubmit={save}>
+        <Drawer title={'id' in editing ? `Edit ${editing.name}` : 'New entry'} onClose={close}>
+          <form onSubmit={save} noValidate aria-busy={busy}>
             <div className="form-grid">
-              <label className="field">
+              <div>
+              <label className={'field' + (nameErr ? ' invalid' : '')}>
                 <span>Name</span>
-                <input value={editing.name} onChange={(e) => set('name', e.target.value)} required placeholder="Person, firm or rating" />
+                <input
+                  value={editing.name}
+                  onChange={(e) => { set('name', e.target.value); setNameErr(''); }}
+                  required
+                  aria-invalid={!!nameErr}
+                  aria-describedby={nameErr ? 'p-name-err' : undefined}
+                  placeholder="Person, firm or rating"
+                />
               </label>
+              {nameErr && <span className="field-error" id="p-name-err">{nameErr}</span>}
+              </div>
               <label className="field">
                 <span>Type</span>
                 <select value={editing.kind} onChange={(e) => set('kind', e.target.value as PromoterKind)}>
@@ -187,7 +224,7 @@ export function Promoters() {
             </label>
             <div className="form-actions">
               <button className="button" type="submit" disabled={busy}>
-                {busy ? 'Saving' : 'Save entry'}
+                {busy ? 'Saving…' : 'Save entry'}
               </button>
               {'id' in editing && (
                 <button className="button link" type="button" onClick={() => remove(editing as Promoter)}>
@@ -200,11 +237,22 @@ export function Promoters() {
         </Drawer>
       )}
 
-      {loading && !data && <Loading />}
-      <ErrorLine>{!editing && (error || problem)}</ErrorLine>
-      {data && data.length === 0 && (
+      {loading && !data && <Skeleton rows={3} tall />}
+      <LoadError error={error} status={status} onRetry={reload} what="the register" />
+      {!editing && <ErrorLine>{problem}</ErrorLine>}
+      {data && data.length === 0 && !editing && (
         <Empty title="The register is empty.">
-          <p>If your marketing quotes a client, names a referral partner or shows an award, it belongs here.</p>
+          <p>
+            If your marketing quotes a client, names a referral partner, or shows an award or rating, add it here with what was paid
+            and the disclosure you use. If you use none, there is nothing to add.
+          </p>
+          {canWrite && (
+            <p style={{ marginTop: 16 }}>
+              <button className="button small" onClick={() => setEditing({ ...blankPromoter })}>
+                Add the first entry
+              </button>
+            </p>
+          )}
         </Empty>
       )}
       {data && data.length > 0 && (
@@ -252,7 +300,7 @@ export function Promoters() {
                   </td>
                   <td className="actions-cell">
                     {canWrite && (
-                      <button className="button link" onClick={() => setEditing({ ...p })}>
+                      <button className="button link" onClick={() => { setProblem(''); setEditing({ ...p }); }} aria-label={`Edit ${p.name}`}>
                         Edit
                       </button>
                     )}
@@ -274,21 +322,28 @@ const blankVendor: Omit<Vendor, 'id'> = {
   service: '',
   touches_customer_info: true,
   due_diligence_date: '',
-  breach_notice_72h: false,
+  notice_72h_evidence: 'none',
   next_review_date: '',
   notes: '',
 };
 
 export function Vendors() {
   const { canWrite } = useSession();
-  const { data, setData, error, loading } = useLoad(() => api.vendors());
+  const { data, setData, error, status, loading, reload } = useLoad(() => api.vendors());
   const [editing, setEditing] = useState<Vendor | Omit<Vendor, 'id'> | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [errs, setErrs] = useState<{ name?: string; service?: string }>({});
+  const close = useRef(() => setEditing(null)).current;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || busy) return;
+    const next: typeof errs = {};
+    if (!editing.name.trim()) next.name = 'Give the vendor a name.';
+    if (!editing.service.trim()) next.service = 'Say what the vendor does for you, for example "CRM" or "Custodian".';
+    setErrs(next);
+    if (next.name || next.service) return;
     setBusy(true);
     setProblem('');
     const body = { ...editing };
@@ -297,9 +352,11 @@ export function Vendors() {
       if ('id' in editing) {
         const row = await api.updateVendor(editing.id, body);
         setData((d) => (d ?? []).map((x) => (x.id === row.id ? row : x)));
+        toast(`${row.name} updated. The change is in the evidence chain.`);
       } else {
         const row = await api.createVendor(body);
         setData((d) => [...(d ?? []), row]);
+        toast(`${row.name} added to the vendor register.`);
       }
       setEditing(null);
     } catch (err) {
@@ -310,13 +367,16 @@ export function Vendors() {
   };
 
   const remove = async (v: Vendor) => {
-    if (!confirm(`Remove ${v.name} from the register? The removal is recorded in the evidence chain.`)) return;
+    if (!confirm(`Remove ${v.name} from the register? The record is kept and the removal is noted in the evidence chain.`)) return;
+    const before = data;
+    setData((d) => (d ?? []).filter((x) => x.id !== v.id));
+    setEditing(null);
     try {
       await api.deleteVendor(v.id);
-      setData((d) => (d ?? []).filter((x) => x.id !== v.id));
-      setEditing(null);
+      toast(`${v.name} removed from the register.`);
     } catch (err) {
-      setProblem((err as ApiError).detail);
+      setData(before);
+      toast((err as ApiError).detail, 'error');
     }
   };
 
@@ -328,41 +388,78 @@ export function Vendors() {
       <PageHead
         eyebrow="Register · Regulation S-P"
         title="Vendors"
-        lede="Service providers that touch customer information: due diligence, the 72-hour breach notice clause, and when each is next reviewed."
+        lede="Service providers that touch customer information: due diligence, how you know each will tell you of a breach within 72 hours, and when each is next reviewed."
       >
         {canWrite && !editing && (
-          <button className="button small" onClick={() => setEditing({ ...blankVendor })}>
+          <button className="button small" onClick={() => { setProblem(''); setErrs({}); setEditing({ ...blankVendor }); }}>
             Add vendor
           </button>
         )}
       </PageHead>
 
       {editing && (
-        <Drawer title={'id' in editing ? `Edit ${editing.name}` : 'New vendor'} onClose={() => setEditing(null)}>
-          <form onSubmit={save}>
+        <Drawer title={'id' in editing ? `Edit ${editing.name}` : 'New vendor'} onClose={close}>
+          <form onSubmit={save} noValidate aria-busy={busy}>
             <div className="form-grid">
-              <label className="field">
+              <div>
+              <label className={'field' + (errs.name ? ' invalid' : '')}>
                 <span>Vendor</span>
-                <input value={editing.name} onChange={(e) => set('name', e.target.value)} required placeholder="Company name" />
+                <input
+                  value={editing.name}
+                  onChange={(e) => { set('name', e.target.value); setErrs((x) => ({ ...x, name: undefined })); }}
+                  required
+                  aria-invalid={!!errs.name}
+                  aria-describedby={errs.name ? 'v-name-err' : undefined}
+                  placeholder="Company name"
+                />
               </label>
-              <label className="field">
+              {errs.name && <span className="field-error" id="v-name-err">{errs.name}</span>}
+              </div>
+              <div>
+              <label className={'field' + (errs.service ? ' invalid' : '')}>
                 <span>Service</span>
-                <input value={editing.service} onChange={(e) => set('service', e.target.value)} required placeholder="CRM, custodian, email archiving" />
+                <input
+                  value={editing.service}
+                  onChange={(e) => { set('service', e.target.value); setErrs((x) => ({ ...x, service: undefined })); }}
+                  required
+                  aria-invalid={!!errs.service}
+                  aria-describedby={errs.service ? 'v-svc-err' : undefined}
+                  placeholder="CRM, custodian, email archiving"
+                />
               </label>
+              {errs.service && <span className="field-error" id="v-svc-err">{errs.service}</span>}
+              </div>
             </div>
             <div className="checks-row">
               <label className="check">
                 <input type="checkbox" checked={editing.touches_customer_info} onChange={(e) => set('touches_customer_info', e.target.checked)} />
                 <span>Touches customer information</span>
               </label>
-              <label className="check">
-                <input type="checkbox" checked={editing.breach_notice_72h} onChange={(e) => set('breach_notice_72h', e.target.checked)} />
-                <span>
-                  Contract requires breach notice within 72 hours
-                  <small>Reg S-P service provider oversight, as amended 2024</small>
-                </span>
-              </label>
             </div>
+            <fieldset className="radio-list">
+              <legend>72-hour breach notice: how do you know?</legend>
+              <div className="opts">
+                {NOTICE_72H.map((o) => (
+                  <label key={o.value} className={editing.notice_72h_evidence === o.value ? 'on' : ''}>
+                    <input
+                      type="radio"
+                      name="notice_72h_evidence"
+                      value={o.value}
+                      checked={editing.notice_72h_evidence === o.value}
+                      onChange={() => set('notice_72h_evidence', o.value)}
+                    />
+                    <span>
+                      {o.label}
+                      <small>{o.hint}</small>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <p className="muted small" style={{ margin: '8px 0 0' }}>
+                Reg S-P (as amended 2024) requires you to oversee providers so they notify you within 72 hours of a breach. It does not
+                require a contract: the vendor's terms or a written attestation count. Note where it is in Notes.
+              </p>
+            </fieldset>
             <div className="form-grid">
               <label className="field">
                 <span>Due diligence done</span>
@@ -379,7 +476,7 @@ export function Vendors() {
             </label>
             <div className="form-actions">
               <button className="button" type="submit" disabled={busy}>
-                {busy ? 'Saving' : 'Save vendor'}
+                {busy ? 'Saving…' : 'Save vendor'}
               </button>
               {'id' in editing && (
                 <button className="button link" type="button" onClick={() => remove(editing as Vendor)}>
@@ -392,11 +489,22 @@ export function Vendors() {
         </Drawer>
       )}
 
-      {loading && !data && <Loading />}
-      <ErrorLine>{!editing && (error || problem)}</ErrorLine>
-      {data && data.length === 0 && (
-        <Empty title="No vendors recorded.">
-          <p>Start with your custodian, CRM, email and archiving providers.</p>
+      {loading && !data && <Skeleton rows={3} tall />}
+      <LoadError error={error} status={status} onRetry={reload} what="the vendor register" />
+      {!editing && <ErrorLine>{problem}</ErrorLine>}
+      {data && data.length === 0 && !editing && (
+        <Empty title="No vendors recorded yet.">
+          <p>
+            Start with the providers that hold client information: your custodian, CRM, email, and email or text archiving. For each,
+            note when you checked them and how you know they will tell you of a breach within 72 hours.
+          </p>
+          {canWrite && (
+            <p style={{ marginTop: 16 }}>
+              <button className="button small" onClick={() => setEditing({ ...blankVendor })}>
+                Add your first vendor
+              </button>
+            </p>
+          )}
         </Empty>
       )}
       {sorted.length > 0 && (
@@ -406,7 +514,7 @@ export function Vendors() {
               <th>Vendor</th>
               <th>Customer info</th>
               <th>Due diligence</th>
-              <th>72-hour clause</th>
+              <th>72-hour notice</th>
               <th>Next review</th>
               <th />
             </tr>
@@ -424,8 +532,12 @@ export function Vendors() {
                   <td data-label="Due diligence" className="mono-cell">
                     {v.due_diligence_date ? fmtDate(v.due_diligence_date) : <span className="sev medium">not done</span>}
                   </td>
-                  <td data-label="72-hour clause">
-                    {v.breach_notice_72h ? <span className="tag ok">In contract</span> : <span className="sev medium">missing</span>}
+                  <td data-label="72-hour notice">
+                    {v.notice_72h_evidence && v.notice_72h_evidence !== 'none' ? (
+                      <span className="tag ok">{NOTICE_SHORT[v.notice_72h_evidence]}</span>
+                    ) : (
+                      <span className="sev medium">none yet</span>
+                    )}
                   </td>
                   <td data-label="Next review" className="mono-cell">
                     {v.next_review_date ? (
@@ -439,7 +551,7 @@ export function Vendors() {
                   </td>
                   <td className="actions-cell">
                     {canWrite && (
-                      <button className="button link" onClick={() => setEditing({ ...v })}>
+                      <button className="button link" onClick={() => { setProblem(''); setErrs({}); setEditing({ ...v }); }} aria-label={`Edit ${v.name}`}>
                         Edit
                       </button>
                     )}

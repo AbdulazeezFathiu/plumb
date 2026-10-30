@@ -37,14 +37,17 @@ export default function Check() {
       setPhase('error');
       setProblem(
         err.status === 429
-          ? 'That is the limit of five checks an hour from one connection. Try again in a little while.'
-          : err.detail || 'The check could not start.',
+          ? /day|daily/i.test(err.detail)
+            ? 'The free check has reached its limit for today. Try again tomorrow, or write to hello@plumbcompliance.com and we will run it for you.'
+            : 'That is the limit of five checks an hour from one connection. Try again in a little while.'
+          : err.detail || 'The check could not start. Try again in a minute.',
       );
       return;
     }
     setPhase('running');
     const t0 = Date.now();
     let seen = 0;
+    let hiccups = 0; // a dropped poll on a shaky connection should not end the check
     while (!cancelled.current) {
       try {
         const r = await api.getScan(id);
@@ -65,9 +68,18 @@ export default function Check() {
         }
       } catch (e) {
         const err = e as ApiError;
+        const transient = err.status === 0 || err.status >= 500;
+        if (transient && ++hiccups <= 4) {
+          await new Promise((r) => setTimeout(r, POLL_MS * hiccups));
+          continue;
+        }
         if (err.status !== 404) {
           setPhase('error');
-          setProblem(err.detail);
+          setProblem(
+            transient
+              ? `The connection dropped while the check was running. The report will still be at its link when it finishes: ${location.origin}/r/${id}`
+              : err.detail,
+          );
           return;
         }
       }
@@ -92,7 +104,8 @@ export default function Check() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!url.trim()) return;
+    if (busy) return;
+    if (!url.trim()) return setProblem('Type your website address, for example yourfirm.com.');
     run(url.trim());
   };
 
@@ -137,9 +150,13 @@ export default function Check() {
                     'Run the check'
                   )}
                 </button>
-                <span className="note">No account. Five checks an hour.</span>
+                <span className="note">No account. Takes 20 to 60 seconds.</span>
               </div>
-              {problem && <p className="problem">{problem}</p>}
+              {problem && (
+                <p className="problem" role="alert">
+                  {problem}
+                </p>
+              )}
 
               {(busy || log.length > 0) && (
                 <div className="scan-log" aria-live="polite">

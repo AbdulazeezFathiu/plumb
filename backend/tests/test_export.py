@@ -46,7 +46,8 @@ def test_export_contents(client, paid, tmp_path):
     promoters = list(csv.DictReader(io.StringIO(z.read("promoters.csv").decode())))
     assert promoters[0]["needs_written_agreement"] == "yes"
     vendors = list(csv.DictReader(io.StringIO(z.read("vendors.csv").decode())))
-    assert vendors[0]["breach_notice_72h"] == "yes"
+    # sent with the legacy yes/no field: yes maps to "contract"
+    assert vendors[0]["notice_72h_evidence"] == "contract"
     cal = list(csv.DictReader(io.StringIO(z.read("calendar.csv").decode())))
     assert cal and all(row["source"] for row in cal)
 

@@ -47,11 +47,15 @@ test('landing loads and pricing shows founding places from /api/pricing', async 
 
   await page.goto('/');
   await expect(page.locator('h1').first()).toBeVisible();
-  await expect(page.getByText(`${pricing.founding_remaining} of ${pricing.founding_total} places left`)).toBeVisible();
+  // The "N of 50 places left" line only shows once SHOW_PLACES_FROM (5) places are taken.
+  const placesShown = pricing.founding_total - pricing.founding_remaining >= 5;
+  const places = page.getByText(`${pricing.founding_remaining} of ${pricing.founding_total} places left`);
+  if (placesShown) await expect(places).toBeVisible();
+  else await expect(places).toHaveCount(0);
   await shot(page, 'landing');
 
   await page.goto('/pricing');
-  await expect(page.getByText(`${pricing.founding_remaining} of ${pricing.founding_total} places left`)).toBeVisible();
+  if (placesShown) await expect(places).toBeVisible();
   await expect(page.getByText('$1,990').first()).toBeVisible();
   await shot(page, 'pricing');
 });
@@ -98,7 +102,7 @@ test('signup with firm typeahead from the SEC roster lands on the plan picker', 
 
   await page.waitForURL(/\/app\/billing/);
   await expect(page.getByRole('heading', { name: 'Choose a plan' })).toBeVisible();
-  await expect(page.getByText(`${foundingBefore} of 50 places left`)).toBeVisible();
+  if (50 - foundingBefore >= 5) await expect(page.getByText(`${foundingBefore} of 50 places left`)).toBeVisible();
   await shot(page, 'plan-picker');
 
   const me = await (await page.request.get('/api/auth/me')).json();
@@ -304,12 +308,15 @@ test('vendor register: add a Reg S-P service provider', async () => {
   await page.getByRole('button', { name: 'Add vendor' }).click();
   await page.getByLabel('Vendor', { exact: true }).fill('Redtail Technology');
   await page.getByLabel('Service', { exact: true }).fill('CRM');
-  await page.getByLabel(/Contract requires breach notice within 72 hours/).check();
+  // Reg S-P 72-hour notice: evidence can be a contract, the vendor's terms or an attestation.
+  await page.getByLabel(/Contract or addendum/).check();
   await page.getByLabel('Due diligence done').fill('2026-09-15');
   await page.getByLabel('Next review').fill('2027-09-15');
   await page.getByRole('button', { name: 'Save vendor' }).click();
   const row = page.locator('table.data tbody tr', { hasText: 'Redtail Technology' });
-  await expect(row).toContainText('In contract');
+  await expect(row).toContainText('Contract');
+  const vendors = await (await page.request.get('/api/vendors')).json();
+  expect(vendors[0]).toMatchObject({ name: 'Redtail Technology', notice_72h_evidence: 'contract', breach_notice_72h: true });
   await expect(row).toContainText('Sep 15, 2026');
   await shot(page, 'vendors');
 });
@@ -419,7 +426,7 @@ test('a cancelled plan turns writes off gracefully (402), records stay readable'
   await page.getByLabel('Vendor', { exact: true }).fill('Orion Advisor Tech');
   await page.getByLabel('Service', { exact: true }).fill('Portfolio accounting');
   await page.getByRole('button', { name: 'Save vendor' }).click();
-  await expect(page.locator('.drawer .problem')).toContainText('an active plan is required');
+  await expect(page.locator('.drawer .problem')).toContainText('Your plan is not active');
   await expect(page.locator('.banner')).toContainText('Your plan is not active');
   await shot(page, 'plan-ended-402');
 

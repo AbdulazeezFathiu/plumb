@@ -16,7 +16,14 @@ from sqlalchemy.orm import Session
 from .db import iso, utcnow
 from .evidence import event_to_dict, verify_chain
 from .models import Deadline, EvidenceEvent, Firm, Promoter, Review, Vendor
-from .services import deadline_to_dict, firm_to_dict, promoter_to_dict, review_to_dict, vendor_to_dict
+from .services import (
+    NOTICE_72H_LABEL,
+    deadline_to_dict,
+    firm_to_dict,
+    promoter_to_dict,
+    review_to_dict,
+    vendor_to_dict,
+)
 
 DISCLAIMER = ("Plumb is a record-keeping tool, not legal advice. The firm's Chief Compliance Officer makes "
               "every compliance decision recorded here.")
@@ -123,8 +130,8 @@ def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
                                "rating_date", "rating_period", "notes", "archived", "archived_at", "created_at",
                                "updated_at"], pr),
         "vendors.csv": _csv(["id", "name", "service", "touches_customer_info", "due_diligence_date",
-                             "breach_notice_72h", "contract_on_file", "next_review_date", "review_overdue", "notes",
-                             "archived", "archived_at", "created_at", "updated_at"], vd),
+                             "notice_72h_evidence", "contract_on_file", "next_review_date", "review_overdue",
+                             "notes", "archived", "archived_at", "created_at", "updated_at"], vd),
         "calendar.csv": _csv(["id", "title", "due_date", "standing", "approximate", "custom", "source", "completed",
                               "completed_at", "completed_by", "completion_note", "overdue", "description"], dl),
         "evidence_chain.jsonl": "".join(
@@ -176,10 +183,11 @@ def _index_html(firm: Firm, generated, verification: dict, rv, pr, vd, dl) -> st
           "archived" if p["archived"] else ("AGREEMENT MISSING" if p["needs_written_agreement"] else "active")]
          for p in pr], "No promoters, testimonials or ratings recorded.")
     vendors_tbl = _table(
-        ["Vendor", "Service", "Customer info", "Due diligence", "72h breach notice", "Contract on file", "Next review",
-         "Status"],
+        ["Vendor", "Service", "Customer info", "Due diligence", "72-hour notice evidence", "Contract on file",
+         "Next review", "Status"],
         [[v["name"], v["service"], _yn(v["touches_customer_info"]), v["due_diligence_date"],
-          _yn(v["breach_notice_72h"]), _yn(v["contract_on_file"]), v["next_review_date"],
+          NOTICE_72H_LABEL.get(v["notice_72h_evidence"], v["notice_72h_evidence"]), _yn(v["contract_on_file"]),
+          v["next_review_date"],
           "archived" if v["archived"] else ("REVIEW OVERDUE" if v["review_overdue"] else "active")]
          for v in vd], "No service providers recorded.")
     cal_tbl = _table(

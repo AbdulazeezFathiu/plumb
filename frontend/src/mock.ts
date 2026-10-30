@@ -280,6 +280,7 @@ const vendors: Vendor[] = [
     service: 'CRM, client contact records',
     touches_customer_info: true,
     due_diligence_date: '2026-06-02',
+    notice_72h_evidence: 'contract',
     breach_notice_72h: true,
     next_review_date: day(218),
   },
@@ -289,6 +290,7 @@ const vendors: Vendor[] = [
     service: 'Custodian',
     touches_customer_info: true,
     due_diligence_date: '2026-05-20',
+    notice_72h_evidence: 'terms',
     breach_notice_72h: true,
     next_review_date: day(205),
   },
@@ -298,9 +300,10 @@ const vendors: Vendor[] = [
     service: 'Email and text archiving',
     touches_customer_info: true,
     due_diligence_date: '2025-09-14',
+    notice_72h_evidence: 'none',
     breach_notice_72h: false,
     next_review_date: day(-12),
-    notes: 'Asked for updated contract language with 72-hour notice.',
+    notes: 'Asked for a written attestation of 72-hour breach notice.',
   },
   {
     id: id(),
@@ -308,6 +311,7 @@ const vendors: Vendor[] = [
     service: 'Email, documents',
     touches_customer_info: true,
     due_diligence_date: null,
+    notice_72h_evidence: 'none',
     breach_notice_72h: false,
     next_review_date: day(30),
   },
@@ -645,6 +649,27 @@ export async function mockFetch(method: string, rawPath: string, body?: unknown)
 
   // reviews
   if (path === '/api/reviews' && method === 'GET') return json(reviews);
+  if (path === '/api/reviews/file' && method === 'POST' && b instanceof FormData) {
+    const f = b.get('file') as File | null;
+    const text = `[Text extracted from ${f?.name ?? 'file'}]\n\n${SAMPLE_HOME}`;
+    const r: Review = {
+      id: id(),
+      title: String(b.get('title') || 'Untitled'),
+      channel: (String(b.get('channel') || 'other') as Review['channel']),
+      content_text: text,
+      url: null,
+      findings: reviewText(text, String(b.get('channel') || 'other') as Review['channel']),
+      status: 'pending',
+      content_sha256: await sha256(text),
+      attachment_name: f?.name ?? null,
+      created_at: iso(new Date()),
+      created_by: user.email,
+      supersedes_id: b.get('supersedes_id') ? String(b.get('supersedes_id')) : null,
+    };
+    reviews.unshift(r);
+    await append('review.created', `Review opened: ${r.title}`, { review_id: r.id, content_sha256: r.content_sha256 });
+    return json(r, 201);
+  }
   if (path === '/api/reviews' && method === 'POST') {
     const text = b.content_text || (b.url ? `Fetched from ${b.url}\n\n${SAMPLE_HOME}` : '');
     const r: Review = {

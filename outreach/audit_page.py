@@ -103,7 +103,7 @@ link, no account): <a href="{esc(check)}">{esc(PLUMB_URL)}/check</a><br>
 See a read-only sample of the record Plumb keeps: <a href="{esc(demo)}">{esc(PLUMB_URL)}/demo</a></p>
 <div class="who"><strong>Who sent this.</strong> Plumb, a small independent software company that builds
 compliance record-keeping for one to five person advisers. Questions about a finding:
-<a href="mailto:{esc(CONTACT_EMAIL)}">{esc(CONTACT_EMAIL)}</a>, answered by the person who built the checks.
+<a href="mailto:{esc(CONTACT_EMAIL)}">{esc(CONTACT_EMAIL)}</a>. Anything about an account or a refund is handled by a person.
 We are engineers, not lawyers or compliance consultants. Plumb keeps the record; the firm and its CCO make every
 decision in it.</div>
 </main></body></html>"""

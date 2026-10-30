@@ -15,6 +15,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     event,
+    false as sa_false,
     inspect,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -54,6 +55,13 @@ class Firm(Base):
     has_private_funds: Mapped[bool] = mapped_column(Boolean, default=False)
     has_custody: Mapped[bool] = mapped_column(Boolean, default=False)
     iar_ce_state: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Form PF applies only from $150M private fund AUM at fiscal year end (Rule 204(b)-1).
+    private_fund_aum_150m: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Rule 204A-1(d): an adviser whose only access person is the owner files no reports to itself,
+    # but keeps records of its holdings and transactions.
+    sole_access_person: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Last time the owner saved the firm profile (drives the first-run checklist).
+    profile_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     annual_review_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     custody_exam_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
@@ -165,6 +173,10 @@ class Vendor(Base):
     service: Mapped[str | None] = mapped_column(String(255), nullable=True)
     touches_customer_info: Mapped[bool] = mapped_column(Boolean, default=True)
     due_diligence_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Evidence that the provider will notify the firm within 72 hours of a breach
+    # (Reg S-P 248.30(a)(5)(i)(B)). A contract is not required by the rule.
+    notice_72h_evidence: Mapped[str] = mapped_column(String(16), default="none", server_default="none")
+    # Kept in step (evidence != "none") for older readers; superseded by notice_72h_evidence.
     breach_notice_72h: Mapped[bool] = mapped_column(Boolean, default=False)
     contract_on_file: Mapped[bool] = mapped_column(Boolean, default=False)
     next_review_date: Mapped[date | None] = mapped_column(Date, nullable=True)

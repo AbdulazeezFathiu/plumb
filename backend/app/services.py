@@ -14,6 +14,7 @@ from .models import Deadline, Firm, Promoter, Review, User, Vendor
 CALENDAR_FIELDS = (
     "registration", "fiscal_year_end_month", "fiscal_year_end_day", "has_retail_clients", "files_13f",
     "has_private_funds", "has_custody", "iar_ce_state", "annual_review_date", "custody_exam_date",
+    "private_fund_aum_150m", "sole_access_person",
 )
 
 
@@ -24,6 +25,8 @@ def firm_to_dict(f: Firm) -> dict:
         "fiscal_year_end_month": f.fiscal_year_end_month, "fiscal_year_end_day": f.fiscal_year_end_day,
         "has_retail_clients": f.has_retail_clients, "files_13f": f.files_13f,
         "has_private_funds": f.has_private_funds, "has_custody": f.has_custody, "iar_ce_state": f.iar_ce_state,
+        "private_fund_aum_150m": bool(f.private_fund_aum_150m), "sole_access_person": bool(f.sole_access_person),
+        "profile_updated_at": iso(f.profile_updated_at),
         "annual_review_date": f.annual_review_date.isoformat() if f.annual_review_date else None,
         "custody_exam_date": f.custody_exam_date.isoformat() if f.custody_exam_date else None,
         "plan": f.plan or "none", "plan_status": f.plan_status,
@@ -38,6 +41,7 @@ def profile_of(f: Firm) -> CalendarProfile:
         fiscal_year_end_day=f.fiscal_year_end_day, has_retail_clients=f.has_retail_clients,
         files_13f=f.files_13f, has_private_funds=f.has_private_funds, has_custody=f.has_custody,
         iar_ce_state=f.iar_ce_state, annual_review_date=f.annual_review_date,
+        private_fund_aum_150m=bool(f.private_fund_aum_150m), sole_access_person=bool(f.sole_access_person),
         custody_exam_date=f.custody_exam_date,
     )
 
@@ -107,9 +111,18 @@ PROMOTER_FIELDS = (
     "rating_period", "notes",
 )
 VENDOR_FIELDS = (
-    "name", "service", "touches_customer_info", "due_diligence_date", "breach_notice_72h", "contract_on_file",
-    "next_review_date", "notes",
+    "name", "service", "touches_customer_info", "due_diligence_date", "notice_72h_evidence", "breach_notice_72h",
+    "contract_on_file", "next_review_date", "notes",
 )
+# Reg S-P 248.30(a)(5)(i)(B): how the firm knows a provider will give breach notice within 72 hours.
+# The rule requires oversight, not a contract, so vendor terms or a written attestation also count.
+NOTICE_72H_EVIDENCE = ("contract", "terms", "attestation", "none")
+NOTICE_72H_LABEL = {
+    "contract": "Contract or addendum",
+    "terms": "Vendor's published terms",
+    "attestation": "Written attestation",
+    "none": "None yet",
+}
 
 
 def _plain(v):

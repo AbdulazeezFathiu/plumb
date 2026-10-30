@@ -29,6 +29,57 @@ function AuthFrame({ eyebrow, title, children, foot }: { eyebrow: string; title:
   );
 }
 
+/* A password box with a Show button: typing a long password blind is where people slip. */
+function PasswordField({
+  label,
+  value,
+  onChange,
+  autoComplete,
+  hint,
+  error,
+  id,
+  autoFocus,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  autoComplete: string;
+  hint?: string;
+  error?: string;
+  id: string;
+  autoFocus?: boolean;
+}) {
+  const [show, setShow] = useState(false);
+  const describedBy = [error ? `${id}-err` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') || undefined;
+  return (
+    <div className={'field pw-field' + (error ? ' invalid' : '')}>
+      <label htmlFor={id}>
+        <span>{label}</span>
+      </label>
+      <div className="pw-wrap">
+        <input
+          id={id}
+          type={show ? 'text' : 'password'}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          autoFocus={autoFocus}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          required
+        />
+        <button type="button" className="pw-toggle" onClick={() => setShow((x) => !x)} aria-pressed={show} aria-controls={id}>
+          {show ? 'Hide' : 'Show'}
+        </button>
+      </div>
+      {error && <span className="field-error" id={`${id}-err`}>{error}</span>}
+      {hint && <span className="hint" id={`${id}-hint`}>{hint}</span>}
+    </div>
+  );
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 /* --------------------------------------------------------------- signup */
 
 // The SEC roster is ALL CAPS. Show and prefill firm names the way a firm writes its own name,
@@ -92,6 +143,7 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
           role="combobox"
           aria-expanded={open && results.length > 0}
           aria-controls="firm-results"
+          aria-activedescendant={open && active >= 0 ? `firm-opt-${active}` : undefined}
           aria-autocomplete="list"
           onChange={(e) => {
             onChange(e.target.value);
@@ -113,6 +165,7 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
           {results.map((f, i) => (
             <li
               key={f.crd}
+              id={`firm-opt-${i}`}
               role="option"
               aria-selected={i === active}
               className={i === active ? 'on' : ''}
@@ -143,18 +196,35 @@ export function Signup() {
   const [firmName, setFirmName] = useState('');
   const [picked, setPicked] = useState<RosterFirm | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState<ReactNode>('');
+  const [errs, setErrs] = useState<{ firm?: string; email?: string; password?: string }>({});
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    const next: typeof errs = {};
+    if (!firmName.trim()) next.firm = 'Type your firm name. Pick it from the list if it appears.';
+    if (!EMAIL_RE.test(email.trim())) next.email = email.trim() ? 'That does not look like an email address.' : 'Type the email you will sign in with.';
+    if (password.length < 10) next.password = password ? `Use at least 10 characters (${password.length} so far).` : 'Choose a password of at least 10 characters.';
+    setErrs(next);
+    if (next.firm || next.email || next.password) return;
     setBusy(true);
     setProblem('');
     try {
-      const me = await api.signup({ email, password, firm_name: firmName, crd: picked?.crd ?? null });
+      const me = await api.signup({ email: email.trim(), password, firm_name: firmName.trim(), crd: picked?.crd ?? null });
       track('signup_completed', { plan: plan ?? 'none', from, scan, firm: String(me.firm?.id ?? '') });
       nav('/app/billing' + (plan === 'founding' || plan === 'monthly' ? `?plan=${plan}` : ''), { replace: true });
     } catch (err) {
-      setProblem((err as ApiError).detail);
+      const e2 = err as ApiError;
+      setProblem(
+        e2.status === 409 ? (
+          <>
+            An account already uses this email. <Link to="/login">Sign in</Link>, or <Link to="/forgot">reset the password</Link>.
+          </>
+        ) : (
+          e2.detail
+        ),
+      );
       setBusy(false);
     }
   };
@@ -172,8 +242,16 @@ export function Signup() {
             ? 'Next you confirm the monthly plan, $249 a month, and pay by card through Stripe. 30 days money back.'
             : 'You choose a plan on the next step and pay by card through Stripe. 30 days money back on both.'}
       </p>
-      <form onSubmit={submit}>
-        <FirmSearch value={firmName} onChange={setFirmName} onPick={setPicked} />
+      <form onSubmit={submit} noValidate aria-busy={busy}>
+        <FirmSearch
+          value={firmName}
+          onChange={(v) => {
+            setFirmName(v);
+            if (errs.firm) setErrs((x) => ({ ...x, firm: undefined }));
+          }}
+          onPick={setPicked}
+        />
+        {errs.firm && <span className="field-error">{errs.firm}</span>}
         <p className="hint-line">
           {picked ? (
             <>Matched SEC roster · CRD {picked.crd}{picked.city ? ` · ${picked.city}, ${picked.state}` : ''}</>
@@ -181,19 +259,39 @@ export function Signup() {
             'Start typing to match your firm on the SEC adviser roster, or enter it as you like.'
           )}
         </p>
-        <label className="field">
+        <label className={'field' + (errs.email ? ' invalid' : '')}>
           <span>Work email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
+          <input
+            type="email"
+            inputMode="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (errs.email) setErrs((x) => ({ ...x, email: undefined }));
+            }}
+            required
+            autoComplete="email"
+            aria-invalid={!!errs.email}
+            aria-describedby={errs.email ? 'su-email-err' : undefined}
+          />
         </label>
-        <label className="field">
-          <span>Password</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" />
-          <span className="hint">At least 10 characters.</span>
-        </label>
+        {errs.email && <span className="field-error" id="su-email-err">{errs.email}</span>}
+        <PasswordField
+          id="su-password"
+          label="Password"
+          value={password}
+          onChange={(v) => {
+            setPassword(v);
+            if (errs.password && v.length >= 10) setErrs((x) => ({ ...x, password: undefined }));
+          }}
+          autoComplete="new-password"
+          hint="At least 10 characters. A short sentence works well."
+          error={errs.password}
+        />
         <button className="button" type="submit" disabled={busy} style={{ width: '100%' }}>
-          {busy ? 'Creating account' : 'Create account'}
+          {busy ? 'Creating your account…' : 'Create account'}
         </button>
-        {problem && <p className="problem">{problem}</p>}
+        {problem && <p className="problem" role="alert">{problem}</p>}
         <ul className="auth-assure">
           <li>Built to hold no client account data. <Link to="/security">How data is handled</Link>.</li>
           <li>Export everything any time, including after you cancel.</li>
@@ -219,10 +317,13 @@ export function Login() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    if (!EMAIL_RE.test(email.trim())) return setProblem(email.trim() ? 'That does not look like an email address.' : 'Type the email you signed up with.');
+    if (!password) return setProblem('Type your password.');
     setBusy(true);
     setProblem('');
     try {
-      const me = await api.login({ email, password });
+      const me = await api.login({ email: email.trim(), password });
       const next = params.get('next');
       if (!isPlanActive(me.firm)) nav('/app/billing', { replace: true });
       else nav(next && next.startsWith('/app') ? next : '/app', { replace: true });
@@ -235,20 +336,18 @@ export function Login() {
 
   return (
     <AuthFrame eyebrow="Sign in" title="Welcome back." foot={<>New to Plumb? <Link to="/signup">Create an account</Link></>}>
-      {params.get('expired') && <p className="auth-lede">Your session ended. Sign in again to carry on.</p>}
-      <form onSubmit={submit}>
+      {params.get('expired') && <p className="auth-lede">Your session ended. Sign in again to carry on where you were.</p>}
+      {params.get('signed_out') && <p className="auth-lede">You are signed out. Your record is safe.</p>}
+      <form onSubmit={submit} noValidate aria-busy={busy}>
         <label className="field">
           <span>Email</span>
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoFocus />
+          <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoFocus />
         </label>
-        <label className="field">
-          <span>Password</span>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
-        </label>
+        <PasswordField id="li-password" label="Password" value={password} onChange={setPassword} autoComplete="current-password" />
         <button className="button" type="submit" disabled={busy} style={{ width: '100%' }}>
-          {busy ? 'Signing in' : 'Sign in'}
+          {busy ? 'Signing in…' : 'Sign in'}
         </button>
-        {problem && <p className="problem">{problem}</p>}
+        {problem && <p className="problem" role="alert">{problem}</p>}
         <p className="auth-small">
           <Link to="/forgot">Forgotten your password?</Link>
         </p>
@@ -267,10 +366,12 @@ export function Forgot() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    if (!EMAIL_RE.test(email.trim())) return setProblem(email.trim() ? 'That does not look like an email address.' : 'Type the email you signed up with.');
     setBusy(true);
     setProblem('');
     try {
-      await api.forgot(email);
+      await api.forgot(email.trim());
       setSent(true);
     } catch (err) {
       setProblem((err as ApiError).detail);
@@ -282,20 +383,26 @@ export function Forgot() {
   return (
     <AuthFrame eyebrow="Reset password" title={sent ? 'Check your email.' : 'Forgotten your password?'} foot={<Link to="/login">Back to sign in</Link>}>
       {sent ? (
-        <p className="auth-lede">
-          If an account uses {email}, a link to set a new password is on its way. It works once and expires in an hour.
-        </p>
+        <>
+          <p className="auth-lede">
+            If an account uses {email}, a link to set a new password is on its way. It works once and expires in an hour. If nothing
+            arrives in a few minutes, check the spam folder.
+          </p>
+          <button className="button link" type="button" onClick={() => setSent(false)}>
+            Use a different email
+          </button>
+        </>
       ) : (
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate aria-busy={busy}>
           <p className="auth-lede">Enter the email you signed up with and we will send a link to set a new password.</p>
           <label className="field">
             <span>Email</span>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoFocus />
+            <input type="email" inputMode="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" autoFocus />
           </label>
           <button className="button" type="submit" disabled={busy} style={{ width: '100%' }}>
-            {busy ? 'Sending' : 'Send the link'}
+            {busy ? 'Sending…' : 'Send the link'}
           </button>
-          {problem && <p className="problem">{problem}</p>}
+          {problem && <p className="problem" role="alert">{problem}</p>}
         </form>
       )}
     </AuthFrame>
@@ -311,21 +418,29 @@ export function Reset() {
   const [confirm, setConfirm] = useState('');
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState('');
+  const [problem, setProblem] = useState<ReactNode>('');
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (password !== confirm) {
-      setProblem('The two passwords do not match.');
-      return;
-    }
+    if (busy) return;
+    if (password.length < 10) return setProblem('Use at least 10 characters.');
+    if (password !== confirm) return setProblem('The two passwords do not match. Type the same password in both boxes.');
     setBusy(true);
     setProblem('');
     try {
       await api.reset(token, password);
       setDone(true);
     } catch (err) {
-      setProblem((err as ApiError).detail);
+      const e2 = err as ApiError;
+      setProblem(
+        e2.status === 400 || e2.status === 422 ? (
+          <>
+            This reset link has expired or was already used. <Link to="/forgot">Ask for a new link</Link>; it takes a minute.
+          </>
+        ) : (
+          e2.detail
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -344,20 +459,13 @@ export function Reset() {
           <Link className="button" to="/forgot">Request a new link</Link>
         </>
       ) : (
-        <form onSubmit={submit}>
-          <label className="field">
-            <span>New password</span>
-            <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={10} autoComplete="new-password" autoFocus />
-            <span className="hint">At least 10 characters.</span>
-          </label>
-          <label className="field">
-            <span>Same again</span>
-            <input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} required autoComplete="new-password" />
-          </label>
+        <form onSubmit={submit} noValidate aria-busy={busy}>
+          <PasswordField id="rs-password" label="New password" value={password} onChange={setPassword} autoComplete="new-password" hint="At least 10 characters." autoFocus />
+          <PasswordField id="rs-confirm" label="Same again" value={confirm} onChange={setConfirm} autoComplete="new-password" />
           <button className="button" type="submit" disabled={busy} style={{ width: '100%' }}>
-            {busy ? 'Saving' : 'Set password'}
+            {busy ? 'Saving…' : 'Set password'}
           </button>
-          {problem && <p className="problem">{problem}</p>}
+          {problem && <p className="problem" role="alert">{problem}</p>}
         </form>
       )}
     </AuthFrame>

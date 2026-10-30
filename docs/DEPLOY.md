@@ -1,6 +1,14 @@
 # Deploying Plumb (Vercel, one project, same origin)
 
-Not deployed yet. This is the exact procedure for when it is.
+Live at https://plumbcompliance.com. This is the procedure for each deploy.
+
+**Pending migration:** `0003` (vendor 72-hour notice evidence; firm `private_fund_aum_150m`,
+`sole_access_person`, `profile_updated_at`). It is additive: run it before promoting the release
+that needs it, and the release before it keeps working on the migrated database. After deploying,
+firms' calendars pick up the corrected IARD dates and Form PF / code of ethics rules the next time
+their profile is saved or "Regenerate calendar" is pressed; to refresh every firm at once run
+`DATABASE_URL=<unpooled> uv run python -c "from app.db import SessionLocal; from app.models import Firm; from app.services import regenerate_calendar; s=SessionLocal(); [regenerate_calendar(s, f, actor='system') for f in s.query(Firm).all()]; s.commit()"`
+from `backend/` (each regeneration is recorded in that firm's evidence chain).
 
 ## Shape
 
@@ -116,6 +124,30 @@ vercel --prod       # CLI deploy from the repo root
 6. Create a review, decide it, verify the chain, download the binder and run
    `python3 verify_chain.py` in the unzipped folder.
 7. Refund that test payment in Stripe (`charge.refunded` sets `plan_status=refunded`).
+
+## Region and latency
+
+Checked 30 Oct 2026 through the Vercel API: the project's function region is **iad1**
+(`resourceConfig.functionDefaultRegions = ["iad1"]`, Washington, D.C.) and the Neon store for this
+project (`neon-cyan-flame`) is also **iad1** (AWS us-east-1). They match, so each database query is
+an in-region hop; keep them together if either is ever moved (Vercel: Project Settings > Functions >
+Region; Neon: the region is fixed when the database is created). `vercel.json` does not pin a
+region, so the project setting is the source of truth.
+
+Measured from Europe (edge fra1 to function iad1): warm API calls about 0.55 s end to end, the first
+call after idle about 5 s. Most of that cold start is the Python function booting plus Neon's
+Free plan scaling the database to zero after 5 minutes idle; importing the app itself takes about
+0.5 s. To remove it: on a paid Neon plan turn off scale to zero for the production branch, or keep it
+warm with a Vercel cron hitting `/api/health` every few minutes (needs a plan with sub-daily crons).
+
+Every authenticated request reads session, user, membership and firm in one joined query
+(`app/deps.py`), so a page's API calls each pay one database round trip for auth, not four.
+
+## Fonts and caching
+
+Michroma is self-hosted at `/fonts/michroma-latin.woff2` (OFL), preloaded from `index.html`, with a
+metric-matched fallback in `styles/base.css`; there are no Google Fonts requests. `/fonts/*` is
+cached for a year; hashed `/assets/*` are immutable.
 
 ## Limits worth knowing
 

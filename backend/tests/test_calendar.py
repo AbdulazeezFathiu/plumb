@@ -27,11 +27,14 @@ def test_december_fye_sec_retail():
     assert dates(items, "bcp-test") == [date(2027, 9, 1)]
     assert dates(items, "regsp-review") == [date(2027, 9, 1)]
     assert "safeguards-review" not in by_code(items)
-    assert dates(items, "iard-prelim") == [date(2026, 11, 15), date(2027, 11, 15)]
-    assert all(i.approximate for i in by_code(items)["iard-payment"])
+    # 2026 cycle: FINRA's published 2027 Renewal Program dates; 2027 cycle: estimated
+    assert dates(items, "iard-prelim") == [date(2026, 11, 9), date(2027, 11, 8)]
+    assert dates(items, "iard-payment") == [date(2026, 12, 7), date(2027, 12, 6)]
+    assert dates(items, "iard-final")[0] == date(2027, 1, 22)
+    assert [i.approximate for i in by_code(items)["iard-payment"]] == [False, True]
     assert "form-13f" not in by_code(items) and "form-pf" not in by_code(items) and "iar-ce" not in by_code(items)
     crs = by_code(items)["form-crs-amend"][0]
-    assert crs.standing and crs.due_date is None and items[-1].key == "form-crs-amend"
+    assert crs.standing and crs.due_date is None and items[-1].standing and items[-2].key == "form-crs-amend"
     # all within horizon and sorted, every item has a source
     dated = [i.due_date for i in items if i.due_date]
     assert dated == sorted(dated) and min(dated) >= date(2026, 11, 1) and max(dated) <= date(2028, 2, 1)
@@ -47,8 +50,8 @@ def test_june_fye():
 
 
 def test_13f_private_funds_custody_ce():
-    p = CalendarProfile(files_13f=True, has_private_funds=True, has_custody=True, iar_ce_state=True,
-                        custody_exam_date=date(2026, 5, 20), annual_review_date=date(2027, 1, 10))
+    p = CalendarProfile(files_13f=True, has_private_funds=True, private_fund_aum_150m=True, has_custody=True,
+                        iar_ce_state=True, custody_exam_date=date(2026, 5, 20), annual_review_date=date(2027, 1, 10))
     items = generate_calendar(p, today=date(2026, 10, 1))
     assert dates(items, "form-13f") == [date(2026, 11, 14), date(2027, 2, 14), date(2027, 5, 15),
                                         date(2027, 8, 14), date(2027, 11, 14)]
@@ -56,6 +59,47 @@ def test_13f_private_funds_custody_ce():
     assert dates(items, "custody-exam") == [date(2027, 5, 20)]
     assert dates(items, "iar-ce") == [date(2026, 12, 31), date(2027, 12, 31)]
     assert "custody-exam-unset" not in by_code(items)
+
+
+def test_form_pf_only_from_150m_private_fund_aum():
+    small = by_code(generate_calendar(CalendarProfile(has_private_funds=True), today=date(2026, 10, 1)))
+    assert "form-pf" not in small and small["form-pf-threshold"][0].standing
+    big = by_code(generate_calendar(CalendarProfile(has_private_funds=True, private_fund_aum_150m=True),
+                                    today=date(2026, 10, 1)))
+    assert "form-pf" in big and "form-pf-threshold" not in big
+
+
+def test_13f_threshold_reminder_for_non_filers():
+    items = by_code(generate_calendar(CalendarProfile(), today=date(2026, 10, 1)))
+    t = items["form-13f-threshold"][0]
+    assert t.standing and "45 days after year end" in t.description and "$100 million" in t.description
+    assert "form-13f-threshold" not in by_code(generate_calendar(CalendarProfile(files_13f=True), today=date(2026, 10, 1)))
+
+
+def test_sole_access_person_keeps_records_not_reports():
+    items = by_code(generate_calendar(CalendarProfile(sole_access_person=True), today=date(2026, 11, 1)))
+    assert "coe-transactions" not in items and "coe-holdings" not in items
+    rec = items["coe-records"][0]
+    assert rec.source.startswith("Rule 204A-1(d)") and "keep records" in rec.description
+    normal = by_code(generate_calendar(CalendarProfile(), today=date(2026, 11, 1)))
+    assert "coe-records" not in normal and "only access person" in normal["coe-transactions"][0].description
+
+
+def test_wording_matches_the_rules():
+    items = by_code(generate_calendar(CalendarProfile(annual_review_date=date(2027, 9, 1)), today=date(2026, 11, 1)))
+    review = items["annual-review"][0]
+    assert "204-2(a)(17)(ii)" in review.source and "does not require a written report" in review.description
+    crs = items["form-crs-amend"][0].description
+    assert "30 days" in crs and "within 60 days" in crs and "existing retail clients" in crs
+    assert "material" in items["adv-2a-delivery"][0].description
+
+
+def test_iard_estimate_pattern_matches_published_year():
+    from app.calendar import IARD_PUBLISHED, nth_weekday
+
+    pub = IARD_PUBLISHED[2026]
+    assert nth_weekday(2026, 11, 0, 2) == pub["prelim"] and nth_weekday(2026, 12, 0, 1) == pub["payment"]
+    assert nth_weekday(2027, 1, 4, 4) == pub["final"]
 
 
 def test_custody_without_date_is_standing_prompt():

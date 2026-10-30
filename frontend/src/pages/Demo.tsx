@@ -46,10 +46,10 @@ const CALENDAR = [
 ];
 
 const VENDORS = [
-  { name: 'Custodian', svc: 'Custody, client accounts', dd: '12 Jun 2026', clause: 'Yes', next: 'Jun 2027' },
-  { name: 'CRM provider', svc: 'Client contact records', dd: '20 Jun 2026', clause: 'Yes', next: 'Jun 2027' },
-  { name: 'Email archiving', svc: 'Rule 204-2 email retention', dd: '20 Jun 2026', clause: 'Asked, awaiting amendment', next: 'Dec 2026' },
-  { name: 'Plumb', svc: 'Compliance records, no client account data', dd: '01 Oct 2026', clause: 'Yes (security page)', next: 'Oct 2027' },
+  { name: 'Custodian', svc: 'Custody, client accounts', dd: '12 Jun 2026', clause: 'Vendor terms', next: 'Jun 2027' },
+  { name: 'CRM provider', svc: 'Client contact records', dd: '20 Jun 2026', clause: 'Contract addendum', next: 'Jun 2027' },
+  { name: 'Email archiving', svc: 'Rule 204-2 email retention', dd: '20 Jun 2026', clause: 'None yet: attestation requested', next: 'Dec 2026' },
+  { name: 'Plumb', svc: 'Compliance records, no client account data', dd: '01 Oct 2026', clause: 'Vendor terms (security page)', next: 'Oct 2027' },
 ];
 
 const BINDER = [
@@ -57,7 +57,7 @@ const BINDER = [
   ['2. Firm profile', 'Registration, fiscal year end and the inputs the calendar is built from'],
   ['3. Marketing review log', 'Every review with decision, reviewer, time and the SHA-256 of the exact content'],
   ['4. Promoters, testimonials, endorsements and ratings', 'Who, paid or not, agreement date, disclosure text, rating date and period'],
-  ['5. Service providers (Regulation S-P)', 'Due diligence date, 72-hour breach notice clause, next review'],
+  ['5. Service providers (Regulation S-P)', 'Due diligence date, evidence of 72-hour breach notice (contract, vendor terms or attestation), next review'],
   ['6. Compliance calendar', 'Each deadline with its source, and completion notes'],
   ['7. Files', 'reviews.csv, reviews/<id>.txt, promoters.csv, vendors.csv, calendar.csv, evidence_chain.jsonl, verify_chain.py'],
 ];
@@ -213,7 +213,7 @@ export default function Demo() {
                       <th>Provider</th>
                       <th>Service</th>
                       <th>Due diligence</th>
-                      <th>72-hour notice clause</th>
+                      <th>72-hour notice evidence</th>
                       <th>Next review</th>
                     </tr>
                   </thead>
@@ -223,7 +223,7 @@ export default function Demo() {
                         <td>{v.name}</td>
                         <td data-label="Service">{v.svc}</td>
                         <td data-label="Diligence">{v.dd}</td>
-                        <td data-label="72h clause">{v.clause}</td>
+                        <td data-label="72h notice">{v.clause}</td>
                         <td data-label="Next">{v.next}</td>
                       </tr>
                     ))}

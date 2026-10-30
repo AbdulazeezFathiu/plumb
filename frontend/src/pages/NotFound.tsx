@@ -1,7 +1,11 @@
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Scaffold, SiteHeader } from '../components/SiteChrome';
 
 export function NotFound() {
+  useEffect(() => {
+    document.title = 'Page not found · Plumb';
+  }, []);
   return (
     <div className="site">
       <Scaffold />

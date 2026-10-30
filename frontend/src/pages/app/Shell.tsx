@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api, ApiError, isPlanActive, MOCK, onApiStatus, type Me } from '../../api';
 import { Bob } from '../../components/Mark';
-import { SessionContext } from './ui';
+import { SessionContext, Skeleton, Toaster } from './ui';
 
 const NAV: { group: string; items: { to: string; label: string; end?: boolean }[] }[] = [
   {
@@ -38,6 +38,7 @@ export default function Shell() {
   const [problem, setProblem] = useState('');
   const [blocked, setBlocked] = useState<string>('');
   const [menu, setMenu] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const refresh = useCallback(async () => {
     try {
@@ -86,12 +87,27 @@ export default function Shell() {
   }, [me, loc.pathname, loc.search, nav]);
 
   useEffect(() => setMenu(false), [loc.pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [menu]);
 
   const logout = async () => {
+    if (leaving) return;
+    setLeaving(true);
     try {
       await api.logout();
+    } catch {
+      /* signed out locally either way */
     } finally {
-      nav('/login', { replace: true });
+      try {
+        sessionStorage.removeItem('plumb-picked');
+      } catch {
+        /* ignore */
+      }
+      nav('/login?signed_out=1', { replace: true });
     }
   };
 
@@ -99,14 +115,18 @@ export default function Shell() {
     return (
       <div className="app-boot">
         {problem ? (
-          <div>
-            <p className="problem">{problem}</p>
+          <div className="route-error" role="alert">
+            <p>
+              <b>Plumb could not load your account.</b> {problem}
+            </p>
             <button className="button small" onClick={() => location.reload()}>
               Try again
             </button>
           </div>
         ) : (
-          <span className="spinner" />
+          <p className="loading" role="status">
+            <span className="spinner" aria-hidden="true" /> Opening your record
+          </p>
         )}
       </div>
     );
@@ -119,6 +139,9 @@ export default function Shell() {
 
   return (
     <SessionContext.Provider value={{ me, refresh, canWrite }}>
+      <a className="skip-link" href="#main">
+        Skip to content
+      </a>
       <div className={'app' + (menu ? ' menu-open' : '')}>
         <aside className="side">
           <div className="side-top">
@@ -126,11 +149,18 @@ export default function Shell() {
               <Bob />
               PLUMB
             </Link>
-            <button className="menu-btn" type="button" aria-expanded={menu} aria-controls="side-nav" onClick={() => setMenu((m) => !m)}>
+            <button
+              className="menu-btn"
+              type="button"
+              aria-expanded={menu}
+              aria-controls="side-nav"
+              aria-label={menu ? 'Close menu' : 'Open menu'}
+              onClick={() => setMenu((m) => !m)}
+            >
               {menu ? 'Close' : 'Menu'}
             </button>
           </div>
-          <nav id="side-nav" className="side-nav">
+          <nav id="side-nav" className="side-nav" aria-label="Plumb">
             {NAV.map((g) => (
               <div className="side-group" key={g.group}>
                 <span className="side-label">{g.group}</span>
@@ -149,14 +179,14 @@ export default function Shell() {
                 {me.firm.plan !== 'none' && me.firm.plan_status && me.firm.plan_status !== 'active' ? ` · ${me.firm.plan_status.replace('_', ' ')}` : ''}
                 {MOCK ? ' · mock' : ''}
               </span>
-              <button className="button link" type="button" onClick={logout}>
-                Sign out
+              <button className="button link" type="button" onClick={logout} disabled={leaving}>
+                {leaving ? 'Signing out…' : 'Sign out'}
               </button>
             </div>
           </nav>
         </aside>
 
-        <main className="main">
+        <main className="main" id="main" tabIndex={-1}>
           {!onBilling && !confirmingCheckout && (!active || blocked) && (
             <div className="banner" role="status">
               <div>
@@ -171,10 +201,13 @@ export default function Shell() {
             </div>
           )}
           <div className="main-inner">
-            <Outlet />
+            <Suspense fallback={<Skeleton rows={5} />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>
+      <Toaster />
     </SessionContext.Provider>
   );
 }

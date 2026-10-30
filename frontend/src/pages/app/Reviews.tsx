@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError, CHANNELS, DECISION_LABEL, fmtDate, fmtDateTime, type Channel, type Decision, type Review, type Severity } from '../../api';
 import { FindingCard } from '../Report';
-import { Empty, ErrorLine, Hash, Loading, PageHead, useLoad, useSession } from './ui';
+import { Empty, ErrorLine, Hash, LoadError, PageHead, Skeleton, toast, useLoad, useSession } from './ui';
 
 const channelLabel = (c: Channel) => CHANNELS.find((x) => x.value === c)?.label ?? c;
 
@@ -29,7 +29,7 @@ function SevCounts({ r }: { r: Review }) {
 
 export function ReviewList() {
   const { canWrite } = useSession();
-  const { data, error, loading } = useLoad(() => api.reviews());
+  const { data, error, status, loading, reload } = useLoad(() => api.reviews());
   const [filter, setFilter] = useState<'all' | 'pending' | 'decided'>('all');
   const rows = (data ?? []).filter((r) => (filter === 'all' ? true : filter === 'pending' ? r.status === 'pending' : r.status !== 'pending'));
 
@@ -58,15 +58,24 @@ export function ReviewList() {
         ))}
       </div>
 
-      {loading && !data && <Loading />}
-      <ErrorLine>{error}</ErrorLine>
+      {loading && !data && <Skeleton rows={4} tall />}
+      <LoadError error={error} status={status} onRetry={reload} what="your reviews" />
       {data && rows.length === 0 && (
-        <Empty title={filter === 'all' ? 'No reviews yet.' : 'Nothing here.'}>
+        <Empty title={filter === 'all' ? 'No reviews yet.' : filter === 'pending' ? 'Nothing is waiting for a decision.' : 'No decisions recorded yet.'}>
           {filter === 'all' && (
-            <p>
-              Start with your website home page: it is the first thing an examiner reads.{' '}
-              {canWrite && <Link to="/app/reviews/new">New review</Link>}
-            </p>
+            <>
+              <p>
+                Start with your website home page: it is the first thing an examiner reads. Paste its address and Plumb reads the page,
+                runs the checklist and keeps exactly what it read.
+              </p>
+              {canWrite && (
+                <p style={{ marginTop: 16 }}>
+                  <Link className="button small" to="/app/reviews/new?source=url">
+                    Review your home page
+                  </Link>
+                </p>
+              )}
+            </>
           )}
         </Empty>
       )}
@@ -112,6 +121,20 @@ export function ReviewList() {
 type Source = 'text' | 'url' | 'file';
 // The hosting platform caps request bodies at about 4.5 MB; refuse bigger files before uploading.
 const MAX_UPLOAD = 4 * 1024 * 1024;
+const FILE_OK = /\.(pdf|docx|png|jpe?g|txt)$/i;
+
+/** "yourfirm.com/about" -> "https://yourfirm.com/about"; null if it cannot be a web address. */
+function normaliseUrl(raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return null;
+  const withScheme = /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  try {
+    const u = new URL(withScheme);
+    return u.hostname.includes('.') ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 export function NewReview() {
   const nav = useNavigate();
@@ -120,12 +143,13 @@ export function NewReview() {
   const supersedes = params.get('supersedes');
   const [title, setTitle] = useState('');
   const [channel, setChannel] = useState<Channel>('website');
-  const [source, setSource] = useState<Source>('text');
+  const [source, setSource] = useState<Source>(params.get('source') === 'url' ? 'url' : 'text');
   const [text, setText] = useState('');
   const [url, setUrl] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const [errs, setErrs] = useState<{ title?: string; content?: string }>({});
   const [original, setOriginal] = useState<Review | null>(null);
 
   useEffect(() => {
@@ -148,27 +172,39 @@ export function NewReview() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
     setProblem('');
-    if (source === 'text' && !text.trim()) return setProblem('Paste the text to review.');
-    if (source === 'url' && !url.trim()) return setProblem('Give the address of the page to review.');
-    if (source === 'file' && !file) return setProblem('Choose a file to upload.');
-    if (source === 'file' && file && file.size > MAX_UPLOAD) return setProblem('That file is over 4 MB. Export a smaller PDF, or paste the text instead.');
+    const next: typeof errs = {};
+    if (!title.trim()) next.title = 'Give the review a title, for example "Website home page, Nov 2026".';
+    let address = '';
+    if (source === 'text' && !text.trim()) next.content = 'Paste the text you want reviewed.';
+    if (source === 'url') {
+      const u = normaliseUrl(url);
+      if (!u) next.content = url.trim() ? 'That does not look like a web address. Try something like yourfirm.com/about.' : 'Type the address of the page to review.';
+      else address = u;
+    }
+    if (source === 'file') {
+      if (!file) next.content = 'Choose a file to upload.';
+      else if (!FILE_OK.test(file.name)) next.content = 'Plumb can read PDF, Word (.docx), PNG, JPEG or plain text files.';
+      else if (file.size > MAX_UPLOAD) next.content = 'That file is over 4 MB. Export a smaller PDF, or paste the text instead.';
+    }
+    setErrs(next);
+    if (next.title || next.content) return;
     setBusy(true);
     try {
       const base = { title: title.trim(), channel, ...(supersedes ? { supersedes_id: supersedes } : {}) };
       let r: Review;
       if (source === 'text') r = await api.createReview({ ...base, content_text: text });
-      else if (source === 'url') r = await api.createReview({ ...base, url: url.trim() });
-      else {
-        r = await api.createReview(base);
-        r = await api.uploadReviewFile(r.id, file!);
-      }
+      else if (source === 'url') r = await api.createReview({ ...base, url: address });
+      else r = await api.createReviewFromFile(base, file!);
+      toast(r.findings.length ? `Review opened with ${r.findings.length} item${r.findings.length === 1 ? '' : 's'} to look at.` : 'Review opened. No issues found by the checks.');
       nav(`/app/reviews/${r.id}`, { replace: true });
     } catch (err) {
       setProblem((err as ApiError).detail);
       setBusy(false);
     }
   };
+  const busyText = source === 'url' ? 'Reading the page and running the checklist' : source === 'file' ? 'Reading the file and running the checklist' : 'Running the checklist';
 
   return (
     <>
@@ -183,12 +219,25 @@ export function NewReview() {
           {fmtDate(original.decided_at)}. The original stays as it was.
         </div>
       )}
-      <form className="form-sheet" onSubmit={submit}>
+      <form className="form-sheet" onSubmit={submit} noValidate aria-busy={busy}>
         <div className="form-grid">
-          <label className="field">
+          <div>
+          <label className={'field' + (errs.title ? ' invalid' : '')}>
             <span>Title</span>
-            <input value={title} onChange={(e) => setTitle(e.target.value)} required placeholder="Website home page, Nov 2026" />
+            <input
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (errs.title) setErrs((x) => ({ ...x, title: undefined }));
+              }}
+              required
+              aria-invalid={!!errs.title}
+              aria-describedby={errs.title ? 'title-err' : undefined}
+              placeholder="Website home page, Nov 2026"
+            />
           </label>
+          {errs.title && <span className="field-error" id="title-err">{errs.title}</span>}
+          </div>
           <label className="field">
             <span>Channel</span>
             <select value={channel} onChange={(e) => setChannel(e.target.value as Channel)}>
@@ -210,44 +259,103 @@ export function NewReview() {
               ['file', 'Upload file'],
             ] as [Source, string][]
           ).map(([v, l]) => (
-            <button type="button" key={v} role="tab" aria-selected={source === v} className={source === v ? 'on' : ''} onClick={() => setSource(v)}>
+            <button
+              type="button"
+              key={v}
+              role="tab"
+              aria-selected={source === v}
+              className={source === v ? 'on' : ''}
+              onClick={() => {
+                setSource(v);
+                setErrs((x) => ({ ...x, content: undefined }));
+              }}
+            >
               {l}
             </button>
           ))}
         </div>
 
         {source === 'text' && (
-          <label className="field">
-            <span className="sr-only">Text</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={12} placeholder="Paste the post, the newsletter or the page copy exactly as it will appear." />
+          <>
+          <label className={'field' + (errs.content ? ' invalid' : '')}>
+            <span className="sr-only">Text to review</span>
+            <textarea
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (errs.content) setErrs((x) => ({ ...x, content: undefined }));
+              }}
+              rows={12}
+              aria-invalid={!!errs.content}
+              aria-describedby={errs.content ? 'content-err' : undefined}
+              placeholder="Paste the post, the newsletter or the page copy exactly as it will appear."
+            />
           </label>
+          {errs.content && <span className="field-error" id="content-err">{errs.content}</span>}
+          </>
         )}
         {source === 'url' && (
-          <label className="field">
-            <span className="sr-only">Address</span>
-            <input type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://yourfirm.com/about" />
-            <span className="hint">Plumb fetches this one page and stores the text it read, so the record shows exactly what was reviewed.</span>
+          <>
+          <label className={'field' + (errs.content ? ' invalid' : '')}>
+            <span className="sr-only">Web address of the page</span>
+            <input
+              type="url"
+              inputMode="url"
+              autoComplete="url"
+              value={url}
+              onChange={(e) => {
+                setUrl(e.target.value);
+                if (errs.content) setErrs((x) => ({ ...x, content: undefined }));
+              }}
+              aria-invalid={!!errs.content}
+              aria-describedby={errs.content ? 'content-err' : 'url-hint'}
+              placeholder="yourfirm.com/about"
+            />
+            <span className="hint" id="url-hint">
+              Plumb reads this one page and stores the text it read, so the record shows exactly what was reviewed. It takes up to half
+              a minute.
+            </span>
           </label>
+          {errs.content && <span className="field-error" id="content-err">{errs.content}</span>}
+          </>
         )}
         {source === 'file' && (
-          <label className="field drop">
-            <span className="sr-only">File</span>
-            <input type="file" accept=".pdf,.docx,.png,.jpg,.jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <>
+          <label className={'field drop' + (errs.content ? ' invalid' : '')}>
+            <span className="sr-only">File to review</span>
+            <input
+              type="file"
+              accept=".pdf,.docx,.png,.jpg,.jpeg,.txt"
+              aria-invalid={!!errs.content}
+              aria-describedby={errs.content ? 'content-err' : undefined}
+              onChange={(e) => {
+                setFile(e.target.files?.[0] ?? null);
+                if (errs.content) setErrs((x) => ({ ...x, content: undefined }));
+              }}
+            />
             <span className="drop-face">
               {file ? (
                 <>
-                  <b>{file.name}</b> · {(file.size / 1024).toFixed(0)} KB
+                  <b>{file.name}</b> · {(file.size / 1024).toFixed(0)} KB · choose a different file
                 </>
               ) : (
-                <>Choose a PDF, Word document or image. Plumb extracts the text and reviews it.</>
+                <>Choose a PDF, Word document or image (up to 4 MB). Plumb reads the text and reviews it.</>
               )}
             </span>
           </label>
+          {errs.content && <span className="field-error" id="content-err">{errs.content}</span>}
+          </>
         )}
 
         <div className="form-actions">
           <button className="button" type="submit" disabled={busy || !canWrite}>
-            {busy ? 'Running the checklist' : 'Run checklist and open review'}
+            {busy ? (
+              <>
+                <span className="spinner" aria-hidden="true" /> {busyText}
+              </>
+            ) : (
+              'Run checklist and open review'
+            )}
           </button>
           <Link className="button outline" to={supersedes ? `/app/reviews/${supersedes}` : '/app/reviews'}>
             Cancel
@@ -266,7 +374,7 @@ export function ReviewDetail() {
   const { id = '' } = useParams();
   const nav = useNavigate();
   const { canWrite } = useSession();
-  const { data: r, setData, error, loading } = useLoad(() => api.review(id), [id]);
+  const { data: r, setData, error, status, loading, reload } = useLoad(() => api.review(id), [id]);
   const [decision, setDecision] = useState<Decision | ''>('');
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
@@ -277,20 +385,26 @@ export function ReviewDetail() {
     const order: Severity[] = ['high', 'medium', 'low'];
     return [...(r?.findings ?? [])].sort((a, b) => order.indexOf(a.severity) - order.indexOf(b.severity));
   }, [r]);
+  useEffect(() => {
+    if (r?.title) document.title = `${r.title} · Plumb`;
+  }, [r?.title]);
 
-  if (loading && !r) return <Loading />;
+  if (loading && !r) return <Skeleton rows={6} />;
   if (!r)
-    return (
-      <Empty title={error || 'No such review.'}>
+    return status === 404 || !error ? (
+      <Empty title="No such review.">
         <p>
-          <Link to="/app/reviews">Back to marketing reviews</Link>
+          It may have been opened under another firm, or the link is wrong. <Link to="/app/reviews">Back to marketing reviews</Link>
         </p>
       </Empty>
+    ) : (
+      <LoadError error={error} status={status} onRetry={reload} what="this review" />
     );
 
   const decide = async (e: FormEvent) => {
     e.preventDefault();
-    if (!decision) return setProblem('Choose a decision.');
+    if (busy) return;
+    if (!decision) return setProblem('Choose a decision: approve, approve with changes, or reject.');
     if (decision !== 'approved' && !notes.trim()) return setProblem('Say what has to change, or why it is rejected. The note is part of the record.');
     if (!confirming) {
       setConfirming(true);
@@ -301,8 +415,14 @@ export function ReviewDetail() {
     try {
       setData(await api.decide(r.id, { decision, notes }));
       setConfirming(false);
+      toast('Decision recorded and locked. It is now in the evidence chain.');
     } catch (err) {
-      setProblem((err as ApiError).detail);
+      const e2 = err as ApiError;
+      if (e2.status === 409) {
+        setConfirming(false);
+        reload();
+        toast('This review was already decided, so the recorded decision is shown.', 'error');
+      } else setProblem(e2.detail);
     } finally {
       setBusy(false);
     }

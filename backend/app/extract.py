@@ -33,7 +33,7 @@ def sniff(data: bytes, filename: str) -> str:
         return "jpeg"
     if name.endswith((".txt", ".md")):
         return "text"
-    raise ExtractionError("unsupported file type: upload a PDF, DOCX, PNG, JPEG or TXT")
+    raise ExtractionError("Plumb cannot read that kind of file. Upload a PDF, Word (.docx), PNG, JPEG or plain text file")
 
 
 def _clean(text: str) -> str:
@@ -52,12 +52,12 @@ def extract_pdf(data: bytes) -> str:
             try:
                 reader.decrypt("")
             except Exception as e:  # noqa: BLE001
-                raise ExtractionError("PDF is password protected") from e
+                raise ExtractionError("That PDF is password protected. Save a copy without the password, or paste the text") from e
         pages = [(p.extract_text() or "") for p in reader.pages]
     except ExtractionError:
         raise
     except Exception as e:  # noqa: BLE001 - pypdf raises many types on malformed input
-        raise ExtractionError("could not read PDF") from e
+        raise ExtractionError("That PDF could not be read. Try exporting it again, or paste the text") from e
     return _clean("\n\n".join(pages))
 
 
@@ -67,7 +67,7 @@ def extract_docx(data: bytes) -> str:
     try:
         d = docx.Document(io.BytesIO(data))
     except Exception as e:  # noqa: BLE001
-        raise ExtractionError("could not read DOCX") from e
+        raise ExtractionError("That Word file could not be read. Save it again as .docx, or paste the text") from e
     parts = [p.text for p in d.paragraphs]
     for table in d.tables:
         for row in table.rows:
@@ -79,7 +79,7 @@ def extract_image(data: bytes, media_type: str) -> str:
     """Transcribe an image with Claude (only when ANTHROPIC_API_KEY is set)."""
     s = get_settings()
     if not s.ANTHROPIC_API_KEY:
-        raise ExtractionError("image text extraction needs ANTHROPIC_API_KEY; paste the text or upload a PDF instead")
+        raise ExtractionError("Plumb cannot read text from images on this account yet. Paste the text, or upload a PDF or Word file")
     try:
         r = httpx.post(
             "https://api.anthropic.com/v1/messages",
@@ -100,7 +100,7 @@ def extract_image(data: bytes, media_type: str) -> str:
         blocks = r.json().get("content", [])
         return _clean("".join(b.get("text", "") for b in blocks if b.get("type") == "text"))
     except httpx.HTTPError as e:
-        raise ExtractionError("image text extraction failed") from e
+        raise ExtractionError("The text in that image could not be read. Paste the text instead") from e
 
 
 def extract(data: bytes, filename: str) -> tuple[str, str]:
@@ -116,9 +116,9 @@ def extract(data: bytes, filename: str) -> tuple[str, str]:
         try:
             text = _clean(data.decode("utf-8"))
         except UnicodeDecodeError as e:
-            raise ExtractionError("text file is not UTF-8") from e
+            raise ExtractionError("That text file uses an encoding Plumb cannot read. Paste the text instead") from e
     if not text:
-        raise ExtractionError("no text found in the file (scanned PDF? upload an image or paste the text)")
+        raise ExtractionError("No text found in that file. If it is a scanned PDF, paste the text instead")
     return kind, text
 
 

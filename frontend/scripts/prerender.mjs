@@ -2,8 +2,8 @@
 
    `vite build` makes the client bundle and dist/index.html (an empty shell).
    `vite build --ssr src/entry-server.tsx` makes a Node renderer in dist-ssr/.
-   This script then, for every public route (/, /pricing, /check, /guides,
-   /guides/<slug>):
+   This script then, for every public route (/, /pricing, /check, /security, /demo,
+   /guides, /guides/<slug>):
      - renders the page with react-dom/server into the shell's #root,
      - writes that route's <title>, description, canonical, Open Graph and
        JSON-LD into <head>,
@@ -23,7 +23,8 @@ const dist = join(root, 'dist');
 const ssrDir = join(root, 'dist-ssr');
 
 const ssr = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
-const { render, renderGuideBody, publicRoutes, GUIDES, SITE } = ssr;
+const { render, renderGuideBody, publicRoutes, GUIDES, SITE, ready } = ssr;
+await ready; // page chunks are lazy in the client; load them all before rendering
 
 const shell = readFileSync(join(dist, 'index.html'), 'utf8');
 if (!shell.includes('<div id="root"></div>')) {
@@ -34,9 +35,49 @@ if (!shell.includes('<div id="root"></div>')) {
 const stripHead = (html) =>
   html.replace(/<title>[\s\S]*?<\/title>\s*/, '').replace(/<meta name="description"[^>]*>\s*/, '');
 
+/* Each page's own chunks, preloaded from <head> so they download in parallel
+   with the entry script instead of after it (one round trip saved). */
+const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), 'utf8'));
+const entryKey = Object.keys(manifest).find((k) => manifest[k].isEntry);
+function chunkTags(srcs) {
+  const js = new Set();
+  const css = new Set();
+  const walk = (key) => {
+    const c = manifest[key];
+    if (!c || js.has(c.file)) return;
+    js.add(c.file);
+    (c.css || []).forEach((f) => css.add(f));
+    (c.imports || []).forEach(walk);
+  };
+  srcs.forEach(walk);
+  // the entry and its static imports are already in the shell
+  const skip = new Set();
+  const skipWalk = (key) => {
+    const c = manifest[key];
+    if (!c || skip.has(c.file)) return;
+    skip.add(c.file);
+    (c.css || []).forEach((f) => skip.add(f));
+    (c.imports || []).forEach(skipWalk);
+  };
+  skipWalk(entryKey);
+  return [
+    ...[...css].filter((f) => !skip.has(f)).map((f) => `<link rel="stylesheet" crossorigin href="/${f}">`),
+    ...[...js].filter((f) => !skip.has(f)).map((f) => `<link rel="modulepreload" crossorigin href="/${f}">`),
+  ].join('\n');
+}
+const PAGE_SRC = {
+  '/': ['src/pages/Landing.tsx'],
+  '/pricing': ['src/pages/Pricing.tsx'],
+  '/check': ['src/pages/Check.tsx'],
+  '/security': ['src/pages/Security.tsx'],
+  '/demo': ['src/pages/Demo.tsx'],
+  '/guides': ['src/pages/Guides.tsx'],
+};
+const srcFor = (url) => PAGE_SRC[url] ?? (url.startsWith('/guides/') ? PAGE_SRC['/guides'] : []);
+
 function page(url, { html, head }) {
   return stripHead(shell)
-    .replace('</head>', `${head}\n</head>`)
+    .replace('</head>', `${head}\n${chunkTags(srcFor(url))}\n</head>`)
     .replace('<div id="root"></div>', `<div id="root" data-prerendered="${url}">${html}</div>`);
 }
 
@@ -81,9 +122,20 @@ for (const url of routes) {
 }
 
 // The SPA shell for client-only routes (app, auth, reports). Not for indexing.
+// A tiny inline script preloads the chunks for the route actually requested.
+const SPA_ROUTES = [
+  ['^/r/', ['src/pages/Report.tsx']],
+  ['^/(signup|login|forgot|reset)', ['src/pages/Auth.tsx']],
+  ['^/app/?$', ['src/pages/app/Shell.tsx', 'src/pages/app/Dashboard.tsx']],
+  ['^/app/reviews', ['src/pages/app/Shell.tsx', 'src/pages/app/Reviews.tsx']],
+  ['^/app/(promoters|vendors)', ['src/pages/app/Shell.tsx', 'src/pages/app/Registers.tsx']],
+  ['^/(app/|choose-plan)', ['src/pages/app/Shell.tsx', 'src/pages/app/Firm.tsx']],
+];
+const spaMap = SPA_ROUTES.map(([re, srcs]) => [re, chunkTags(srcs).match(/href="[^"]+"/g)?.map((h) => [h.slice(6, -1), /\.css"$/.test(h)]) ?? []]);
+const spaPreload = `<script>(function(){var m=${JSON.stringify(spaMap)},p=location.pathname;for(var i=0;i<m.length;i++){if(new RegExp(m[i][0]).test(p)){m[i][1].forEach(function(f){var l=document.createElement('link');l.rel=f[1]?'stylesheet':'modulepreload';l.href=f[0];l.crossOrigin='';document.head.appendChild(l)});break}}})()</script>`;
 write(
   'spa.html',
-  shell.replace('</head>', '<meta name="robots" content="noindex">\n</head>'),
+  shell.replace('</head>', `<meta name="robots" content="noindex">\n${spaPreload}\n</head>`),
 );
 
 // A real 404 page for unknown static paths (e.g. a mistyped guide slug).
@@ -123,7 +175,7 @@ const facts = `## Key facts
 - Evidence chain: every record-changing event is appended to a per-firm hash chain (hash = sha256(prev_hash + event)), so back-dating or editing a record is detectable. The export re-verifies the chain.
 - Promoters and ratings register: testimonials, endorsements and third-party ratings, with compensation, written agreement and date, disclosure text, and for ratings the date, period and provider (Rule 206(4)-1(b) and (c)).
 - Compliance calendar: generated from the firm profile (fiscal year end, SEC or state, 13F, private funds, custody, IAR CE): Form ADV annual amendment, brochure delivery, code of ethics reports, Form 13F, Form PF, custody surprise exam, IARD renewal, IAR continuing education, annual compliance review, Reg S-P review. Dates the regulators publish each year are marked approximate.
-- Reg S-P vendor register: service providers that touch customer information, due diligence date, whether the provider has agreed (in its contract or terms) to notify the firm within 72 hours of a breach, next review date. Regulation S-P amendments apply to smaller entities from 3 June 2026.
+- Reg S-P vendor register: service providers that touch customer information, due diligence date, the evidence that the provider will notify the firm within 72 hours of a breach (contract, the vendor's published terms, a written attestation, or none yet; the rule requires oversight, not a contract), next review date. Regulation S-P amendments apply to smaller entities from 3 June 2026.
 - Exam binder export: one ZIP with a printable index, CSVs of every register, the review log with content, and the hash chain with its verification result. Always available, including after cancelling.
 - Free website check (${SITE.origin}/check): reads up to 8 pages of an adviser website and reports testimonials, third-party ratings, performance figures and the Form CRS link against the SEC Division of Examinations risk alert of 16 December 2025. No account. Automated checks; "no issues found" does not mean compliant.
 - Contact: hello@plumbcompliance.com
@@ -153,6 +205,8 @@ ${facts}
 - [Home](${SITE.origin}/): what Plumb keeps and why, the December 2025 risk alert findings, who it is for and not for, pricing, FAQ.
 - [Pricing](${SITE.origin}/pricing): plans, guarantee, comparison with consultants and other software, FAQ.
 - [Free website check](${SITE.origin}/check): check an adviser website against the Marketing Rule risk alert, no account.
+- [Security and data handling](${SITE.origin}/security): what Plumb stores and where, encryption, access, breach notice, export and deletion; vendor due-diligence answers for a Reg S-P file.
+- [Sample record](${SITE.origin}/demo): the record Plumb keeps for a made-up two-person adviser, as an examiner would see it.
 - [Guides](${SITE.origin}/guides): dated, sourced answers for small RIAs.
 
 ## Guides
@@ -214,4 +268,5 @@ for (const g of GUIDES) {
 write('llms-full.txt', full.join('\n\n---\n\n') + '\n');
 
 rmSync(ssrDir, { recursive: true, force: true });
+rmSync(join(dist, '.vite'), { recursive: true, force: true });
 console.log(`prerender: ${routes.length} pages, 404.html, spa.html, sitemap.xml, llms.txt, llms-full.txt`);

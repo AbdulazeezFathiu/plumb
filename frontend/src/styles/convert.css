@@ -104,3 +104,24 @@
 @media print {
   .next-step, .demo-nav, .vq-head .actions { display: none !important; }
 }
+
+/* Report placeholder: the same footprint as a finished report, so the shareable link
+   opens without the page jumping (it was the worst layout shift on the site). */
+.report-skeleton { min-height: 130vh; }
+.report-skeleton .sk {
+  background: linear-gradient(90deg, var(--wash) 0%, rgba(18, 18, 19, 0.07) 50%, var(--wash) 100%);
+  background-size: 200% 100%;
+  animation: sk-shimmer 1.2s linear infinite;
+  margin-top: 14px;
+}
+.report-skeleton .sk-title { height: 44px; width: 70%; margin-top: 18px; }
+.report-skeleton .sk-line { height: 18px; }
+.report-skeleton .sk-line.short { width: 45%; }
+.report-skeleton .sk-box { height: 180px; margin-top: 28px; }
+@keyframes sk-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .report-skeleton .sk { animation: none; }
+}

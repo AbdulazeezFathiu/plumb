@@ -142,7 +142,31 @@ def test_upload_rejects_unknown_and_image_without_key(client, paid):
     assert r.status_code == 422
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
     r = client.post(f"/api/reviews/{rv['id']}/upload", files={"file": ("x.png", png, "image/png")})
-    assert r.status_code == 422 and "ANTHROPIC_API_KEY" in r.json()["detail"]
+    detail = r.json()["detail"]
+    assert r.status_code == 422 and "cannot read text from images" in detail and "ANTHROPIC" not in detail
+
+
+def test_review_from_file_in_one_step(client, paid, rules):
+    from app.evidence import verify_chain  # noqa: F401  (chain checked through the API below)
+
+    r = client.post("/api/reviews/file", data={"title": "Deck", "channel": "pitch_deck"},
+                    files={"file": ("deck.txt", b"Guaranteed returns for all!", "text/plain")})
+    assert r.status_code == 201, r.text
+    d = r.json()
+    assert d["channel"] == "pitch_deck" and d["attachment_name"] == "deck.txt" and d["attachment_sha256"]
+    assert d["content_text"] == "Guaranteed returns for all!" and d["findings"][0]["rule_id"] == "GP-1"
+    assert client.get("/api/evidence/verify").json()["ok"] is True
+    # a file that cannot be read leaves nothing behind
+    before = len(client.get("/api/reviews").json())
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+    bad = client.post("/api/reviews/file", data={"title": "Graphic"}, files={"file": ("x.png", png, "image/png")})
+    assert bad.status_code == 422
+    assert len(client.get("/api/reviews").json()) == before
+    # revision of a decided review, by file
+    client.post(f"/api/reviews/{d['id']}/decision", json={"decision": "rejected", "notes": "no guarantees"})
+    rev = client.post("/api/reviews/file", data={"title": "Deck v2", "supersedes_id": str(d["id"])},
+                      files={"file": ("deck2.txt", b"Investing involves risk.", "text/plain")})
+    assert rev.status_code == 201 and rev.json()["supersedes_id"] == d["id"]
 
 
 def test_review_by_url_uses_netguard(client, paid, rules, monkeypatch):

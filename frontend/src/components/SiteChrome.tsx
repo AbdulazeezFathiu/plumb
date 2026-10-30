@@ -55,7 +55,7 @@ export function SiteFooter() {
             </p>
           </div>
           <div>
-            <h4>Product</h4>
+            <h2>Product</h2>
             <a href="/#record">The record</a>
             <a href="/#product">What is in it</a>
             <Link to="/pricing">Pricing</Link>
@@ -65,13 +65,13 @@ export function SiteFooter() {
             <Link to="/guides">Guides</Link>
           </div>
           <div>
-            <h4>Account</h4>
+            <h2>Account</h2>
             <Link to="/signup">Create an account</Link>
             <Link to="/login">Sign in</Link>
             <Link to="/forgot">Reset password</Link>
           </div>
           <div>
-            <h4>Rules cited</h4>
+            <h2>Rules cited</h2>
             <span>Rule 206(4)-1</span>
             <span>Rule 204-2</span>
             <span>Rule 206(4)-7</span>

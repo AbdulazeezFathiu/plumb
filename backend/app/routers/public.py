@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DBSession
 
 
-from .. import funnel, review_adapter, roster
+from .. import crs, funnel, review_adapter, roster
 from ..config import get_settings
 from ..db import SessionLocal, as_utc, get_db, iso, utcnow
 from ..deps import client_ip
@@ -72,6 +72,9 @@ async def run_scan(scan_id: str) -> None:
                 review_adapter.scan_site(scan.url, max_pages=8, use_llm=s.ENABLE_LLM_PUBLIC_SCAN),
                 timeout=SCAN_TIMEOUT_S,
             )
+            if isinstance(result, dict):
+                reg, src = crs.known_registration(db, result, scan.url)
+                result = crs.apply_registration(result, reg, src)
             scan.result = result
             scan.status = "done"
             res = result if isinstance(result, dict) else {}
@@ -132,9 +135,13 @@ def get_scan(scan_id: str, db: DBSession = Depends(get_db)):
     if scan.status == "pending" and as_utc(scan.created_at) < utcnow() - STALE_PENDING:
         scan.status, scan.error, scan.finished_at = "error", "the scan did not finish, please run it again", utcnow()
         db.commit()
+    result = scan.result
+    if isinstance(result, dict) and "registration" not in result:  # reports stored before RD-1 was conditional
+        reg, src = crs.known_registration(db, result, scan.url)
+        result = crs.apply_registration(result, reg, src)
     return {
         "id": scan.id, "url": scan.url, "status": scan.status, "created_at": iso(scan.created_at),
-        "finished_at": iso(scan.finished_at), "result": scan.result, "error": scan.error,
+        "finished_at": iso(scan.finished_at), "result": result, "error": scan.error,
     }
 
 
@@ -172,7 +179,7 @@ def email_report(scan_id: str, body: ReportEmailIn, request: Request, db: DBSess
         "It is an automated check, not legal advice. It reads up to eight pages and can miss things or flag",
         "things that are fine. No issues found does not mean compliant.",
         "",
-        f"If you have a question about a finding, write to {s.CONTACT_EMAIL} and the person who built the checks will answer.",
+        f"If you have a question about a finding, write to {s.CONTACT_EMAIL}. Anything about an account or a refund is handled by a person.",
         "",
         "Plumb, compliance record-keeping for small investment advisers",
         "",

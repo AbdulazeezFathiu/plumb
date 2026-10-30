@@ -34,6 +34,8 @@ export interface Finding {
   /** The LLM pass thinks this deterministic finding may be a false positive (it is kept). */
   llm_disputed?: boolean;
   llm_note?: string | null;
+  /** RD-1 when we could not tell whether the firm is SEC-registered. */
+  conditional?: boolean;
 }
 
 export interface User {
@@ -57,6 +59,12 @@ export interface Firm {
   has_private_funds: boolean;
   has_custody: boolean;
   iar_ce_state: boolean;
+  /** Form PF applies only from $150M private fund AUM at fiscal year end. */
+  private_fund_aum_150m?: boolean;
+  /** Rule 204A-1(d): the owner is the only access person. */
+  sole_access_person?: boolean;
+  /** When the owner last saved the profile (first-run checklist). */
+  profile_updated_at?: string | null;
   /** Annual compliance programme review date (Rule 206(4)-7), YYYY-MM-DD. */
   annual_review_date?: string | null;
   /** Custody surprise examination date, YYYY-MM-DD. */
@@ -109,6 +117,9 @@ export interface ScanResult {
   firm_name_guess?: string | null;
   emails_found?: string[];
   form_crs_link?: string | null;
+  /** What we know about registration: from the SEC roster or the site's own words. Form CRS applies only to SEC-registered firms. */
+  registration?: 'sec' | 'state' | null;
+  registration_source?: 'roster' | 'site' | null;
   scanned_at?: string | null;
 }
 
@@ -160,13 +171,25 @@ export interface Promoter {
   created_at?: string;
 }
 
+export type Notice72hEvidence = 'contract' | 'terms' | 'attestation' | 'none';
+
+export const NOTICE_72H: { value: Notice72hEvidence; label: string; hint: string }[] = [
+  { value: 'contract', label: 'Contract or addendum', hint: 'A clause or data addendum promising notice within 72 hours.' },
+  { value: 'terms', label: "Vendor's published terms", hint: 'Standard terms, security page or SOC 2 report say so. Note where.' },
+  { value: 'attestation', label: 'Written attestation', hint: 'A letter or email from the vendor confirming 72-hour notice.' },
+  { value: 'none', label: 'None yet', hint: 'Ask the vendor. The rule needs oversight, not a contract.' },
+];
+
 export interface Vendor {
   id: number | string;
   name: string;
   service: string;
   touches_customer_info: boolean;
   due_diligence_date?: string | null;
-  breach_notice_72h: boolean;
+  /** How the firm knows the provider will notify it within 72 hours of a breach (Reg S-P). */
+  notice_72h_evidence: Notice72hEvidence;
+  /** Derived by the backend (evidence != none); kept for older data. */
+  breach_notice_72h?: boolean;
   contract_on_file?: boolean;
   next_review_date?: string | null;
   review_overdue?: boolean;
@@ -272,18 +295,18 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
   try {
     res = await send(method, path, body);
   } catch {
-    throw new ApiError(0, 'Could not reach Plumb. Check your connection and try again.');
+    throw new ApiError(0, 'Could not reach Plumb. Check your internet connection, then try again. Nothing was lost.');
   }
   if (!res.ok) {
-    let detail = res.statusText || `Request failed (${res.status})`;
+    let detail = '';
     try {
       const data = await res.json();
       if (data && typeof data.detail === 'string') detail = data.detail;
-      else if (data && Array.isArray(data.detail)) detail = data.detail.map((d: { msg?: string }) => d.msg).join('; ');
+      else if (data && Array.isArray(data.detail)) detail = data.detail.map(validationMessage).join(' ');
     } catch {
       /* not JSON */
     }
-    const err = new ApiError(res.status, detail);
+    const err = new ApiError(res.status, plainError(res.status, detail));
     if (!opts.quiet && (res.status === 401 || res.status === 402)) {
       listeners[res.status].forEach((fn) => fn(err));
     }
@@ -293,6 +316,55 @@ async function request<T>(method: string, path: string, body?: unknown, opts: Op
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
+}
+
+/* Errors in plain English. The server's own sentence is kept when it has one (it is written
+   for people); generic HTTP failures get a sentence that says what happened and what to do. */
+const sentence = (s: string) => {
+  const t = s.trim();
+  if (!t) return t;
+  const c = t.charAt(0).toUpperCase() + t.slice(1);
+  return /[.!?]$/.test(c) ? c : c + '.';
+};
+
+const FIELD_NAMES: Record<string, string> = {
+  email: 'Email',
+  password: 'Password',
+  firm_name: 'Firm name',
+  title: 'Title',
+  url: 'Web address',
+  content_text: 'Text',
+  name: 'Name',
+  due_date: 'Date',
+  crd: 'CRD number',
+};
+
+function validationMessage(d: { msg?: string; loc?: (string | number)[] }): string {
+  const field = String(d.loc?.[d.loc.length - 1] ?? '');
+  const label = FIELD_NAMES[field] ?? field.replace(/_/g, ' ');
+  const raw = d.msg ?? 'is not valid';
+  if (raw.startsWith('Value error, ')) return sentence(raw.slice(13)); // our own validators speak plainly
+  let msg = raw;
+  if (/at least \d+ character/.test(msg)) msg = msg.includes('at least 1 ') ? 'is required' : msg.replace(/^String should have/, 'needs');
+  else if (/valid email/i.test(msg)) msg = 'does not look like an email address';
+  else if (/Field required/i.test(msg)) msg = 'is required';
+  return sentence(label ? `${label} ${msg.charAt(0).toLowerCase()}${msg.slice(1)}` : msg);
+}
+
+export function plainError(status: number, detail: string): string {
+  if (status === 402)
+    return 'Your plan is not active, so this could not be saved. Your records are still readable and exportable; choose a plan in Plan & billing to add or change them.';
+  if (status === 429)
+    return detail && !/^too many requests$/i.test(detail)
+      ? sentence(detail)
+      : 'Too many tries in a short time. Wait a minute, then try again.';
+  if (status === 413) return 'That file is too large to upload. Keep it under 4 MB, or paste the text instead.';
+  if (status >= 500)
+    return status === 503 && detail
+      ? sentence(detail)
+      : 'Plumb had a problem on its side and nothing was saved. Try again in a minute; if it keeps happening, write to hello@plumbcompliance.com.';
+  if (status === 404 && !detail) return 'Not found. It may have been removed, or the link is wrong.';
+  return sentence(detail) || `Something went wrong (error ${status}). Try again.`;
 }
 
 /** Lists may come back bare or wrapped; accept both. */
@@ -323,8 +395,8 @@ export function toFirm(f: Json, extra: Json = {}): Firm {
 
 function fromFirm(b: Partial<Firm>): Json {
   if (MOCK) return b;
-  const { fiscal_year_end, plan_renews_at, can_write, plan, plan_status, created_at, id, city, state, ...rest } = b as Json;
-  void plan_renews_at; void can_write; void plan; void plan_status; void created_at; void id; void city; void state;
+  const { fiscal_year_end, plan_renews_at, can_write, plan, plan_status, created_at, id, city, state, profile_updated_at, ...rest } = b as Json;
+  void plan_renews_at; void can_write; void plan; void plan_status; void created_at; void id; void city; void state; void profile_updated_at;
   const out: Json = { ...rest };
   if (typeof fiscal_year_end === 'string' && /^\d{2}-\d{2}$/.test(fiscal_year_end)) {
     out.fiscal_year_end_month = Number(fiscal_year_end.slice(0, 2));
@@ -378,7 +450,7 @@ function fromPromoter(p: Partial<Promoter>): Json {
 function fromVendor(v: Partial<Vendor>): Json {
   if (MOCK) return v;
   const out: Json = { ...v };
-  for (const k of ['id', 'created_at', 'archived', 'archived_at', 'updated_at', 'review_overdue']) delete out[k];
+  for (const k of ['id', 'created_at', 'archived', 'archived_at', 'updated_at', 'review_overdue', 'breach_notice_72h']) delete out[k];
   for (const k of ['due_diligence_date', 'next_review_date']) if (out[k] === '') out[k] = null;
   return out;
 }
@@ -483,6 +555,15 @@ export const api = {
       ...b,
       ...(b.supersedes_id != null ? { supersedes_id: MOCK ? b.supersedes_id : Number(b.supersedes_id) } : {}),
     }).then(toReview),
+  /** One step: the server reads the file first and only opens the review if it could. */
+  createReviewFromFile: (b: { title: string; channel: Channel; supersedes_id?: string | number }, file: File) => {
+    const fd = new FormData();
+    fd.append('title', b.title);
+    fd.append('channel', b.channel);
+    if (b.supersedes_id != null) fd.append('supersedes_id', String(b.supersedes_id));
+    fd.append('file', file);
+    return request<Json>('POST', '/api/reviews/file', fd).then(toReview);
+  },
   uploadReviewFile: (id: string | number, file: File) => {
     const fd = new FormData();
     fd.append('file', file);

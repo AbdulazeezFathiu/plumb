@@ -7,6 +7,7 @@
 import { FAQ } from './components/Sections';
 import { CONTACT_EMAIL } from './contact';
 import { GUIDES, guideBySlug } from './guides';
+import { QUESTIONNAIRE } from './securityFaq';
 
 export const SITE = {
   name: 'Plumb',
@@ -76,7 +77,7 @@ const software = {
     'Tamper-evident evidence chain (sha256 hash chain) verified on export',
     'Promoters, testimonials, endorsements and third-party ratings register',
     'Compliance calendar generated from the firm profile (Form ADV, brochure, code of ethics, 13F, Form PF, custody, IARD, IAR CE)',
-    'Regulation S-P service provider (vendor) register with 72-hour breach notice tracking',
+    'Regulation S-P service provider (vendor) register recording the evidence each provider will give 72-hour breach notice (contract, vendor terms or attestation)',
     'Exam binder export: printable index, CSV registers, review log and chain verification in one ZIP',
     'Free public website check against the SEC Division of Examinations risk alert of 16 December 2025',
   ],
@@ -191,6 +192,48 @@ export function headFor(pathname: string): Head {
       ),
     };
   }
+  if (path === '/security') {
+    return {
+      title: 'Security and data handling · Plumb: vendor due-diligence answers',
+      description:
+        'What Plumb stores (no client data), where it is hosted, encryption, access, 72-hour breach notice, backups and how you export and leave. Ready-made answers for your Reg S-P vendor file.',
+      path,
+      ogType: 'website',
+      jsonLd: graph(
+        {
+          '@type': 'WebPage',
+          '@id': `${SITE.origin}/security#page`,
+          name: 'Security and data handling',
+          url: `${SITE.origin}/security`,
+          about: { '@id': APP_ID },
+          publisher: { '@id': ORG_ID },
+          dateModified: SITE.reviewed,
+        },
+        faqPage(QUESTIONNAIRE, '/security'),
+        crumbs([['Plumb', '/'], ['Security', '/security']]),
+      ),
+    };
+  }
+  if (path === '/demo') {
+    return {
+      title: 'Sample compliance record for a small RIA · Plumb',
+      description:
+        'See the record Plumb keeps for a made-up two-person adviser: a marketing review with its decision and fingerprint, the evidence chain, registers, calendar and the exam binder index. No account needed.',
+      path,
+      ogType: 'website',
+      jsonLd: graph(
+        {
+          '@type': 'WebPage',
+          '@id': `${SITE.origin}/demo#page`,
+          name: 'Sample compliance record',
+          url: `${SITE.origin}/demo`,
+          about: { '@id': APP_ID },
+          publisher: { '@id': ORG_ID },
+        },
+        crumbs([['Plumb', '/'], ['Sample record', '/demo']]),
+      ),
+    };
+  }
   if (path === '/guides') {
     return {
       title: 'Compliance guides for small RIAs · Plumb',
@@ -255,7 +298,7 @@ export function headFor(pathname: string): Head {
 
 /** Every public, indexable route, in sitemap order. */
 export function publicRoutes(): string[] {
-  return ['/', '/pricing', '/check', '/guides', ...GUIDES.map((g) => `/guides/${g.meta.slug}`)];
+  return ['/', '/pricing', '/check', '/security', '/demo', '/guides', ...GUIDES.map((g) => `/guides/${g.meta.slug}`)];
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

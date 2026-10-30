@@ -40,6 +40,8 @@ class ScanResult:
     error: str | None = None  # set when the site could not be fetched at all
     thin_content: bool = False  # True when pages had too little text to judge (JS-only sites)
     llm_used: bool = False
+    # What the site's own text says about registration: "sec", "state" or None (unclear).
+    registration_hint: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

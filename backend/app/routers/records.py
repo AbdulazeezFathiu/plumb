@@ -6,14 +6,14 @@ import secrets
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session as DBSession
 
-from .. import review_adapter
+from .. import crs, review_adapter
 from ..config import get_settings
 from ..db import get_db, iso, utcnow
 from ..deps import Ctx, current_ctx, writable_ctx
@@ -57,6 +57,8 @@ class FirmPatch(BaseModel):
     has_private_funds: bool | None = None
     has_custody: bool | None = None
     iar_ce_state: bool | None = None
+    private_fund_aum_150m: bool | None = None
+    sole_access_person: bool | None = None
     annual_review_date: date | None = None
     custody_exam_date: date | None = None
 
@@ -93,7 +95,10 @@ def patch_firm(body: FirmPatch, ctx: Ctx = Depends(writable_ctx), db: DBSession 
         if old != v:
             changed[k] = [old, v]
             setattr(firm, k, v)
+    # Saving the profile, even unchanged, counts as reviewing it (first-run checklist).
+    firm.profile_updated_at = utcnow()
     if not changed:
+        db.commit()
         return firm_to_dict(firm)
     append_event(db, firm.id, "firm.updated", {"actor": ctx.user.email, "changes": changed})
     if any(k in CALENDAR_FIELDS for k in changed):
@@ -227,22 +232,68 @@ async def create_review(body: ReviewIn, ctx: Ctx = Depends(writable_ctx), db: DB
         if not text:
             raise HTTPException(422, "no readable text found on that page")
         text = text[:MAX_CONTENT_CHARS]
-        findings = result.get("findings", []) or []
+        # Form CRS (RD-1) only applies to SEC-registered firms: the profile says which this is.
+        findings = crs.apply_registration(result, firm.registration or "sec").get("findings", []) or []
         llm_used = use_llm
 
-    r = Review(firm_id=firm.id, title=body.title.strip(), channel=body.channel, url=url, content_text=text,
+    return _record_review(db, ctx, body.title, body.channel, url, text, findings, llm_used, body.supersedes_id)
+
+
+def _record_review(db: DBSession, ctx: Ctx, title: str, channel: str, url: str | None, text: str, findings: list,
+                   llm_used: bool, supersedes_id: int | None, attachment: dict | None = None) -> dict:
+    firm = ctx.firm
+    r = Review(firm_id=firm.id, title=title.strip(), channel=channel, url=url, content_text=text,
                content_sha256=sha256_text(text), findings=findings, llm_used=llm_used, status="open",
-               supersedes_id=body.supersedes_id, created_by=ctx.user.id, created_at=utcnow())
+               supersedes_id=supersedes_id, created_by=ctx.user.id, created_at=utcnow())
+    if attachment:
+        r.attachment_name, r.attachment_sha256 = attachment["file_name"], attachment["file_sha256"]
     db.add(r)
     db.flush()
-    append_event(db, firm.id, "review.created", {
+    event = {
         "actor": ctx.user.email, "review_id": r.id, "title": r.title, "channel": r.channel, "url": r.url,
         "content_sha256": r.content_sha256, "content_chars": len(text), "findings_sha256": _findings_sha(findings),
         "findings_count": len(findings), "rule_ids": sorted({f.get("rule_id") for f in findings if f.get("rule_id")}),
         "supersedes_id": r.supersedes_id, "llm_used": llm_used,
-    })
+    }
+    if attachment:
+        event.update(attachment)
+    append_event(db, firm.id, "review.created", event)
     db.commit()
     return review_to_dict(db, r)
+
+
+async def _read_upload(file: UploadFile) -> tuple[bytes, str, str]:
+    """(bytes, kind, extracted text) or a plain-English HTTP error. Nothing is stored."""
+    limit = get_settings().MAX_UPLOAD_BYTES
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(413, f"that file is larger than {limit // (1024 * 1024)} MB")
+    try:
+        kind, text = await run_in_threadpool(extract, data, file.filename or "")
+    except ExtractionError as e:
+        raise HTTPException(422, str(e))
+    return data, kind, text[:MAX_CONTENT_CHARS]
+
+
+@router.post("/reviews/file", status_code=201)
+async def create_review_from_file(
+    title: str = Form(..., min_length=1, max_length=255),
+    channel: Channel = Form("website"),
+    supersedes_id: int | None = Form(None),
+    file: UploadFile = File(...),
+    ctx: Ctx = Depends(writable_ctx),
+    db: DBSession = Depends(get_db),
+):
+    """Open a review from a file in one step: the text is extracted first, so a file that cannot
+    be read never leaves an empty review in the record."""
+    if supersedes_id is not None:
+        _get_review(db, ctx, supersedes_id)
+    data, kind, text = await _read_upload(file)
+    use_llm = _llm_allowed(db, ctx.firm.id)
+    findings = await _run_review(text, channel, None, use_llm)
+    name = (file.filename or f"upload.{kind}")[:255]
+    attachment = {"file_name": name, "file_kind": kind, "file_sha256": hashlib.sha256(data).hexdigest()}
+    return _record_review(db, ctx, title, channel, None, text, findings, use_llm, supersedes_id, attachment)
 
 
 @router.get("/reviews/{review_id}")
@@ -283,15 +334,7 @@ async def upload_review_content(review_id: int, file: UploadFile = File(...), ct
     r = _get_review(db, ctx, review_id)
     if r.decision is not None:
         raise HTTPException(409, "this review is already decided and cannot be changed; create a new version")
-    limit = get_settings().MAX_UPLOAD_BYTES
-    data = await file.read(limit + 1)
-    if len(data) > limit:
-        raise HTTPException(413, f"file is larger than {limit // (1024 * 1024)} MB")
-    try:
-        kind, text = await run_in_threadpool(extract, data, file.filename or "")
-    except ExtractionError as e:
-        raise HTTPException(422, str(e))
-    text = text[:MAX_CONTENT_CHARS]
+    data, kind, text = await _read_upload(file)
     use_llm = _llm_allowed(db, ctx.firm.id)
     findings = await _run_review(text, r.channel, r.url, use_llm)
     file_sha = hashlib.sha256(data).hexdigest()
@@ -342,26 +385,52 @@ class PromoterPatch(PromoterIn):
     written_agreement: bool | None = None  # type: ignore[assignment]
 
 
+Notice72h = Literal["contract", "terms", "attestation", "none"]
+
+
+def _sync_notice(data: dict, partial: bool) -> dict:
+    """notice_72h_evidence is the field; breach_notice_72h (old yes/no) is derived from it.
+    Older clients that send only breach_notice_72h still work: yes -> contract, no -> none."""
+    ev = data.get("notice_72h_evidence")
+    legacy = data.pop("breach_notice_72h", None)
+    if ev is None and legacy is not None:
+        ev = "contract" if legacy else "none"
+    if ev is None and not partial:
+        ev = "none"
+    if ev is not None:
+        data["notice_72h_evidence"] = ev
+        data["breach_notice_72h"] = ev != "none"
+    else:
+        data.pop("notice_72h_evidence", None)
+    return data
+
+
 class VendorIn(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     service: str | None = Field(default=None, max_length=255)
     touches_customer_info: bool = True
     due_diligence_date: date | None = None
-    breach_notice_72h: bool = False
+    notice_72h_evidence: Notice72h | None = None
+    breach_notice_72h: bool | None = None  # legacy input, see _sync_notice
     contract_on_file: bool = False
     next_review_date: date | None = None
     notes: str | None = Field(default=None, max_length=20_000)
+
+    def record(self) -> dict:
+        return _sync_notice(self.model_dump(), partial=False)
 
 
 class VendorPatch(VendorIn):
     name: str | None = Field(default=None, min_length=1, max_length=255)  # type: ignore[assignment]
     touches_customer_info: bool | None = None  # type: ignore[assignment]
-    breach_notice_72h: bool | None = None  # type: ignore[assignment]
     contract_on_file: bool | None = None  # type: ignore[assignment]
+
+    def changes(self) -> dict:
+        return _sync_notice(self.model_dump(exclude_unset=True), partial=True)
 
 
 NON_NULL = {"name", "kind", "compensated", "written_agreement", "touches_customer_info", "breach_notice_72h",
-            "contract_on_file"}
+            "contract_on_file", "notice_72h_evidence"}
 
 
 def _register_routes(prefix: str, model, fields, to_dict, in_schema, patch_schema, label: str):
@@ -381,7 +450,8 @@ def _register_routes(prefix: str, model, fields, to_dict, in_schema, patch_schem
     @router.post(f"/{prefix}", status_code=201, name=f"create_{prefix}")
     def create_item(body: in_schema, ctx: Ctx = Depends(writable_ctx), db: DBSession = Depends(get_db)):  # type: ignore[valid-type]
         now = utcnow()
-        obj = model(firm_id=ctx.firm.id, created_at=now, updated_at=now, **body.model_dump())
+        data = body.record() if hasattr(body, "record") else body.model_dump()
+        obj = model(firm_id=ctx.firm.id, created_at=now, updated_at=now, **data)
         db.add(obj)
         db.flush()
         append_event(db, ctx.firm.id, f"{label}.created",
@@ -399,7 +469,8 @@ def _register_routes(prefix: str, model, fields, to_dict, in_schema, patch_schem
         if obj.archived_at is not None:
             raise HTTPException(409, f"this {label} is archived")
         changed = {}
-        for k, v in body.model_dump(exclude_unset=True).items():
+        data = body.changes() if hasattr(body, "changes") else body.model_dump(exclude_unset=True)
+        for k, v in data.items():
             if v is None and k in NON_NULL:
                 continue
             old = getattr(obj, k)

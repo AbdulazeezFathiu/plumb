@@ -132,8 +132,8 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
           No free trial: the website check is the free part. Questions before you pay?{' '}
           <a href={mailto('A question before signing up')} onClick={() => track('contact_click', { where: 'pricing' })}>
             Write to {CONTACT_EMAIL}
-          </a>{' '}
-          and a person answers. Data handling and Reg S-P vendor answers are on the <Link to="/security">security page</Link>.
+          </a>
+          . Refund requests and anything about your account are handled by a person. Data handling and Reg S-P vendor answers are on the <Link to="/security">security page</Link>.
         </p>
       </div>
     </section>
@@ -239,7 +239,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Can I ask questions before paying?',
-    a: 'Yes. Write to hello@plumbcompliance.com and the person who built Plumb answers. You can also look around a read-only sample record first, at plumbcompliance.com/demo.',
+    a: 'Yes. Write to hello@plumbcompliance.com. Factual questions get a quick answer from our support process; refund requests and anything about your account are handled by a person. You can also look around a read-only sample record first, at plumbcompliance.com/demo.',
   },
   {
     q: 'If the free check finds nothing, is my website compliant?',
@@ -247,7 +247,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Who built it?',
-    a: 'A small independent software company. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps records and cites rules rather than giving opinions. Write to hello@plumbcompliance.com and the person who built it answers.',
+    a: 'A small independent software company. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps records and cites rules rather than giving opinions. Write to hello@plumbcompliance.com; refund requests and anything about your account are handled by a person.',
   },
 ];
 

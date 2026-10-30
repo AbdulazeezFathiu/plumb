@@ -1,7 +1,7 @@
 /* Build-time renderer for the public pages (see scripts/prerender.mjs). */
 import { renderToString } from 'react-dom/server';
 import { StaticRouter } from 'react-router-dom';
-import { AppRoutes } from './App';
+import { AppRoutes, preloadAll } from './App';
 import { GUIDES } from './guides';
 import { headFor, headHtml, publicRoutes, SITE } from './seo';
 
@@ -15,6 +15,9 @@ export function render(url: string): { html: string; head: string } {
 }
 
 export { GUIDES, headFor, publicRoutes, SITE };
+
+/** Resolves once every page chunk is loaded; await it before render(). */
+export const ready = preloadAll();
 
 /** One guide's body alone, for llms-full.txt. */
 export function renderGuideBody(slug: string): string {
