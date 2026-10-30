@@ -302,3 +302,35 @@ def _review_frozen_once_decided(_mapper, _conn, target: Review):
 @event.listens_for(Review, "before_delete")
 def _review_no_delete(_mapper, _conn, _target):
     raise ImmutableRecordError("reviews are never deleted")
+
+
+class FunnelEvent(Base):
+    """Anonymous conversion-funnel events (docs/FUNNEL.md). No cookies, no IP, no user agent:
+    `visit` is a random per-tab id from the browser, `firm_id` only appears on server-side events
+    for accounts that already exist. Deliberately kept OUT of the compliance evidence chain."""
+
+    __tablename__ = "funnel_events"
+    __table_args__ = (Index("ix_funnel_name_at", "name", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(40))
+    source: Mapped[str] = mapped_column(String(8), default="client")  # client | server
+    visit: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    firm_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
+    path: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    ref: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    src: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    props: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class ReportRequest(Base):
+    """'Email me this report' requests from the public report page: a person asked for the link."""
+
+    __tablename__ = "report_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    scan_id: Mapped[str] = mapped_column(String(32), index=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

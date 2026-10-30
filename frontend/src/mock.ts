@@ -582,6 +582,11 @@ export async function mockFetch(method: string, rawPath: string, body?: unknown)
     scans.set(sid, { result, polls: 0 });
     return json({ id: sid });
   }
+  if (path === '/api/events') return new Response(null, { status: 204 });
+  if (seg[1] === 'scan' && seg[2] && seg[3] === 'email' && method === 'POST') {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(b.email || ''))) return err(422, 'email: value is not a valid email address');
+    return json({ ok: true });
+  }
   if (seg[1] === 'scan' && seg[2] && method === 'GET') {
     let s = scans.get(seg[2]);
     if (!s) {

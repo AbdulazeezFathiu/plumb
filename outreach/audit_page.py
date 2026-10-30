@@ -13,8 +13,10 @@ import sys
 from datetime import datetime
 from urllib.parse import urlparse
 
-from common import AUDITS, FIRMS, PLUMB_URL
-from leads import top_findings
+from urllib.parse import urlencode
+
+from common import AUDITS, CONTACT_EMAIL, FIRMS, PLUMB_URL
+from leads import plumb_records, top_findings
 
 CSS = """
 :root{--paper:#f5f4f2;--ink:#121213;--grey:#eceae6;--slate:#3b3846;--alarm:#b82e29;--muted:#5d5a63}
@@ -33,6 +35,8 @@ mark{background:#e6f19a}
 .cite{font-size:12px;color:var(--muted)}
 .note{margin-top:28px;padding:14px 16px;background:var(--grey);font-size:13px}
 .cta{margin-top:18px;font-size:14px}
+.rec{font-size:14px;border-top:1px dashed #b9b6b0;padding-top:10px}
+.who{margin-top:22px;font-size:13px;color:var(--muted)}.who a{color:inherit}
 @media print{body{background:#fff}main{padding:0}.f{border-color:#999}}
 """
 
@@ -72,8 +76,12 @@ def render(rec: dict) -> str | None:
   {quote}
   <p class="meta">Where: {loc_html}</p>
   <p><span class="k">What to add</span><br>{esc(f.get('fix'))}</p>
+  <p class="rec"><span class="k">What Plumb records about this</span><br>{esc(plumb_records(f))}</p>
   <p class="cite">{esc(f['citation'])}</p>
 </section>""")
+    domain = (urlparse(url if "://" in url else "https://" + url).hostname or "").removeprefix("www.")
+    check = f"{PLUMB_URL}/check?" + urlencode({"url": domain, "go": "1", "src": "audit"})
+    demo = f"{PLUMB_URL}/demo?" + urlencode({"src": "audit"})
     more = total - len(fs)
     more_html = f"<p>{more} more item{'s' if more != 1 else ''} came up in the scan and are in the full report.</p>" if more > 0 else ""
     return f"""<!doctype html>
@@ -83,15 +91,21 @@ def render(rec: dict) -> str | None:
 <div class="eyebrow">[ Plumb / website marketing check ]</div>
 <h1>{esc(name)}</h1>
 <p class="meta"><a href="{esc(url)}">{esc(url)}</a> &middot; checked {esc(date)} &middot; {pages} page{'s' if pages != 1 else ''} read &middot; SEC CRD {esc(rec['crd'])}</p>
-<p>We read your public website and compared it with the SEC Marketing Rule (Rule 206(4)-1), the SEC's
+<p>Plumb read your public website and compared it with the SEC Marketing Rule (Rule 206(4)-1), the SEC's
 16 Dec 2025 risk alert on testimonials and ratings, and the Form CRS posting requirement. These are
 the items most worth a look.</p>
 {''.join(items)}
 {more_html}
-<div class="note"><strong>This is an automated check, not legal advice.</strong> It reads only the pages
-listed above, can miss things and can be wrong. Your CCO decides what, if anything, to change.</div>
-<p class="cta">Run the full free check (every page, every finding, shareable link):
-<a href="{esc(PLUMB_URL)}/check">{esc(PLUMB_URL)}/check</a></p>
+<div class="note"><strong>This is an automated check, not legal advice.</strong> It reads up to 8 public
+pages, can miss things and can be wrong. Your CCO decides what, if anything, to change.</div>
+<p class="cta">Rerun the free check on {esc(domain)} (up to 8 pages, every finding with its rule, a report at its own
+link, no account): <a href="{esc(check)}">{esc(PLUMB_URL)}/check</a><br>
+See a read-only sample of the record Plumb keeps: <a href="{esc(demo)}">{esc(PLUMB_URL)}/demo</a></p>
+<div class="who"><strong>Who sent this.</strong> Plumb, a small independent software company that builds
+compliance record-keeping for one to five person advisers. Questions about a finding:
+<a href="mailto:{esc(CONTACT_EMAIL)}">{esc(CONTACT_EMAIL)}</a>, answered by the person who built the checks.
+We are engineers, not lawyers or compliance consultants. Plumb keeps the record; the firm and its CCO make every
+decision in it.</div>
 </main></body></html>"""
 
 

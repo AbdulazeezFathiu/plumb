@@ -1,0 +1,23 @@
+# plumbcompliance.com
+#
+# Every search engine and AI crawler is welcome on the public pages, for
+# search, for answers and for training: GPTBot, OAI-SearchBot, ChatGPT-User,
+# ClaudeBot, Claude-SearchBot, Claude-User, PerplexityBot, Perplexity-User,
+# Google-Extended, Googlebot, Bingbot, Applebot, Applebot-Extended, CCBot,
+# meta-externalagent, Amazonbot, DuckAssistBot and the rest.
+#
+# One group on purpose: a crawler with its own named group ignores the "*"
+# group (RFC 9309), so naming bots here would drop the disallows below for them.
+#
+# Not for crawling: the signed-in app, the API, and individual firms'
+# website-check reports (/r/...).
+# A plain-text summary for language models: https://plumbcompliance.com/llms.txt
+
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /api/
+Disallow: /r/
+Disallow: /choose-plan
+
+Sitemap: https://plumbcompliance.com/sitemap.xml

@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError, fmtDate, fmtDateTime, isPlanActive, type CalendarItem, type EvidenceEvent, type Firm, type VerifyResult } from '../../api';
-import { usePricing } from '../../components/Sections';
+import { SHOW_PLACES_FROM, usePricing } from '../../components/Sections';
+import { CONTACT_EMAIL, mailto } from '../../contact';
+import { track } from '../../track';
 import { dueLabel, Empty, ErrorLine, Hash, Loading, PageHead, useLoad, useSession } from './ui';
 
 /* ============================================================== calendar */
@@ -415,9 +417,14 @@ export function Billing() {
 
   useEffect(() => {
     if (params.get('checkout') === 'success') refresh();
+    if (params.get('checkout') === 'cancel') track('checkout_returned', { status: 'cancel' }, true);
   }, [params, refresh]);
+  useEffect(() => {
+    if (!active) track('plan_view', { plan: preferred ?? 'none' }, true);
+  }, [active, preferred]);
 
   const go = async (what: 'monthly' | 'founding' | 'portal') => {
+    if (what !== 'portal') track('checkout_started', { plan: what });
     setBusy(what);
     setProblem('');
     try {
@@ -442,6 +449,12 @@ export function Billing() {
         lede={active ? undefined : 'Your account is ready. Choose how to pay and you can start recording straight away.'}
       />
 
+      {!active && params.get('checkout') === 'cancel' && (
+        <div className="notice">
+          Checkout was closed before paying, so nothing was charged. Pick a plan when you are ready, or write to{' '}
+          <a href={mailto('A question about the plans')}>{CONTACT_EMAIL}</a> if something got in the way.
+        </div>
+      )}
       {unconfigured && (
         <div className="notice">
           <b>Payments are not switched on for this server yet.</b> Nothing has been charged. Your records are safe and readable; try again
@@ -481,7 +494,7 @@ export function Billing() {
                 <p className="muted">
                   About ${perMonth} a month. Locked for as long as you stay. Saves ${saves.toLocaleString()} a year against monthly.
                 </p>
-                {pricing.founding_remaining >= 0 && (
+                {pricing.founding_remaining >= 0 && (pricing.founding_total ?? 50) - pricing.founding_remaining >= SHOW_PLACES_FROM && (
                   <p className="places-line">
                     {pricing.founding_remaining} of {pricing.founding_total ?? 50} places left
                   </p>
@@ -507,8 +520,14 @@ export function Billing() {
             </div>
           </div>
           <p className="guarantee-line">
-            If Plumb is not worth it in the first {pricing.guarantee_days} days, email us and we refund in full. Payment is by card through Stripe.
+            If Plumb is not worth it in the first {pricing.guarantee_days} days, write to {CONTACT_EMAIL} and we refund the full amount, no
+            conditions. Payment is by card through Stripe; Plumb never sees your card number.
           </p>
+          <ul className="plan-after">
+            <li>After paying you land on your dashboard with the compliance calendar already built from your firm profile.</li>
+            <li>Founding is billed once a year at the same price for as long as you stay; monthly can be cancelled any time.</li>
+            <li>Whatever you choose, your records stay readable and exportable, even after you cancel.</li>
+          </ul>
         </>
       )}
       <ErrorLine>{problem}</ErrorLine>

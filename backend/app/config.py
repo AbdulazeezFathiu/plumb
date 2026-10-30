@@ -30,6 +30,8 @@ class Settings(BaseSettings):
 
     RESEND_API_KEY: str = ""
     MAIL_FROM: str = "Plumb <noreply@plumb.local>"
+    # Shown in emails as the human contact; must be a monitored mailbox.
+    CONTACT_EMAIL: str = "hello@plumbcompliance.com"
 
     ANTHROPIC_API_KEY: str = ""
     OCR_MODEL: str = "claude-sonnet-5-5"

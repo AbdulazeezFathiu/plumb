@@ -1,0 +1,106 @@
+/* Conversion pieces: report next step, email capture, trust grid, security questionnaire,
+   sample record. Kept apart from site.css so parallel work on site.css does not collide.
+   Same tokens and vocabulary as base.css / site.css (paper, ink, hairlines, mono labels). */
+
+/* ------------------------------------------------------------ report */
+.finding .fix.keeps {
+  border-left: 2px solid var(--ink);
+  padding: 8px 0 8px 12px;
+  background: var(--wash);
+}
+
+.next-step {
+  margin: 32px 0 8px;
+  padding: 26px 26px 22px;
+  border: 1px solid var(--hair);
+  background: #fff;
+}
+.site .next-step h2 { font-size: 21px; letter-spacing: -0.01em; margin: 6px 0 14px; max-width: 34ch; }
+.next-step .steps { margin: 0 0 22px; padding-left: 20px; display: grid; gap: 8px; font-size: 15px; }
+.next-step .steps.plain { list-style: square; }
+.next-step .steps b { font-weight: 600; }
+.next-step .quiet { font-size: 15px; margin: 0 0 10px; }
+.next-step .next-terms { margin: 14px 0 0; }
+.next-step .ask { margin: 10px 0 0; font-size: 14px; color: var(--quiet); }
+.next-step .ask a { color: var(--ink); }
+
+.email-report { border-top: 1px solid var(--hair); padding-top: 18px; }
+.email-report .label { color: var(--quiet); }
+.email-report-row { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 8px; }
+.email-report-row input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  background: transparent;
+  color: var(--paper);
+}
+.report-cta .email-report-row input { color: var(--paper); border-color: rgba(243, 242, 240, 0.35); }
+.report-cta .email-report-row input::placeholder { color: rgba(243, 242, 240, 0.45); }
+.report-cta .email-report .note { color: rgba(243, 242, 240, 0.55); }
+.email-report-done { margin: 0; padding-top: 18px; border-top: 1px solid rgba(243, 242, 240, 0.2); color: var(--paper); font-size: 14.5px; }
+
+/* ----------------------------------------------------- trust (landing) */
+.trust-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid var(--hair);
+  border-left: 1px solid var(--hair);
+}
+.trust-item { padding: 22px 20px 20px; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+.trust-item h3 { font-size: 16.5px; margin: 4px 0 10px; }
+.trust-item p { font-size: 14.5px; color: var(--quiet); margin: 0; }
+.trust-item a { color: var(--ink); }
+.trust-ask { margin-top: 26px; font-size: 15px; color: var(--quiet); }
+.trust-ask a { color: var(--ink); }
+
+/* -------------------------------------------------------------- pricing */
+.risk-line { margin: 12px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--quiet); }
+.pricing-ask { margin-top: 26px; font-size: 15px; color: var(--quiet); max-width: 70ch; }
+.pricing-ask a { color: var(--ink); }
+
+/* ---------------------------------------------------------- signup/plan */
+.auth-assure { list-style: none; margin: 18px 0 6px; padding: 14px 0 0; border-top: 1px solid var(--hair); display: grid; gap: 6px; font-size: 13.5px; color: var(--quiet); }
+.auth-assure li::before { content: '· '; color: var(--faint); }
+.auth-assure a { color: var(--ink); }
+.plan-after { margin: 14px 0 0; padding-left: 18px; font-size: 14px; color: var(--quiet); display: grid; gap: 4px; max-width: 72ch; }
+
+/* -------------------------------------------------------------- security */
+.vq-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; margin: 56px 0 6px; }
+.vq-head h2 { margin: 6px 0 0; }
+.vq { margin: 22px 0 0; border-top: 1px solid var(--hair); }
+.vq > div { padding: 16px 0; border-bottom: 1px solid var(--hair); }
+.vq dt { font-weight: 600; font-size: 15.5px; margin-bottom: 6px; }
+.vq dd { margin: 0; color: var(--quiet); font-size: 15px; max-width: 72ch; }
+
+/* --------------------------------------------------------------- demo */
+.demo-nav { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 8px 0 8px; font-family: var(--mono); font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+.demo-nav a { color: var(--quiet); text-decoration: none; border-bottom: 1px solid var(--hair); }
+.demo-nav a:hover { color: var(--ink); }
+.demo-block { margin-top: 64px; scroll-margin-top: 80px; }
+.demo-block h2 { margin-bottom: 22px; }
+.demo-quote { margin: 0 0 16px; padding: 10px 14px; background: var(--wash); border-left: 2px solid var(--hair); font-size: 14.5px; }
+.demo-findings { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 8px; font-size: 14.5px; }
+.demo-findings .rule { font-family: var(--mono); font-size: 12px; color: var(--quiet); }
+.demo-notes { font-size: 14.5px; margin: 0 0 12px; }
+.hash { font-family: var(--mono); font-weight: 400; overflow-wrap: anywhere; }
+.binder-index .binder-title { display: grid; gap: 2px; padding-bottom: 14px; margin-bottom: 8px; border-bottom: 1px solid var(--hair); }
+.binder-index ol { list-style: none; margin: 0; padding: 0; }
+.binder-index li { display: grid; grid-template-columns: minmax(0, 18rem) minmax(0, 1fr); gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--rule); font-size: 14.5px; }
+.binder-index li span { color: var(--quiet); overflow-wrap: anywhere; }
+.demo-cta { margin-top: 72px; }
+
+@media (max-width: 900px) {
+  .trust-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .trust-grid { grid-template-columns: 1fr; }
+  .next-step { padding: 20px 16px 18px; }
+  .binder-index li { grid-template-columns: 1fr; gap: 2px; }
+  .vq-head { margin-top: 40px; }
+}
+@media print {
+  .next-step, .demo-nav, .vq-head .actions { display: none !important; }
+}

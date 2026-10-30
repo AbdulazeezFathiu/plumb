@@ -923,3 +923,97 @@
 .site .disclaimer { max-width: none; margin: 44px 0 0; }
 .grey + .site-footer,
 .slate + .site-footer { border-top: 0; }
+
+/* ================================================================= guides */
+.guide-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--hair); }
+.guide-list li { border-bottom: 1px solid var(--hair); }
+.guide-list a { display: grid; gap: 6px; padding: 22px 0; text-decoration: none; }
+.guide-list .t { font-size: 20px; font-weight: 600; letter-spacing: -0.015em; line-height: 1.3; }
+.guide-list a:hover .t { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.guide-list .d { color: var(--quiet); font-size: 15px; max-width: 70ch; }
+.guide-list .when,
+.guide-dates,
+.crumbs {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+}
+.crumbs { display: block; margin-bottom: 26px; text-transform: uppercase; }
+.crumbs a { color: var(--quiet); text-decoration: none; }
+.crumbs a:hover { color: var(--ink); }
+.site .guide h1 { max-width: 26ch; margin-bottom: 16px; }
+.site .guide-dates { margin: 0 0 34px; }
+.answer {
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--ink);
+  background: var(--wash);
+  padding: 20px 22px 4px;
+  margin: 0 0 44px;
+}
+.answer .eyebrow { margin-bottom: 10px; }
+.site .answer p { font-size: 17.5px; line-height: 1.55; max-width: none; }
+
+.prose { font-size: 16.5px; line-height: 1.68; }
+.site .prose h2,
+.site .guide-block h2 {
+  font-size: clamp(22px, 2.6vw, 28px);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  margin: 52px 0 16px;
+  max-width: 34ch;
+}
+.site .prose h3 { font-size: 18px; margin: 34px 0 10px; }
+.site .prose p { max-width: 68ch; }
+.prose ul,
+.prose ol { margin: 0 0 20px; padding-left: 22px; max-width: 66ch; }
+.prose li { margin: 0 0 8px; }
+.prose a { text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.prose code { font-size: 0.88em; background: var(--wash); padding: 1px 4px; }
+.prose blockquote {
+  margin: 0 0 20px;
+  padding: 4px 0 4px 18px;
+  border-left: 2px solid var(--hair);
+  color: var(--quiet);
+}
+.prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0 28px;
+  font-size: 14.5px;
+  display: block;
+  overflow-x: auto;
+}
+.prose th,
+.prose td { text-align: left; vertical-align: top; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--hair); }
+.prose thead th {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+  border-bottom-color: var(--ink);
+}
+.guide-block { margin-top: 8px; }
+.sources { margin: 0; padding-left: 22px; }
+.sources li { margin: 0 0 10px; font-size: 15px; }
+.sources .u {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--faint);
+  overflow-wrap: anywhere;
+}
+.site .guide-disclaimer { margin: 40px 0 0; }
+.related { margin: 0; padding-left: 20px; }
+.related li { margin: 0 0 8px; }
+.site section.guide-cta { padding: 80px 0; }
+@media (max-width: 700px) {
+  .answer { padding: 16px 16px 2px; }
+  .prose { font-size: 16px; }
+}
+.site article.guide { padding: 64px 0 92px; position: relative; }
+@media (max-width: 700px) {
+  .site article.guide { padding-top: 36px; }
+}

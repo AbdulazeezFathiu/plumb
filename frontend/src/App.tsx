@@ -1,22 +1,29 @@
 import { useEffect } from 'react';
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import Landing from './pages/Landing';
 import Check from './pages/Check';
 import Report from './pages/Report';
 import PricingPage from './pages/Pricing';
+import Security from './pages/Security';
+import Demo from './pages/Demo';
 import { Forgot, Login, Reset, Signup } from './pages/Auth';
 import Shell from './pages/app/Shell';
 import Dashboard from './pages/app/Dashboard';
 import { NewReview, ReviewDetail, ReviewList } from './pages/app/Reviews';
 import { Promoters, Vendors } from './pages/app/Registers';
 import { Billing, Calendar, Evidence, ExportPage, Settings } from './pages/app/Firm';
-import { Scaffold, SiteHeader } from './components/SiteChrome';
+import { GuidePage, GuidesIndex } from './pages/Guides';
+import { NotFound } from './pages/NotFound';
+import { headFor } from './seo';
 
 const TITLES: [RegExp, string][] = [
   [/^\/$/, 'Plumb · the compliance record for small advisers'],
   [/^\/check/, 'Free website check · Plumb'],
   [/^\/r\//, 'Website check report · Plumb'],
   [/^\/pricing/, 'Pricing · Plumb'],
+  [/^\/security/, 'Security and data handling · Plumb'],
+  [/^\/demo/, 'Sample record · Plumb'],
+  [/^\/guides/, 'Guides · Plumb'],
   [/^\/signup/, 'Create an account · Plumb'],
   [/^\/login/, 'Sign in · Plumb'],
   [/^\/(forgot|reset)/, 'Reset password · Plumb'],
@@ -34,7 +41,8 @@ const TITLES: [RegExp, string][] = [
 function PageEffects() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
-    document.title = TITLES.find(([re]) => re.test(pathname))?.[1] ?? 'Plumb';
+    const pub = headFor(pathname);
+    document.title = pub.noindex ? (TITLES.find(([re]) => re.test(pathname))?.[1] ?? 'Plumb') : pub.title;
     if (hash) {
       const el = document.getElementById(hash.slice(1));
       if (el) {
@@ -47,32 +55,21 @@ function PageEffects() {
   return null;
 }
 
-function NotFound() {
+/* The routes without a router, so the browser (BrowserRouter, below) and the
+   build-time prerender (entry-server.tsx, StaticRouter) render the same tree. */
+export function AppRoutes() {
   return (
-    <div className="site">
-      <Scaffold />
-      <SiteHeader minimal />
-      <section className="marked">
-        <div className="wrap narrow">
-          <span className="eyebrow">404</span>
-          <h1>Nothing is recorded at this address.</h1>
-          <p className="lede">The link may be old, or mistyped.</p>
-          <Link className="button" to="/">Go to the front page</Link>
-        </div>
-      </section>
-    </div>
-  );
-}
-
-export default function App() {
-  return (
-    <BrowserRouter>
+    <>
       <PageEffects />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/check" element={<Check />} />
         <Route path="/r/:id" element={<Report />} />
         <Route path="/pricing" element={<PricingPage />} />
+        <Route path="/security" element={<Security />} />
+        <Route path="/demo" element={<Demo />} />
+        <Route path="/guides" element={<GuidesIndex />} />
+        <Route path="/guides/:slug" element={<GuidePage />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/forgot" element={<Forgot />} />
@@ -97,6 +94,14 @@ export default function App() {
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>
+    </>
+  );
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <AppRoutes />
     </BrowserRouter>
   );
 }

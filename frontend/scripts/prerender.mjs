@@ -1,0 +1,217 @@
+/* Build step 3 of 3: turn the public routes into static HTML.
+
+   `vite build` makes the client bundle and dist/index.html (an empty shell).
+   `vite build --ssr src/entry-server.tsx` makes a Node renderer in dist-ssr/.
+   This script then, for every public route (/, /pricing, /check, /guides,
+   /guides/<slug>):
+     - renders the page with react-dom/server into the shell's #root,
+     - writes that route's <title>, description, canonical, Open Graph and
+       JSON-LD into <head>,
+     - saves it as dist/<route>/index.html (dist/index.html for /).
+   The untouched shell is kept as dist/spa.html, which vercel.json serves for
+   app routes (/app/*, /login, /r/:id ...), marked noindex. It also writes
+   404.html, sitemap.xml, llms.txt and llms-full.txt, and fails the build if a
+   page comes out without its own text. AI crawlers mostly do not run
+   JavaScript, so what is in these files is all they see. */
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = resolve(here, '..');
+const dist = join(root, 'dist');
+const ssrDir = join(root, 'dist-ssr');
+
+const ssr = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
+const { render, renderGuideBody, publicRoutes, GUIDES, SITE } = ssr;
+
+const shell = readFileSync(join(dist, 'index.html'), 'utf8');
+if (!shell.includes('<div id="root"></div>')) {
+  throw new Error('prerender: dist/index.html has no empty #root; was it already prerendered?');
+}
+
+/* The shell's own <title> and description are replaced per page. */
+const stripHead = (html) =>
+  html.replace(/<title>[\s\S]*?<\/title>\s*/, '').replace(/<meta name="description"[^>]*>\s*/, '');
+
+function page(url, { html, head }) {
+  return stripHead(shell)
+    .replace('</head>', `${head}\n</head>`)
+    .replace('<div id="root"></div>', `<div id="root" data-prerendered="${url}">${html}</div>`);
+}
+
+function write(rel, content) {
+  const file = join(dist, rel);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+}
+
+const textOf = (html) =>
+  decode(
+    html
+      .replace(/<script[\s\S]*?<\/script>/g, ' ')
+      .replace(/<style[\s\S]*?<\/style>/g, ' ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+function decode(s) {
+  return s
+    .replace(/&#x27;|&#39;|&apos;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
+    .replace(/&amp;/g, '&');
+}
+
+// ------------------------------------------------------------------ pages
+const problems = [];
+const routes = publicRoutes();
+for (const url of routes) {
+  const out = render(url);
+  const words = textOf(out.html).split(' ').length;
+  if (words < 120) problems.push(`${url}: only ${words} words rendered`);
+  if (!/<h1[\s>]/.test(out.html)) problems.push(`${url}: no <h1>`);
+  if (/data-prerendered|<div id="root"><\/div>/.test(out.html)) problems.push(`${url}: nested root`);
+  write(url === '/' ? 'index.html' : `${url.slice(1)}/index.html`, page(url, out));
+}
+
+// The SPA shell for client-only routes (app, auth, reports). Not for indexing.
+write(
+  'spa.html',
+  shell.replace('</head>', '<meta name="robots" content="noindex">\n</head>'),
+);
+
+// A real 404 page for unknown static paths (e.g. a mistyped guide slug).
+write('404.html', page('/404', render('/404')).replace('</head>', '<meta name="robots" content="noindex">\n</head>'));
+
+if (problems.length) {
+  console.error('prerender: pages came out wrong:\n  ' + problems.join('\n  '));
+  process.exit(1);
+}
+
+// ---------------------------------------------------------------- sitemap
+const lastmod = (url) => {
+  const g = GUIDES.find((x) => `/guides/${x.meta.slug}` === url);
+  if (g) return g.meta.updated;
+  if (url === '/guides') return GUIDES.reduce((m, x) => (x.meta.updated > m ? x.meta.updated : m), SITE.reviewed);
+  return SITE.reviewed;
+};
+const loc = (url) => SITE.origin + (url === '/' ? '/' : url);
+write(
+  'sitemap.xml',
+  `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${routes.map((u) => `  <url><loc>${loc(u)}</loc><lastmod>${lastmod(u)}</lastmod></url>`).join('\n')}
+</urlset>
+`,
+);
+
+// --------------------------------------------------------------- llms.txt
+const usd = (n) => '$' + n.toLocaleString('en-US');
+const about = `Plumb is web software that keeps the compliance record for one to five person investment advisers (RIAs), registered with the SEC or a state, where the owner is also the Chief Compliance Officer. It records the firm's own compliance decisions and the evidence behind them; it does not give legal advice and it does not store client data.`;
+
+const facts = `## Key facts
+
+- What it is: a compliance record-keeping tool (system of record) for small registered investment advisers. Not legal advice, not a compliance consultant, not a website scanner.
+- Who it is for: owner-advisers who are also CCO, 1 to 5 staff, retail clients, SEC or state registered, including newly registered SEC advisers. Not built for broker-dealers, dual registrants or firms with a compliance team.
+- Marketing review log: every advertisement (website page, social post, newsletter, pitch deck, email) is pre-reviewed against an SEC Marketing Rule (Rule 206(4)-1) checklist, then the CCO records a decision (approve, approve with changes, reject) with notes. Each decision stores a sha256 fingerprint of the exact content reviewed, the reviewer and a timestamp, and cannot be edited afterwards; a change is a new version linked to the old one. Supports Rule 204-2(a)(11) record keeping.
+- Evidence chain: every record-changing event is appended to a per-firm hash chain (hash = sha256(prev_hash + event)), so back-dating or editing a record is detectable. The export re-verifies the chain.
+- Promoters and ratings register: testimonials, endorsements and third-party ratings, with compensation, written agreement and date, disclosure text, and for ratings the date, period and provider (Rule 206(4)-1(b) and (c)).
+- Compliance calendar: generated from the firm profile (fiscal year end, SEC or state, 13F, private funds, custody, IAR CE): Form ADV annual amendment, brochure delivery, code of ethics reports, Form 13F, Form PF, custody surprise exam, IARD renewal, IAR continuing education, annual compliance review, Reg S-P review. Dates the regulators publish each year are marked approximate.
+- Reg S-P vendor register: service providers that touch customer information, due diligence date, whether the provider has agreed (in its contract or terms) to notify the firm within 72 hours of a breach, next review date. Regulation S-P amendments apply to smaller entities from 3 June 2026.
+- Exam binder export: one ZIP with a printable index, CSVs of every register, the review log with content, and the hash chain with its verification result. Always available, including after cancelling.
+- Free website check (${SITE.origin}/check): reads up to 8 pages of an adviser website and reports testimonials, third-party ratings, performance figures and the Form CRS link against the SEC Division of Examinations risk alert of 16 December 2025. No account. Automated checks; "no issues found" does not mean compliant.
+- Contact: hello@plumbcompliance.com
+- Client data: none. Plumb holds no client names, account numbers, SSNs or holdings.
+
+## Pricing (checked ${SITE.reviewed})
+
+- Founding: ${usd(SITE.foundingUsdPerYear)} a year, prepaid, for the first ${SITE.foundingSeats} firms; price locked while subscribed.
+- Monthly: ${usd(SITE.monthlyUsd)} a month, no commitment.
+- Both plans include everything, for one firm. Paid at signup by card (Stripe). ${SITE.guaranteeDays}-day money-back guarantee. No free trial; the website check is the free part.
+- For comparison (reported ranges, October 2026, confirm with each vendor): compliance consultants about $8,000 to $15,000 a year; RIA in a Box about $350 to $900 a month; Smartria about $200 to $500 a month. Those include services Plumb does not offer (advice, policies and procedures, mock exams).
+`;
+
+const guideLines = GUIDES.map(
+  (g) => `- [${g.meta.title}](${SITE.origin}/guides/${g.meta.slug}): ${g.meta.description} (updated ${g.meta.updated})`,
+).join('\n');
+
+const llms = `# Plumb
+
+> ${about}
+
+Website: ${SITE.origin}. Pricing: ${usd(SITE.foundingUsdPerYear)} a year (Founding, first ${SITE.foundingSeats} firms) or ${usd(SITE.monthlyUsd)} a month, ${SITE.guaranteeDays}-day money back, free website check at ${SITE.origin}/check. Full text of this site in one file: ${SITE.origin}/llms-full.txt
+
+${facts}
+## Pages
+
+- [Home](${SITE.origin}/): what Plumb keeps and why, the December 2025 risk alert findings, who it is for and not for, pricing, FAQ.
+- [Pricing](${SITE.origin}/pricing): plans, guarantee, comparison with consultants and other software, FAQ.
+- [Free website check](${SITE.origin}/check): check an adviser website against the Marketing Rule risk alert, no account.
+- [Guides](${SITE.origin}/guides): dated, sourced answers for small RIAs.
+
+## Guides
+
+${guideLines}
+
+## Optional
+
+- [Sitemap](${SITE.origin}/sitemap.xml)
+- Primary sources Plumb's checks cite: [Rule 206(4)-1 (eCFR)](https://www.ecfr.gov/current/title-17/chapter-II/part-275/section-275.206(4)-1), [SEC Marketing Compliance FAQ](https://www.sec.gov/rules-regulations/staff-guidance/division-investment-management-frequently-asked-questions/marketing-compliance-frequently-asked-questions), [Risk Alert, 16 Dec 2025](https://www.sec.gov/files/exams-riskalert-mrkt-rule-2512-508.pdf), [Rule 204-2 (eCFR)](https://www.ecfr.gov/current/title-17/chapter-II/part-275/section-275.204-2)
+
+Plumb is a record-keeping tool. It is not legal advice. The firm and its CCO make every decision recorded in Plumb. Plumb is not affiliated with or endorsed by the SEC, FINRA, NASAA or any state regulator.
+`;
+write('llms.txt', llms);
+
+/* llms-full.txt: llms.txt plus every guide's full text as Markdown. */
+function toMarkdown(html) {
+  let s = html;
+  s = s.replace(/<a [^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g, (_, href, t) => {
+    const abs = href.startsWith('/') ? SITE.origin + href : href;
+    return `[${t}](${abs})`;
+  });
+  s = s.replace(/<(strong|b)>([\s\S]*?)<\/\1>/g, '**$2**').replace(/<(em|i)>([\s\S]*?)<\/\1>/g, '*$2*');
+  s = s.replace(/<code>([\s\S]*?)<\/code>/g, '`$1`');
+  s = s.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/g, '\n\n## $1\n\n').replace(/<h3[^>]*>([\s\S]*?)<\/h3>/g, '\n\n### $1\n\n');
+  s = s.replace(/<tr[^>]*>([\s\S]*?)<\/tr>/g, (_, row) => {
+    const cells = [...row.matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map((m) => m[1].replace(/\s+/g, ' ').trim());
+    const isHead = /<th/.test(row);
+    return `\n| ${cells.join(' | ')} |` + (isHead ? `\n|${cells.map(() => ' --- |').join('')}` : '');
+  });
+  s = s.replace(/<\/?(thead|tbody)[^>]*>/g, '').replace(/<\/table>/g, '\n\n');
+  s = s.replace(/<li[^>]*>([\s\S]*?)<\/li>/g, '\n- $1');
+  s = s.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/g, '\n\n> $1\n\n');
+  s = s.replace(/<p[^>]*>([\s\S]*?)<\/p>/g, '\n\n$1\n\n');
+  s = s.replace(/<\/?(ul|ol)[^>]*>/g, '\n');
+  s = s.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, '');
+  s = decode(s);
+  return s
+    .split('\n')
+    .map((l) => l.replace(/[ \t]+/g, ' ').trimEnd())
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+const full = [llms.trim()];
+for (const g of GUIDES) {
+  const m = g.meta;
+  const parts = [
+    `# ${m.title}`,
+    `Source: ${SITE.origin}/guides/${m.slug}\nPublished ${m.published}, updated ${m.updated}. By the Plumb team. General information, not legal advice.`,
+    `Short answer: ${m.answer}`,
+    toMarkdown(renderGuideBody(m.slug)),
+  ];
+  if (m.faq?.length) parts.push('## Questions\n\n' + m.faq.map((f) => `**${f.q}**\n${f.a}`).join('\n\n'));
+  parts.push('## Sources\n\n' + m.sources.map((s) => `- [${s.label}](${s.url})`).join('\n'));
+  full.push(parts.join('\n\n'));
+}
+write('llms-full.txt', full.join('\n\n---\n\n') + '\n');
+
+rmSync(ssrDir, { recursive: true, force: true });
+console.log(`prerender: ${routes.length} pages, 404.html, spa.html, sitemap.xml, llms.txt, llms-full.txt`);

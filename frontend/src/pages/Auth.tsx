@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, isPlanActive, type RosterFirm } from '../api';
 import { Wordmark } from '../components/Mark';
 import { Scaffold } from '../components/SiteChrome';
+import { CONTACT_EMAIL, mailto } from '../contact';
+import { track } from '../track';
 
 function AuthFrame({ eyebrow, title, children, foot }: { eyebrow: string; title: string; children: ReactNode; foot?: ReactNode }) {
   return (
@@ -133,6 +135,9 @@ export function Signup() {
   const nav = useNavigate();
   const [params] = useSearchParams();
   const plan = params.get('plan');
+  const from = params.get('from') || undefined;
+  const scan = params.get('scan') || undefined;
+  useEffect(() => track('signup_started', { plan: plan ?? 'none', from, scan }, true), [plan, from, scan]);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [firmName, setFirmName] = useState('');
@@ -145,7 +150,8 @@ export function Signup() {
     setBusy(true);
     setProblem('');
     try {
-      await api.signup({ email, password, firm_name: firmName, crd: picked?.crd ?? null });
+      const me = await api.signup({ email, password, firm_name: firmName, crd: picked?.crd ?? null });
+      track('signup_completed', { plan: plan ?? 'none', from, scan, firm: String(me.firm?.id ?? '') });
       nav('/app/billing' + (plan === 'founding' || plan === 'monthly' ? `?plan=${plan}` : ''), { replace: true });
     } catch (err) {
       setProblem((err as ApiError).detail);
@@ -159,7 +165,13 @@ export function Signup() {
       title="Start your firm's record."
       foot={<>Already have an account? <Link to="/login">Sign in</Link></>}
     >
-      <p className="auth-lede">You choose a plan on the next step. 30 days money back on both.</p>
+      <p className="auth-lede">
+        {plan === 'founding'
+          ? 'Next you confirm the Founding plan, $1,990 a year, and pay by card through Stripe. 30 days money back.'
+          : plan === 'monthly'
+            ? 'Next you confirm the monthly plan, $249 a month, and pay by card through Stripe. 30 days money back.'
+            : 'You choose a plan on the next step and pay by card through Stripe. 30 days money back on both.'}
+      </p>
       <form onSubmit={submit}>
         <FirmSearch value={firmName} onChange={setFirmName} onPick={setPicked} />
         <p className="hint-line">
@@ -182,9 +194,14 @@ export function Signup() {
           {busy ? 'Creating account' : 'Create account'}
         </button>
         {problem && <p className="problem">{problem}</p>}
-        <p className="auth-small">
-          Plumb stores no client data. It is a record-keeping tool, not legal advice.
-        </p>
+        <ul className="auth-assure">
+          <li>Built to hold no client account data. <Link to="/security">How data is handled</Link>.</li>
+          <li>Export everything any time, including after you cancel.</li>
+          <li>
+            Questions first? <a href={mailto('A question before signing up')}>{CONTACT_EMAIL}</a>
+          </li>
+        </ul>
+        <p className="auth-small">Plumb is a record-keeping tool, not legal advice.</p>
       </form>
     </AuthFrame>
   );

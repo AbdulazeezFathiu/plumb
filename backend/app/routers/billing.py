@@ -12,6 +12,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
+from .. import funnel
 from ..config import get_settings
 from ..db import get_db
 from ..deps import Ctx, current_ctx, has_write_access
@@ -63,6 +64,7 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(current_ctx), db: DBSession = 
         raise HTTPException(502, "could not start checkout, please try again")
     db.add(BillingEvent(firm_id=firm.id, type="checkout.started",
                         detail={"plan": body.plan, "session_id": session["id"], "by": ctx.user.email}))
+    funnel.record(db, "checkout_created", firm_id=firm.id, props={"plan": body.plan})
     db.commit()
     return {"url": session["url"]}
 
@@ -146,6 +148,7 @@ def handle_event(db: DBSession, event: dict) -> None:
             firm.plan = plan
         if obj.get("payment_status") in ("paid", "no_payment_required"):
             firm.plan_status = "active"
+            funnel.record(db, "paid", firm_id=firm.id, props={"plan": plan})
         detail.update(plan=plan, payment_status=obj.get("payment_status"))
     elif etype in ("customer.subscription.created", "customer.subscription.updated"):
         same_sub = firm.stripe_subscription_id in (None, obj.get("id"))
@@ -167,10 +170,12 @@ def handle_event(db: DBSession, event: dict) -> None:
                 firm.plan_status = "canceled"
             firm.current_period_end = _period_end(obj) or firm.current_period_end
         detail.update(status="canceled")
+        funnel.record(db, "canceled", firm_id=firm.id, props={"plan": firm.plan})
     elif etype == "charge.refunded":
         full = bool(obj.get("refunded"))
         if full:
             firm.plan_status = "refunded"
+            funnel.record(db, "refunded", firm_id=firm.id, props={"plan": firm.plan})
         detail.update(amount_refunded=obj.get("amount_refunded"), full_refund=full)
 
     db.add(BillingEvent(firm_id=firm.id if firm else None, stripe_event_id=event.get("id"), type=etype,

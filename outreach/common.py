@@ -35,13 +35,16 @@ def _config() -> dict:
             if ln and not ln.startswith("#") and "=" in ln:
                 k, v = ln.split("=", 1)
                 cfg[k.strip()] = v.strip().strip('"')
-    cfg.update({k: v for k, v in os.environ.items() if k in ("PLUMB_URL", "MAILING_ADDRESS")})
+    cfg.update({k: v for k, v in os.environ.items() if k in ("PLUMB_URL", "MAILING_ADDRESS", "CONTACT_EMAIL")})
     return cfg
 
 
 _CFG = _config()
 PLUMB_URL = _CFG.get("PLUMB_URL") or "{PLUMB_URL}"
 MAILING_ADDRESS = _CFG.get("MAILING_ADDRESS") or "{MAILING_ADDRESS}"
+CONTACT_EMAIL = _CFG.get("CONTACT_EMAIL") or "hello@plumbcompliance.com"
+# Sender persona: the agency fills this in at send time (owner decision 30 Oct, no founder name).
+SENDER_NAME = "{SENDER_NAME}"
 BOT_UA = f"PlumbBot/0.1 (+{PLUMB_URL if PLUMB_URL.startswith('http') else 'https://plumb.example'}/bot)"
 BOT_NAME = "PlumbBot"
 

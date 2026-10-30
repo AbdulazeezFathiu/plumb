@@ -5,16 +5,19 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DBSession
 
-from .. import review_adapter, roster
+
+from .. import funnel, review_adapter, roster
 from ..config import get_settings
 from ..db import SessionLocal, as_utc, get_db, iso, utcnow
 from ..deps import client_ip
-from ..models import Firm, Scan
+from ..mail import send_mail
+from ..models import Firm, FunnelEvent, ReportRequest, Scan
 from ..netguard import UnsafeURLError, check_url
+from ..ratelimit import hit
 from ..security import ip_hash
 
 log = logging.getLogger("plumb.public")
@@ -71,6 +74,12 @@ async def run_scan(scan_id: str) -> None:
             )
             scan.result = result
             scan.status = "done"
+            res = result if isinstance(result, dict) else {}
+            fs = res.get("findings") or []
+            funnel.record(db, "scan_finished", props={
+                "scan": scan_id, "findings": len(fs), "crs": bool(res.get("form_crs_link")),
+                "high": sum(1 for f in fs if f.get("severity") == "high"),
+            })
         except asyncio.TimeoutError:
             scan.status, scan.error = "error", "the site took too long to respond"
         except review_adapter.ReviewEngineUnavailable:
@@ -106,6 +115,7 @@ async def start_scan(body: ScanIn, request: Request, background: BackgroundTasks
 
     scan = Scan(id=secrets.token_urlsafe(12), url=url, status="pending", ip_hash=who, created_at=now)
     db.add(scan)
+    funnel.record(db, "scan_created", props={"scan": scan.id})
     db.commit()
     if s.scan_mode == "inline":
         await run_scan(scan.id)
@@ -126,3 +136,80 @@ def get_scan(scan_id: str, db: DBSession = Depends(get_db)):
         "id": scan.id, "url": scan.url, "status": scan.status, "created_at": iso(scan.created_at),
         "finished_at": iso(scan.finished_at), "result": scan.result, "error": scan.error,
     }
+
+
+# ------------------------------------------------------------ report by email
+
+class ReportEmailIn(BaseModel):
+    email: EmailStr
+
+
+@router.post("/scan/{scan_id}/email")
+def email_report(scan_id: str, body: ReportEmailIn, request: Request, db: DBSession = Depends(get_db)):
+    """Send the report's link to the address given. One message, no list, no tracking."""
+    scan = db.get(Scan, scan_id[:32])
+    if scan is None or scan.status != "done":
+        raise HTTPException(404, "report not found")
+    who = ip_hash(client_ip(request))
+    if not hit(db, "report-email", who, 5, timedelta(hours=1)):
+        raise HTTPException(429, "limit of 5 report emails an hour reached, try again later")
+    email = str(body.email).strip().lower()
+    if not hit(db, "report-email-to", ip_hash("to:" + email), 3, timedelta(days=1)):
+        raise HTTPException(429, "that address has had enough report emails for today")
+    s = get_settings()
+    link = f"{s.APP_BASE_URL.rstrip('/')}/r/{scan.id}"
+    host = scan.url.split("://", 1)[-1].rstrip("/")
+    result = scan.result or {}
+    n = sum(1 for f in (result.get("findings") or []) if f.get("severity") in ("high", "medium"))
+    summary = (f"{n} item{'s' if n != 1 else ''} worth a look" if n else "no issues found by these checks")
+    text = "\n".join([
+        f"Here is the link to the Plumb website check for {host} ({summary}):",
+        "",
+        link,
+        "",
+        "The report stays at that link, so you can print it or forward it to whoever looks after your website.",
+        "",
+        "It is an automated check, not legal advice. It reads up to eight pages and can miss things or flag",
+        "things that are fine. No issues found does not mean compliant.",
+        "",
+        f"If you have a question about a finding, write to {s.CONTACT_EMAIL} and the person who built the checks will answer.",
+        "",
+        "Plumb, compliance record-keeping for small investment advisers",
+        "",
+        "You are getting this one message because someone asked for this report to be sent to this address",
+        "on plumbcompliance.com. You are not on a mailing list.",
+    ])
+    sent = send_mail(email, f"Your website check for {host}", text)
+    db.add(ReportRequest(scan_id=scan.id, email=email, sent=sent, created_at=utcnow()))
+    funnel.record(db, "report_emailed", props={"scan": scan.id, "findings": n, "ok": sent})
+    db.commit()
+    return {"ok": True, "sent": sent}
+
+
+# ------------------------------------------------------------------ analytics
+
+class EventIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    visit: str | None = Field(default=None, max_length=40)
+    path: str | None = Field(default=None, max_length=400)
+    ref: str | None = Field(default=None, max_length=400)
+    src: str | None = Field(default=None, max_length=200)
+    props: dict | None = None
+
+
+@router.post("/events", status_code=204)
+def track_event(body: EventIn, request: Request, db: DBSession = Depends(get_db)):
+    """First-party funnel event from the browser. Unknown names are ignored, not stored."""
+    if body.name not in funnel.CLIENT_EVENTS:
+        return None
+    if not hit(db, "events", ip_hash(client_ip(request)), 300, timedelta(hours=1)):
+        return None
+    path = (body.path or "").split("?", 1)[0].split("#", 1)[0]
+    ref = (body.ref or "").split("://", 1)[-1].split("/", 1)[0] if body.ref else None
+    db.add(FunnelEvent(
+        name=body.name, source="client", visit=funnel.clip(body.visit, 40), path=funnel.clip(path, 200),
+        ref=funnel.clip(ref, 120), src=funnel.clip(body.src, 80), props=funnel.clean_props(body.props),
+        created_at=utcnow(),
+    ))
+    db.commit()
+    return None

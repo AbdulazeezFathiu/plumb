@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
+import { track } from '../track';
 
 const POLL_MS = 1500;
 const GIVE_UP_MS = 150_000;
@@ -24,6 +25,7 @@ export default function Check() {
   }, []);
 
   async function run(target: string) {
+    track('check_started', { from: params.get('go') === '1' && !started.current ? 'link' : 'form' });
     setProblem('');
     setLog([]);
     setPhase('starting');
@@ -80,9 +82,10 @@ export default function Check() {
   }
 
   useEffect(() => {
+    track('check_view', { from: params.get('url') ? 'prefilled' : 'blank' }, true);
     if (params.get('go') === '1' && url && !started.current) {
-      started.current = true;
       run(url);
+      started.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

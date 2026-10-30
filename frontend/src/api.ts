@@ -460,6 +460,8 @@ export const api = {
   pricing: () => request<Pricing>('GET', '/api/pricing', undefined, { quiet: true }),
   scan: (url: string) => request<{ id: string }>('POST', '/api/scan', { url }),
   getScan: (id: string) => request<Json>('GET', `/api/scan/${enc(id)}`, undefined, { quiet: true }).then(toScan),
+  emailReport: (id: string, email: string) =>
+    request<{ ok: boolean; sent?: boolean }>('POST', `/api/scan/${enc(id)}/email`, { email }, { quiet: true }),
   searchFirms: (q: string) =>
     request<RosterFirm[] | { items: RosterFirm[] }>('GET', `/api/firms/search?q=${enc(q)}`, undefined, { quiet: true }).then(list),
 

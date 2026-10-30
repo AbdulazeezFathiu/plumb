@@ -2,7 +2,13 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Pricing } from '../api';
+import { CONTACT_EMAIL, mailto } from '../contact';
+import { track } from '../track';
 import { Break } from './Break';
+
+/* Show the founding-places counter only once some are taken: "50 of 50 left" reads as "nobody
+   has bought this", which is true but not useful. The cap itself is always stated. */
+export const SHOW_PLACES_FROM = 5;
 
 const DEFAULT_PRICING: Pricing = {
   monthly_usd: 249,
@@ -33,6 +39,7 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
   const total = p.founding_total ?? 50;
   const left = p.founding_remaining;
   const taken = left >= 0 ? total - left : 0;
+  const pick = (plan: string) => () => track('plan_click', { plan, where: typeof window !== 'undefined' ? window.location.pathname : '' });
 
   return (
     <section id="pricing" className="slate marked" style={{ ['--into-top' as string]: into.top, ['--into-bottom' as string]: into.bottom }}>
@@ -55,10 +62,10 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
                 <p>a year, prepaid · about {usd(perMonth)} a month</p>
               </div>
               <p className="lead-in">
-                {usd(p.founding_usd_per_year)} a year, about {usd(perMonth)} a month, for the first {total} firms. Locked for as long
-                as you stay.
+                For the first {total} firms only. Your price stays at {usd(p.founding_usd_per_year)} for as long as you stay
+                subscribed; once {total} firms have joined, the founding price closes to new firms.
               </p>
-              {left >= 0 && (
+              {left >= 0 && taken >= SHOW_PLACES_FROM && (
                 <div className="places" aria-label={`${left} of ${total} founding places left`}>
                   <span className="bar" aria-hidden="true">
                     <i style={{ width: `${(taken / total) * 100}%` }} />
@@ -79,9 +86,10 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
                   Price <b>locked while subscribed</b>
                 </li>
               </ul>
-              <Link className="button" to="/signup?plan=founding">
+              <Link className="button" to="/signup?plan=founding" onClick={pick('founding')}>
                 Start with Founding
               </Link>
+              <p className="risk-line">Card via Stripe · {p.guarantee_days} days money back · export any time</p>
             </div>
           </div>
 
@@ -104,9 +112,10 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
                   Records after cancelling <b>readable, exportable</b>
                 </li>
               </ul>
-              <Link className="button outline" to="/signup?plan=monthly">
+              <Link className="button outline" to="/signup?plan=monthly" onClick={pick('monthly')}>
                 Start monthly
               </Link>
+              <p className="risk-line">Card via Stripe · {p.guarantee_days} days money back · cancel any time</p>
             </div>
           </div>
         </div>
@@ -114,10 +123,18 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
         <div className="guarantee">
           <span className="n">{p.guarantee_days} days</span>
           <p>
-            <b>Money back on both plans.</b> If Plumb is not worth it in the first {p.guarantee_days} days, email us and we refund in
-            full. Cancelling never locks you out: your records stay readable and exportable.
+            <b>Money back on both plans.</b> If Plumb is not worth it in the first {p.guarantee_days} days, write to{' '}
+            <a href={mailto('Refund')}>{CONTACT_EMAIL}</a> and we refund the full amount to the card you paid with. No form, no
+            conditions. Cancelling never locks you out: your records stay readable and exportable.
           </p>
         </div>
+        <p className="pricing-ask">
+          No free trial: the website check is the free part. Questions before you pay?{' '}
+          <a href={mailto('A question before signing up')} onClick={() => track('contact_click', { where: 'pricing' })}>
+            Write to {CONTACT_EMAIL}
+          </a>{' '}
+          and a person answers. Data handling and Reg S-P vendor answers are on the <Link to="/security">security page</Link>.
+        </p>
       </div>
     </section>
   );
@@ -194,63 +211,57 @@ export function CompareSection({ eyebrow = '07 / What this replaces' }: { eyebro
   );
 }
 
-export function Faq() {
+/* The FAQ is data so the same words feed the page and the FAQPage JSON-LD. */
+export const FAQ: { q: string; a: string }[] = [
+  {
+    q: 'Is this legal advice?',
+    a: 'No. Plumb is a record-keeping tool. Its checks point to the rule and say what is commonly missing, but whether a piece of marketing is acceptable is a decision for you as CCO, or for your counsel. Plumb records the decision you make, along with the content you made it about.',
+  },
+  {
+    q: 'Do you store client data?',
+    a: 'Plumb is built to hold none. It keeps your marketing, your registers, your calendar and your decisions, and has no place for account numbers, Social Security numbers, holdings or client lists. The one place a person is named is the promoters register, for testimonials and endorsements you already publish. The security page sets out what is stored, where, and the answers to the usual vendor due-diligence questions.',
+  },
+  {
+    q: 'Can I export everything and leave?',
+    a: "Yes, at any time, including after you cancel. The exam binder export is one ZIP: a printable index, CSVs of every register, the review log with the content reviewed, and the hash chain with its verification result. Your records are always readable and exportable. We will never hold a firm's own records hostage.",
+  },
+  {
+    q: 'What if it is not worth it?',
+    a: 'Write to hello@plumbcompliance.com within 30 days of your first payment and we refund the full amount to the card you paid with. No form and no conditions, on both plans. Your records stay readable and exportable after that.',
+  },
+  {
+    q: 'Why is there no free trial?',
+    a: 'The website check is free and needs no account. The rest of Plumb proves itself over months, as the review log, the calendar and the evidence chain build up, not in 14 days. So instead of a trial you pay at signup and have 30 days to ask for your money back in full.',
+  },
+  {
+    q: 'Is Plumb a service provider for Reg S-P purposes?',
+    a: 'Treat it as one and put it on your vendor list: it is the cautious answer, and it is what an examiner would expect to see. The security page answers the usual due-diligence questions (what is stored, where, who can see it, encryption, breach notice, export and deletion) and offers them as a file for your vendor records.',
+  },
+  {
+    q: 'Can I ask questions before paying?',
+    a: 'Yes. Write to hello@plumbcompliance.com and the person who built Plumb answers. You can also look around a read-only sample record first, at plumbcompliance.com/demo.',
+  },
+  {
+    q: 'If the free check finds nothing, is my website compliant?',
+    a: 'No. It means these automated checks found nothing on the pages they read. They can miss things, they can flag things that are fine, and they read up to eight pages. The report says so at the top.',
+  },
+  {
+    q: 'Who built it?',
+    a: 'A small independent software company. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps records and cites rules rather than giving opinions. Write to hello@plumbcompliance.com and the person who built it answers.',
+  },
+];
+
+export function Faq({ items = FAQ }: { items?: { q: string; a: string }[] }) {
   return (
     <div className="faq">
-      <details>
-        <summary>Is this legal advice?</summary>
-        <div className="a">
-          <p>
-            No. Plumb is a record-keeping tool. Its checks point to the rule and say what is commonly missing, but whether a piece
-            of marketing is acceptable is a decision for you as CCO, or for your counsel. Plumb records the decision you make,
-            along with the content you made it about.
-          </p>
-        </div>
-      </details>
-      <details>
-        <summary>Do you store client data?</summary>
-        <div className="a">
-          <p>
-            No. Plumb holds your marketing, your registers, your calendar and your decisions. It holds no client names, account
-            numbers, Social Security numbers or holdings, and has nowhere to put them. That keeps your Regulation S-P scope small:
-            Plumb is not another vendor with access to customer information.
-          </p>
-        </div>
-      </details>
-      <details>
-        <summary>Can I export everything and leave?</summary>
-        <div className="a">
-          <p>
-            Yes, at any time, including after you cancel. The exam binder export is one ZIP: a printable index, CSVs of every
-            register, the review log with the content reviewed, and the hash chain with its verification result. Your records are
-            always readable and exportable. We will never hold a firm's own records hostage.
-          </p>
-        </div>
-      </details>
-      <details>
-        <summary>What if it is not worth it?</summary>
-        <div className="a">
-          <p>If Plumb is not worth it in the first 30 days, email us and we refund in full. That applies to both plans.</p>
-        </div>
-      </details>
-      <details>
-        <summary>If the free check finds nothing, is my website compliant?</summary>
-        <div className="a">
-          <p>
-            No. It means these automated checks found nothing on the pages they read. They can miss things, they can flag things
-            that are fine, and they read up to eight pages. The report says so at the top.
-          </p>
-        </div>
-      </details>
-      <details>
-        <summary>Who built it?</summary>
-        <div className="a">
-          <p>
-            A small independent software team. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps
-            records and cites rules rather than giving opinions. Write to us and the person who built it will answer.
-          </p>
-        </div>
-      </details>
+      {items.map((f) => (
+        <details key={f.q}>
+          <summary>{f.q}</summary>
+          <div className="a">
+            <p>{f.a}</p>
+          </div>
+        </details>
+      ))}
     </div>
   );
 }

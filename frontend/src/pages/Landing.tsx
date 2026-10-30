@@ -1,9 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Break } from '../components/Break';
 import { ChainLog } from '../components/ChainLog';
 import { CompareSection, Faq, PricingSection } from '../components/Sections';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
+import { CONTACT_EMAIL, mailto } from '../contact';
+import { track } from '../track';
+import '../styles/convert.css';
 
 const STRIP = 'REVIEW LOG · EVIDENCE CHAIN · PROMOTERS · RATINGS · CALENDAR · REG S-P · EXAM BINDER · ';
 
@@ -37,6 +40,7 @@ export function InlineCheck() {
 }
 
 export default function Landing() {
+  useEffect(() => track('landing_view', {}, true), []);
   return (
     <div className="site">
       <Scaffold />
@@ -56,11 +60,11 @@ export default function Landing() {
             <Link className="button" to="/check">
               Check your website free
             </Link>
-            <a className="button outline" href="#pricing">
-              See pricing
-            </a>
+            <Link className="button outline" to="/demo" onClick={() => track('report_cta', { cta: 'hero_demo' })}>
+              See a sample record
+            </Link>
           </div>
-          <p className="hero-note">Free check · about a minute · no account</p>
+          <p className="hero-note">Free check · about a minute · no account · $1,990 a year founding, 30 days money back</p>
         </div>
         <div className="wrap">
           <div className="ruler" aria-hidden="true" />
@@ -214,7 +218,7 @@ export default function Landing() {
               <h3>Reg S-P vendor register</h3>
               <p>
                 The service providers that touch customer information: last due diligence, whether the contract has a 72-hour
-                breach notice clause, and when each is next due for review. Small advisers in scope from 3 June 2026.
+                breach notice clause, and when each is next due for review. In force for small advisers since 3 June 2026.
               </p>
               <p className="figure-line">Regulation S-P, as amended 2024</p>
             </div>
@@ -287,8 +291,58 @@ export default function Landing() {
         <div style={{ height: 40 }} />
       </section>
 
-      <PricingSection into={{ top: '#f5f4f2', bottom: '#f5f4f2' }} />
-      <CompareSection />
+      {/* ------------------------------------------------- before you pay */}
+      <section id="trust" className="marked" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <span className="eyebrow">06 / Before you pay</span>
+          <h2>Everything you would ask a vendor, answered up front.</h2>
+          <p className="lede" style={{ marginBottom: 48 }}>
+            You are the one an examiner asks about your vendors. So here is what Plumb holds, what it does not, and how you
+            leave, before you spend anything.
+          </p>
+          <div className="trust-grid">
+            <div className="trust-item">
+              <span className="label">Your data</span>
+              <h3>Built to hold no client account data.</h3>
+              <p>
+                No account numbers, Social Security numbers, holdings or client lists, and no place to put them. Encrypted in
+                transit and at rest. <Link to="/security">What is stored, and where</Link>.
+              </p>
+            </div>
+            <div className="trust-item">
+              <span className="label">Your vendor file</span>
+              <h3>Reg S-P due-diligence answers, ready.</h3>
+              <p>
+                The usual questionnaire answered in plain words, as a file you can drop into your vendor records.{' '}
+                <Link to="/security#questionnaire">Read or download it</Link>.
+              </p>
+            </div>
+            <div className="trust-item">
+              <span className="label">Your records</span>
+              <h3>Export everything, any time.</h3>
+              <p>
+                One ZIP with a printable index, every register as CSV and the verified hash chain. Still readable and exportable
+                after you cancel. <Link to="/demo#binder">See the binder index</Link>.
+              </p>
+            </div>
+            <div className="trust-item">
+              <span className="label">Your money</span>
+              <h3>30 days, full refund, no conditions.</h3>
+              <p>
+                Paid at signup by card through Stripe. If it is not worth it, write to{' '}
+                <a href={mailto('Refund')}>{CONTACT_EMAIL}</a> within 30 days and you get it all back.
+              </p>
+            </div>
+          </div>
+          <p className="trust-ask">
+            Still have a question? <a href={mailto('A question about Plumb')} onClick={() => track('contact_click', { where: 'landing' })}>Write to {CONTACT_EMAIL}</a>.
+            The person who built Plumb answers.
+          </p>
+        </div>
+      </section>
+
+      <PricingSection eyebrow="07 / Pricing" into={{ top: '#f5f4f2', bottom: '#f5f4f2' }} />
+      <CompareSection eyebrow="08 / What this replaces" />
 
       {/* ------------------------------------------------------------ faq */}
       <section id="faq" className="grey marked" style={{ ['--into-top' as string]: '#f5f4f2', ['--into-bottom' as string]: '#f5f4f2' }}>
@@ -296,15 +350,15 @@ export default function Landing() {
         <Break edge="top" seed={63} />
         <Break edge="bottom" seed={77} />
         <div className="wrap narrow">
-          <span className="eyebrow">08 / Questions</span>
+          <span className="eyebrow">09 / Questions</span>
           <h2 style={{ marginBottom: 40 }}>Plain answers.</h2>
           <Faq />
           <div className="actions" style={{ justifyContent: 'flex-start', marginTop: 48 }}>
             <Link className="button" to="/check">
               Check your website free
             </Link>
-            <Link className="button outline" to="/signup">
-              Create an account
+            <Link className="button outline" to="/demo">
+              See a sample record
             </Link>
           </div>
         </div>

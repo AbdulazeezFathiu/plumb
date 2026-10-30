@@ -96,7 +96,7 @@ def plain_issue(f: dict) -> str:
             "TR-3": "who created the rating",
             "TR-4": "whether a fee was paid to obtain or use it",
         }[rid]
-        return f"the {award_name(f)} mention doesn't show {what}, which the Marketing Rule requires next to the award"
+        return f"the {award_name(f)} mention doesn't show {what}, which the Marketing Rule asks you to disclose clearly with the award"
     return {
         "TE-1": "the client testimonials don't say, next to each quote, whether the person is a current client",
         "TE-5": "the Google-style reviews shown on the site don't carry the testimonial disclosures",
@@ -130,3 +130,20 @@ def subject_for(f: dict, domain: str) -> str:
         "GP-4": f"Single-pick results on {domain}",
         "RD-1": f"Form CRS link on {domain}",
     }.get(rid, f"Marketing Rule check of {domain}")
+
+
+def plumb_records(f: dict) -> str:
+    """One sentence: what Plumb keeps about this kind of finding (used in touch 2 and audit pages)."""
+    fam = f["rule_id"].split("-")[0]
+    return {
+        "RD": "Plumb puts \"Form CRS posted on the website\" on your compliance calendar and logs your review of the "
+              "updated page, with the date and a fingerprint of exactly what you approved.",
+        "TE": "Plumb keeps a register of each testimonial and endorsement with the disclosure text you used, and logs "
+              "your review of the page that shows them, dated and fingerprinted.",
+        "TR": "Plumb keeps a ratings register with each award's date, period, provider and any fee paid, and logs your review of "
+              "the page that shows it.",
+        "PF": "Plumb logs your review of the performance page, including the net of fee and time period checks, "
+              "with the date and the exact version you approved.",
+        "GP": "Plumb logs your decision on the claim, with your substantiation notes, dated and locked so it can be "
+              "shown later.",
+    }.get(fam, "Plumb logs your review of the page and your decision, dated and locked so it can be shown later.")

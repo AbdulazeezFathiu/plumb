@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { CONTACT_EMAIL } from '../contact';
 import { Wordmark } from './Mark';
 
 export function Scaffold() {
@@ -23,6 +24,7 @@ export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
               <a className="hide-small" href="/#record">The record</a>
               <a className="hide-small" href="/#product">Product</a>
               <Link className="hide-small" to="/pricing">Pricing</Link>
+              <Link className="hide-small" to="/guides">Guides</Link>
             </>
           )}
           <Link to="/login">Sign in</Link>
@@ -48,6 +50,9 @@ export function SiteFooter() {
             <p className="quiet" style={{ fontSize: 13, marginTop: 14, maxWidth: '36ch' }}>
               The compliance record for the small investment adviser, kept straight, dated and checkable.
             </p>
+            <p className="quiet" style={{ fontSize: 13, marginTop: 10 }}>
+              Questions: <a style={{ display: 'inline', color: 'var(--ink)' }} href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            </p>
           </div>
           <div>
             <h4>Product</h4>
@@ -55,6 +60,9 @@ export function SiteFooter() {
             <a href="/#product">What is in it</a>
             <Link to="/pricing">Pricing</Link>
             <Link to="/check">Free website check</Link>
+            <Link to="/demo">Sample record</Link>
+            <Link to="/security">Security &amp; data</Link>
+            <Link to="/guides">Guides</Link>
           </div>
           <div>
             <h4>Account</h4>
@@ -73,7 +81,7 @@ export function SiteFooter() {
         <p className="disclaimer">{DISCLAIMER}</p>
         <div className="colophon">
           <span>Plumb · true, exactly vertical</span>
-          <span>No client data stored</span>
+          <span>Built to hold no client account data</span>
         </div>
       </div>
     </footer>

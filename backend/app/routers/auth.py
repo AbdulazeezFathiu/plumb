@@ -8,6 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
+from .. import funnel
 from ..calendar import default_annual_review_date
 from ..config import get_settings
 from ..db import as_utc, get_db, iso, utcnow
@@ -102,6 +103,7 @@ def signup(body: SignupIn, request: Request, response: Response, db: DBSession =
     })
     regenerate_calendar(db, firm, actor=user.email, today=today)
     _start_session(db, response, user.id)
+    funnel.record(db, "account_created", firm_id=firm.id, props={"from": "roster" if crd else "typed"})
     db.commit()
     return me_payload(user, firm, "owner")
 
