@@ -171,3 +171,27 @@ def test_portal_needs_customer(client, stripe_on, monkeypatch, db):
     db.commit()
     monkeypatch.setattr(stripe.billing_portal.Session, "create", lambda **kw: {"url": "https://billing.stripe.com/p"})
     assert client.post("/api/billing/portal").json() == {"url": "https://billing.stripe.com/p"}
+
+
+def test_late_incomplete_subscription_event_does_not_lock_out_paid_firm(client, stripe_on):
+    """Stripe does not guarantee event order: Checkout's subscription.created(status=incomplete) can be
+    delivered (or retried) after checkout.session.completed and subscription.updated(active)."""
+    me = signup(client)
+    fid = me["firm"]["id"]
+    sub = {"object": "subscription", "id": "sub_late", "customer": "cus_late",
+           "metadata": {"firm_id": str(fid), "plan": "founding"},
+           "items": {"data": [{"price": {"id": "price_founding"}, "current_period_end": int(time.time()) + 365 * 86400}]}}
+    post_event("checkout.session.completed", {
+        "object": "checkout.session", "id": "cs_late", "client_reference_id": str(fid), "customer": "cus_late",
+        "subscription": "sub_late", "payment_status": "paid", "metadata": {"firm_id": str(fid), "plan": "founding"}})
+    post_event("customer.subscription.updated", {**sub, "status": "active"})
+    post_event("customer.subscription.created", {**sub, "status": "incomplete"})  # arrives last
+    me2 = client.get("/api/auth/me").json()
+    assert me2["plan"] == "founding" and me2["plan_status"] == "active" and me2["can_write"]
+
+    # A firm that has heard nothing yet still records incomplete when that genuinely comes first.
+    with TestClient(app, headers={"X-Requested-With": "plumb"}) as other:
+        me3 = signup(other, email="second@example.com", firm_name="Second Advisers")
+        post_event("customer.subscription.created", {**sub, "id": "sub_new", "customer": "cus_new", "status": "incomplete",
+                                                     "metadata": {"firm_id": str(me3["firm"]["id"]), "plan": "monthly"}})
+        assert other.get("/api/auth/me").json()["plan_status"] == "incomplete"

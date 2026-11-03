@@ -160,7 +160,12 @@ def handle_event(db: DBSession, event: dict) -> None:
             firm.plan = plan
         status = obj.get("status")
         # A refund turns access off; a later update to the same subscription must not turn it back on.
-        if not (firm.plan_status == "refunded" and same_sub):
+        # "incomplete" is only ever a subscription's first status (Checkout creates it so, then updates it
+        # to active once paid). Stripe does not guarantee delivery order, so a late or retried
+        # subscription.created(incomplete) must not lock out a firm already marked active.
+        stale_incomplete = same_sub and status in ("incomplete", "incomplete_expired") \
+            and firm.plan_status in ("active", "trialing", "past_due", "canceled", "unpaid", "paused")
+        if not (firm.plan_status == "refunded" and same_sub) and not stale_incomplete:
             firm.plan_status = status
         firm.current_period_end = _period_end(obj) or firm.current_period_end
         detail.update(status=status, plan=plan)
