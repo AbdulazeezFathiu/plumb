@@ -78,7 +78,9 @@ async def run_scan(scan_id: str) -> None:
             scan.result = result
             scan.status = "done"
             unread = result.get("error") if isinstance(result, dict) else None
-            if unread and not (result.get("pages") or []):
+            read_ok = [pg for pg in (result.get("pages") or []) if isinstance(pg, dict) and 200 <= (pg.get("status") or 0) < 300] \
+                if isinstance(result, dict) else []
+            if unread and not read_ok:
                 # The site couldn't be read (bot protection, timeout, TLS). Reporting "done" with no findings
                 # would show the firm a clean report for pages nobody read.
                 scan.status, scan.error = "error", f"we could not read that site: {unread}"
