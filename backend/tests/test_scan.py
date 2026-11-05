@@ -88,3 +88,15 @@ def test_stale_pending_becomes_error(anon, db):
 
 def test_health(anon):
     assert anon.get("/api/health").json()["ok"] is True
+
+
+def test_unreadable_site_is_an_error_not_a_clean_report(anon, rules, public_dns, monkeypatch):
+    from app import review_adapter
+
+    async def blocked(url, max_pages=8, use_llm=False):
+        return {"url": url, "pages": [], "findings": [], "error": "blocked by bot protection (HTTP 403)"}
+
+    monkeypatch.setattr(review_adapter, "scan_site", blocked)
+    sid = anon.post("/api/scan", json={"url": "a.example"}).json()["id"]
+    g = anon.get(f"/api/scan/{sid}").json()
+    assert g["status"] == "error" and "bot protection" in g["error"]

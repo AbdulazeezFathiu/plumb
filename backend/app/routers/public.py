@@ -77,6 +77,11 @@ async def run_scan(scan_id: str) -> None:
                 result = crs.apply_registration(result, reg, src)
             scan.result = result
             scan.status = "done"
+            unread = result.get("error") if isinstance(result, dict) else None
+            if unread and not (result.get("pages") or []):
+                # The site couldn't be read (bot protection, timeout, TLS). Reporting "done" with no findings
+                # would show the firm a clean report for pages nobody read.
+                scan.status, scan.error = "error", f"we could not read that site: {unread}"
             res = result if isinstance(result, dict) else {}
             fs = res.get("findings") or []
             funnel.record(db, "scan_finished", props={
