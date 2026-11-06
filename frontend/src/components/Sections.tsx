@@ -334,7 +334,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Does Plumb use AI?',
-    a: "Optionally. Every review runs Plumb's fixed rule checks. On top of those, an AI pre-review (Anthropic's Claude) can read the marketing text and add items, each labeled as AI. It is on by default for reviews inside the app and can be switched off in the firm settings; uploaded screenshots are read by the same provider to get their text. The free website check never uses AI. Under Anthropic's commercial terms, API inputs are not used to train models. The CCO makes every decision.",
+    a: "Optionally. Every review runs Plumb's fixed rule checks. On top of those, an AI pre-review (Anthropic's Claude) can read the marketing text and add items, each labeled as AI. It is off by default: the firm's owner turns it on in the firm settings, and the same switch lets Plumb read the text of uploaded screenshots. The free website check never uses AI. Under Anthropic's commercial terms it does not train on API inputs by default and deletes them within 30 days (longer only if flagged under its usage policy, or where the law requires). The CCO makes every decision.",
   },
   {
     q: 'We are state-registered. Is Plumb for us?',

@@ -8,7 +8,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session as DBSession
 
-from .. import funnel
+from .. import funnel, mfa
 from ..calendar import default_annual_review_date
 from ..config import get_settings
 from ..consultants import is_consultant
@@ -16,7 +16,7 @@ from ..db import as_utc, get_db, iso, utcnow
 from ..deps import COOKIE_NAME, Ctx, client_ip, current_ctx, has_write_access
 from ..evidence import append_event
 from ..mail import send_mail
-from ..models import Firm, Membership, PasswordReset, RosterFirm, Session, User
+from ..models import Firm, MfaRecoveryCode, Membership, PasswordReset, RosterFirm, Session, User
 from ..ratelimit import count, hit, record
 from ..security import hash_password, needs_rehash, new_token, token_hash, verify_password
 from ..services import firm_to_dict, regenerate_calendar
@@ -62,9 +62,14 @@ def _start_session(db: DBSession, response: Response, user_id: int) -> None:
     )
 
 
+def mfa_enabled(user: User) -> bool:
+    return user.mfa_enabled_at is not None and bool(user.mfa_secret)
+
+
 def me_payload(ctx_user: User, firm: Firm, role: str) -> dict:
     return {
-        "user": {"id": ctx_user.id, "email": ctx_user.email, "role": role},
+        "user": {"id": ctx_user.id, "email": ctx_user.email, "role": role, "mfa_enabled": mfa_enabled(ctx_user)},
+        "mfa_enrollment_required": bool(firm.require_mfa) and not mfa_enabled(ctx_user),
         "firm": firm_to_dict(firm),
         "plan": firm.plan or "none",
         "plan_status": firm.plan_status,
@@ -91,7 +96,9 @@ def signup(body: SignupIn, request: Request, response: Response, db: DBSession =
     today = utcnow().date()
     user = User(email=email, password_hash=hash_password(body.password))
     firm = Firm(name=body.firm_name.strip(), crd=crd, website=website,
-                annual_review_date=default_annual_review_date(today), plan="none")
+                annual_review_date=default_annual_review_date(today), plan="none",
+                # AI processing (Anthropic) is off until the owner turns it on in Settings.
+                ai_prereview=False)
     db.add_all([user, firm])
     try:
         db.flush()
@@ -127,6 +134,15 @@ def login(body: LoginIn, request: Request, response: Response, db: DBSession = D
     membership = db.execute(select(Membership).where(Membership.user_id == user.id)).scalars().first()
     if membership is None:
         raise HTTPException(401, "email or password is incorrect")
+    if mfa_enabled(user):
+        # Password is right; no session until the second step. The challenge is bound to this
+        # user and password hash and lasts five minutes.
+        db.commit()
+        response.set_cookie(
+            mfa.CHALLENGE_COOKIE, mfa.make_challenge(user.id, user.password_hash), max_age=mfa.CHALLENGE_SECONDS,
+            httponly=True, samesite="strict", secure=get_settings().is_production, path="/api/auth",
+        )
+        return {"mfa_required": True}
     db.execute(delete(Session).where(Session.user_id == user.id, Session.expires_at < utcnow()))
     _start_session(db, response, user.id)
     if is_consultant(membership.role):
@@ -134,6 +150,157 @@ def login(body: LoginIn, request: Request, response: Response, db: DBSession = D
         append_event(db, membership.firm_id, "consultant.signed_in", {"actor": user.email})
     db.commit()
     return me_payload(user, db.get(Firm, membership.firm_id), membership.role)
+
+
+class CodeIn(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+MFA_WINDOW = timedelta(minutes=15)
+MFA_FAILS_PER_USER = 5
+MFA_FAILS_PER_IP = 30
+
+
+def _mfa_guard(db: DBSession, request: Request, user: User) -> None:
+    ip = client_ip(request)
+    if (count(db, "mfa-fail-user", str(user.id), MFA_WINDOW) >= MFA_FAILS_PER_USER
+            or count(db, "mfa-fail-ip", ip, MFA_WINDOW) >= MFA_FAILS_PER_IP):
+        raise HTTPException(429, "too many wrong codes, try again in 15 minutes")
+
+
+def _mfa_fail(db: DBSession, request: Request, user: User) -> None:
+    record(db, "mfa-fail-user", str(user.id))
+    record(db, "mfa-fail-ip", client_ip(request))
+
+
+def check_second_factor(db: DBSession, request: Request, user: User, code: str, *, secret: str | None = None,
+                        allow_recovery: bool = True) -> str:
+    """Verify an authenticator code (or, if allowed, a recovery code) for `user`, rate limited.
+    Consumes what it accepts (the TOTP step, or the recovery code). Returns "totp" or "recovery";
+    raises 429 or 401. Does not commit."""
+    _mfa_guard(db, request, user)
+    secret = secret or mfa.decrypt_secret(user.mfa_secret)
+    if secret and mfa.looks_like_totp(code):
+        step = mfa.match_totp(secret, code, user.mfa_last_step)
+        if step is not None:
+            user.mfa_last_step = step
+            return "totp"
+    elif allow_recovery and mfa.normalize_recovery(code):
+        rc = db.execute(select(MfaRecoveryCode).where(
+            MfaRecoveryCode.user_id == user.id, MfaRecoveryCode.code_hash == mfa.recovery_hash(code),
+            MfaRecoveryCode.used_at.is_(None),
+        )).scalar_one_or_none()
+        if rc is not None:
+            rc.used_at = utcnow()
+            return "recovery"
+    db.rollback()
+    _mfa_fail(db, request, user)
+    raise HTTPException(401, "that code is not right")
+
+
+def _issue_recovery_codes(db: DBSession, user: User) -> list[str]:
+    db.execute(delete(MfaRecoveryCode).where(MfaRecoveryCode.user_id == user.id))
+    codes = mfa.new_recovery_codes()
+    now = utcnow()
+    db.add_all([MfaRecoveryCode(user_id=user.id, code_hash=mfa.recovery_hash(c), created_at=now) for c in codes])
+    return codes
+
+
+def _recovery_remaining(db: DBSession, user: User) -> int:
+    from sqlalchemy import func
+
+    return db.execute(select(func.count()).select_from(MfaRecoveryCode).where(
+        MfaRecoveryCode.user_id == user.id, MfaRecoveryCode.used_at.is_(None))).scalar_one()
+
+
+@router.post("/login/mfa")
+def login_mfa(body: CodeIn, request: Request, response: Response, db: DBSession = Depends(get_db)):
+    """Second step of sign-in: an authenticator code or a recovery code."""
+    value = request.cookies.get(mfa.CHALLENGE_COOKIE)
+    uid = mfa.challenge_user_id(value)
+    user = db.get(User, uid) if uid else None
+    if user is None or not mfa.check_challenge(value, user.id, user.password_hash) or not mfa_enabled(user):
+        raise HTTPException(400, "sign in again: the sign-in step expired")
+    membership = db.execute(select(Membership).where(Membership.user_id == user.id)).scalars().first()
+    if membership is None:
+        raise HTTPException(400, "sign in again: the sign-in step expired")
+    method = check_second_factor(db, request, user, body.code)
+    db.execute(delete(Session).where(Session.user_id == user.id, Session.expires_at < utcnow()))
+    _start_session(db, response, user.id)
+    if method == "recovery":
+        append_event(db, membership.firm_id, "user.mfa_recovery_code_used", {
+            "actor": user.email, "remaining": _recovery_remaining(db, user)})
+    db.commit()
+    response.delete_cookie(mfa.CHALLENGE_COOKIE, path="/api/auth", httponly=True, samesite="strict",
+                           secure=get_settings().is_production)
+    return me_payload(user, db.get(Firm, membership.firm_id), membership.role)
+
+
+@router.get("/mfa")
+def mfa_status(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
+    return {
+        "enabled": mfa_enabled(ctx.user),
+        "enabled_at": iso(ctx.user.mfa_enabled_at),
+        "recovery_codes_remaining": _recovery_remaining(db, ctx.user) if mfa_enabled(ctx.user) else 0,
+        "required_by_firm": bool(ctx.firm.require_mfa),
+    }
+
+
+@router.post("/mfa/setup")
+def mfa_setup(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
+    """Start enrolment: a new secret, kept pending until a code from it is confirmed."""
+    if mfa_enabled(ctx.user):
+        raise HTTPException(409, "two-step sign-in is already on; turn it off first to move it to a new device")
+    secret = mfa.new_secret()
+    ctx.user.mfa_pending_secret = mfa.encrypt_secret(secret)
+    db.commit()
+    uri = mfa.otpauth_uri(ctx.user.email, secret)
+    return {"secret": secret, "otpauth_uri": uri, "qr_svg": mfa.qr_svg(uri)}
+
+
+@router.post("/mfa/enable")
+def mfa_enable(body: CodeIn, request: Request, ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
+    user = ctx.user
+    if mfa_enabled(user):
+        raise HTTPException(409, "two-step sign-in is already on")
+    pending = mfa.decrypt_secret(user.mfa_pending_secret)
+    if not pending:
+        raise HTTPException(400, "start the set-up again")
+    check_second_factor(db, request, user, body.code, secret=pending, allow_recovery=False)
+    user.mfa_secret, user.mfa_pending_secret, user.mfa_enabled_at = user.mfa_pending_secret, None, utcnow()
+    codes = _issue_recovery_codes(db, user)
+    append_event(db, ctx.firm.id, "user.mfa_enabled", {"actor": user.email, "method": "totp",
+                                                       "recovery_codes_issued": len(codes)})
+    db.commit()
+    return {"enabled": True, "recovery_codes": codes}
+
+
+@router.post("/mfa/disable")
+def mfa_disable(body: CodeIn, request: Request, ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
+    user = ctx.user
+    if not mfa_enabled(user):
+        raise HTTPException(409, "two-step sign-in is not on")
+    if ctx.firm.require_mfa:
+        raise HTTPException(409, "your firm requires two-step sign-in, so it cannot be turned off")
+    check_second_factor(db, request, user, body.code)
+    user.mfa_secret, user.mfa_pending_secret, user.mfa_enabled_at, user.mfa_last_step = None, None, None, None
+    db.execute(delete(MfaRecoveryCode).where(MfaRecoveryCode.user_id == user.id))
+    append_event(db, ctx.firm.id, "user.mfa_disabled", {"actor": user.email})
+    db.commit()
+    return {"enabled": False}
+
+
+@router.post("/mfa/recovery-codes")
+def mfa_new_recovery_codes(body: CodeIn, request: Request, ctx: Ctx = Depends(current_ctx),
+                           db: DBSession = Depends(get_db)):
+    user = ctx.user
+    if not mfa_enabled(user):
+        raise HTTPException(409, "two-step sign-in is not on")
+    check_second_factor(db, request, user, body.code)
+    codes = _issue_recovery_codes(db, user)
+    append_event(db, ctx.firm.id, "user.mfa_recovery_codes_replaced", {"actor": user.email, "issued": len(codes)})
+    db.commit()
+    return {"recovery_codes": codes}
 
 
 @router.post("/logout")

@@ -45,6 +45,8 @@ const AnnualReviews = lazyRoute(() => import('./pages/app/Program'), 'AnnualRevi
 const AnnualReviewDetail = lazyRoute(() => import('./pages/app/Program'), 'AnnualReviewDetail');
 const CrsLog = lazyRoute(() => import('./pages/app/Program'), 'CrsLog');
 const TeamPage = lazyRoute(() => import('./pages/app/Program'), 'TeamPage');
+const SecurityPage = lazyRoute(() => import('./pages/app/Security'), 'default');
+const Unsubscribe = lazyRoute(() => import('./pages/Unsubscribe'), 'default');
 
 const APP_PAGES: LazyRoute[] = [Dashboard, ReviewList, Promoters, Calendar, Billing];
 const PUBLIC_NEXT: LazyRoute[] = [Check, PricingPage, Signup];
@@ -70,7 +72,9 @@ function routesFor(pathname: string): LazyRoute[] {
   if (p === '/guides') return [GuidesIndex];
   if (p.startsWith('/guides/')) return [GuidePage];
   if (p === '/signup' || p === '/login' || p === '/forgot' || p === '/reset' || p === '/invite') return [Signup];
+  if (p === '/fingerprint/unsubscribe') return [Unsubscribe];
   if (p === '/choose-plan') return [Shell, Billing];
+  if (p.startsWith('/app/security')) return [Shell, SecurityPage];
   if (p === '/app') return [Shell, Dashboard];
   if (p.startsWith('/app/reviews')) return [Shell, ReviewList];
   if (p.startsWith('/app/promoters') || p.startsWith('/app/vendors')) return [Shell, Promoters];
@@ -105,6 +109,8 @@ const TITLES: [RegExp, string][] = [
   [/^\/app\/annual-review/, 'Annual review · Plumb'],
   [/^\/app\/crs/, 'Form CRS deliveries · Plumb'],
   [/^\/app\/team/, 'Team · Plumb'],
+  [/^\/app\/security/, 'Sign-in security · Plumb'],
+  [/^\/fingerprint\/unsubscribe/, 'Daily fingerprint email · Plumb'],
   [/^\/app\/reviews\/new/, 'New marketing review · Plumb'],
   [/^\/app\/reviews\/./, 'Marketing review · Plumb'],
   [/^\/app\/reviews/, 'Marketing reviews · Plumb'],
@@ -243,6 +249,7 @@ export function AppRoutes() {
             <Route path="/forgot" element={<Forgot />} />
             <Route path="/reset" element={<Reset />} />
             <Route path="/invite" element={<InvitePage />} />
+            <Route path="/fingerprint/unsubscribe" element={<Unsubscribe />} />
             <Route path="/app" element={<Shell />}>
               <Route index element={<Dashboard />} />
               <Route path="reviews" element={<ReviewList />} />
@@ -261,6 +268,7 @@ export function AppRoutes() {
               <Route path="annual-review/:id" element={<AnnualReviewDetail />} />
               <Route path="crs" element={<CrsLog />} />
               <Route path="team" element={<TeamPage />} />
+              <Route path="security" element={<SecurityPage />} />
               <Route path="*" element={<p className="muted">No such page in the app.</p>} />
             </Route>
             <Route path="/choose-plan" element={<Shell />}>

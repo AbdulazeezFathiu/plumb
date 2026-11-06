@@ -13,15 +13,16 @@ from . import db as dbmod
 from . import roster
 from .config import get_settings
 from .models import ImmutableRecordError
-from .routers import admin, auth, billing, program, public, records
+from .routers import admin, auth, billing, cron, program, public, records, security
 
 log = logging.getLogger("plumb")
 logging.basicConfig(level=logging.INFO)
 
 MUTATING = {"POST", "PUT", "PATCH", "DELETE"}
 # Endpoints that must accept requests without the CSRF header: Stripe calls the webhook directly,
-# and the free public check holds no session state.
-CSRF_EXEMPT = {"/api/stripe/webhook", "/api/scan"}
+# the free public check holds no session state, and the fingerprint unsubscribe is authorized by
+# its signed per-firm token (mail clients POST it directly, RFC 8058).
+CSRF_EXEMPT = {"/api/stripe/webhook", "/api/scan", "/api/fingerprint/unsubscribe"}
 CSRF_HEADER = "x-requested-with"
 CSRF_VALUE = "plumb"
 
@@ -93,7 +94,8 @@ def create_app() -> FastAPI:
         log.exception("unhandled error: %s", exc)
         return JSONResponse({"detail": "internal error"}, status_code=500)
 
-    for r in (auth.router, public.router, records.router, program.router, billing.router, admin.router):
+    for r in (auth.router, public.router, records.router, program.router, billing.router, admin.router,
+              cron.router, security.router):
         app.include_router(r)
     return app
 

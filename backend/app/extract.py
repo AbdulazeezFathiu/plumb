@@ -75,8 +75,13 @@ def extract_docx(data: bytes) -> str:
     return _clean("\n".join(parts))
 
 
+AI_OFF_FOR_IMAGES = ("Screenshots are read by Anthropic's AI, which is off for your firm. Turn on AI processing in "
+                     "Settings, upload a PDF or Word file, or paste the text")
+
+
 def extract_image(data: bytes, media_type: str) -> str:
-    """Transcribe an image with Claude (only when ANTHROPIC_API_KEY is set)."""
+    """Transcribe an image with Claude (only when ANTHROPIC_API_KEY is set and the firm has AI
+    processing on). The image is sent to Anthropic's API; nothing else is."""
     s = get_settings()
     if not s.ANTHROPIC_API_KEY:
         raise ExtractionError("Plumb cannot read text from images on this account yet. Paste the text, or upload a PDF or Word file")
@@ -103,9 +108,12 @@ def extract_image(data: bytes, media_type: str) -> str:
         raise ExtractionError("The text in that image could not be read. Paste the text instead") from e
 
 
-def extract(data: bytes, filename: str) -> tuple[str, str]:
-    """Return (kind, text)."""
+def extract(data: bytes, filename: str, allow_ai: bool = True) -> tuple[str, str]:
+    """Return (kind, text). `allow_ai=False` (the firm's AI processing switch is off) refuses
+    images rather than sending them to the AI provider."""
     kind = sniff(data, filename)
+    if kind in ("png", "jpeg") and not allow_ai:
+        raise ExtractionError(AI_OFF_FOR_IMAGES)
     if kind == "pdf":
         text = extract_pdf(data)
     elif kind == "docx":

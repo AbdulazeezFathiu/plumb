@@ -5,6 +5,7 @@ from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     Date,
     DateTime,
@@ -35,6 +36,11 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(320), unique=True, index=True)
     password_hash: Mapped[str] = mapped_column(String(255))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    # Two-step sign-in (TOTP). Secrets are encrypted (app/mfa.py), never stored in the clear.
+    mfa_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_pending_secret: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mfa_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mfa_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
 
     memberships: Mapped[list["Membership"]] = relationship(back_populates="user")
 
@@ -63,9 +69,16 @@ class Firm(Base):
     sole_access_person: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Last time the owner saved the firm profile (drives the first-run checklist).
     profile_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    # Optional AI pre-review of in-app marketing reviews (Anthropic). On by default; the owner can
-    # switch it off, and then only the deterministic rule checks run.
-    ai_prereview: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    # Optional AI processing (Anthropic): the AI pre-review of in-app marketing reviews and reading
+    # text from uploaded screenshots. OFF for new firms (migration 0007); the owner can switch it
+    # on. Off = only the deterministic rule checks run and screenshots are refused.
+    ai_prereview: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Every user must have two-step sign-in before using the app (owner setting).
+    require_mfa: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
+    # Daily fingerprint email to the owner (opt-out), and the chain position last emailed.
+    fingerprint_email: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
+    fingerprint_last_seq: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    fingerprint_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     annual_review_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     custody_exam_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
@@ -486,3 +499,49 @@ class CallRequest(Base):
     source: Mapped[str | None] = mapped_column(String(80), nullable=True)
     alerted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+# --- Trust and security (migration 0007) ---------------------------------------------------
+
+
+class MfaRecoveryCode(Base):
+    """One-time recovery codes for two-step sign-in. Only a keyed hash is stored."""
+
+    __tablename__ = "mfa_recovery_codes"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class FingerprintEmail(Base):
+    """A daily fingerprint email (the chain head emailed to the firm). Deliberately kept OUT of
+    the evidence chain: recording it there would itself be a new event every day."""
+
+    __tablename__ = "fingerprint_emails"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    firm_id: Mapped[int] = mapped_column(ForeignKey("firms.id"), index=True)
+    chain_length: Mapped[int] = mapped_column(Integer)
+    chain_head: Mapped[str] = mapped_column(String(64))
+    new_events: Mapped[int] = mapped_column(Integer)
+    chain_ok: Mapped[bool] = mapped_column(Boolean)
+    recipients: Mapped[str] = mapped_column(Text)
+    sent: Mapped[bool] = mapped_column(Boolean)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class CronRun(Base):
+    """One run of one job in the daily dispatcher (app/routers/cron.py)."""
+
+    __tablename__ = "cron_runs"
+    __table_args__ = (Index("ix_cron_runs_job_started", "job", "started_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    job: Mapped[str] = mapped_column(String(64))
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    ok: Mapped[bool] = mapped_column(Boolean, default=False)
+    detail: Mapped[dict | None] = mapped_column(JSON, nullable=True)

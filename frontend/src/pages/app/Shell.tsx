@@ -36,6 +36,7 @@ const NAV: { group: string; items: { to: string; label: string; end?: boolean }[
       { to: '/app/team', label: 'Team' },
       { to: '/app/billing', label: 'Plan & billing' },
       { to: '/app/settings', label: 'Firm profile' },
+      { to: '/app/security', label: 'Sign-in security' },
     ],
   },
 ];
@@ -85,7 +86,7 @@ export default function Shell() {
     }
   }, [loc.pathname]);
   useEffect(() => {
-    if (me && !isPlanActive(me.firm) && loc.pathname === '/app' && !loc.search.includes('checkout=') && !sessionStorage.getItem('plumb-picked')) {
+    if (me && !me.mfa_enrollment_required && !isPlanActive(me.firm) && loc.pathname === '/app' && !loc.search.includes('checkout=') && !sessionStorage.getItem('plumb-picked')) {
       try {
         sessionStorage.setItem('plumb-picked', '1');
       } catch {
@@ -94,6 +95,12 @@ export default function Shell() {
       nav('/app/billing', { replace: true });
     }
   }, [me, loc.pathname, loc.search, nav]);
+
+  // The firm requires two-step sign-in and this user has not set it up: nothing else opens until
+  // they do (the API refuses other calls with 403 meanwhile).
+  useEffect(() => {
+    if (me?.mfa_enrollment_required && !loc.pathname.startsWith('/app/security')) nav('/app/security', { replace: true });
+  }, [me, loc.pathname, nav]);
 
   useEffect(() => setMenu(false), [loc.pathname]);
   useEffect(() => {
@@ -145,6 +152,7 @@ export default function Shell() {
   const viewer = me.user.role === 'viewer';
   const canWrite = active && !blocked && !viewer;
   const onBilling = loc.pathname.startsWith('/app/billing');
+  const enrolling = !!me.mfa_enrollment_required;
   const confirmingCheckout = !active && loc.search.includes('checkout=success');
 
   return (
@@ -171,7 +179,7 @@ export default function Shell() {
             </button>
           </div>
           <nav id="side-nav" className="side-nav" aria-label="Plumb">
-            {NAV.map((g) => (
+            {!enrolling && NAV.map((g) => (
               <div className="side-group" key={g.group}>
                 <span className="side-label">{g.group}</span>
                 {g.items.map((i) => (
@@ -205,7 +213,7 @@ export default function Shell() {
               </div>
             </div>
           )}
-          {!viewer && !onBilling && !confirmingCheckout && (!active || blocked) && (
+          {!enrolling && !viewer && !onBilling && !confirmingCheckout && (!active || blocked) && (
             <div className="banner" role="status">
               <div>
                 <b>{!active ? 'Choose a plan to start recording.' : 'Your plan is not active.'}</b>{' '}

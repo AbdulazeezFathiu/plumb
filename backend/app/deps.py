@@ -16,6 +16,16 @@ COOKIE_NAME = "plumb_session"
 ACTIVE_STATUSES = {"active", "trialing"}
 
 
+MFA_ENROLL_REQUIRED = "your firm requires two-step sign-in: set it up to continue"
+# What a signed-in user who still has to enrol can reach: who am I, and the enrolment itself.
+_MFA_EXEMPT_PREFIXES = ("/api/auth/mfa",)
+_MFA_EXEMPT_PATHS = {"/api/auth/me", "/api/auth/logout"}
+
+
+def _mfa_exempt(path: str) -> bool:
+    return path in _MFA_EXEMPT_PATHS or path.startswith(_MFA_EXEMPT_PREFIXES)
+
+
 @dataclass
 class Ctx:
     user: User
@@ -44,6 +54,8 @@ def current_ctx(request: Request, db: DBSession = Depends(get_db)) -> Ctx:
     sess, user, membership, firm = row
     if as_utc(sess.expires_at) <= utcnow():
         raise HTTPException(401, "session expired")
+    if firm.require_mfa and user.mfa_enabled_at is None and not _mfa_exempt(request.url.path):
+        raise HTTPException(403, MFA_ENROLL_REQUIRED)
     return Ctx(user=user, firm=firm, role=membership.role, session=sess)
 
 

@@ -62,6 +62,18 @@ export default function Security() {
                   Encryption <b>TLS in transit · at rest by the database provider</b>
                 </li>
                 <li>
+                  Two-step sign-in <b>authenticator app, owners can require it</b>
+                </li>
+                <li>
+                  AI processing <b>off by default, owner turns it on</b>
+                </li>
+                <li>
+                  Backups <b>nightly, encrypted, 30 days, separate provider</b>
+                </li>
+                <li>
+                  Daily fingerprint <b>emailed to the owner when the record changes</b>
+                </li>
+                <li>
                   Card numbers <b>never seen, Stripe handles payment</b>
                 </li>
                 <li>

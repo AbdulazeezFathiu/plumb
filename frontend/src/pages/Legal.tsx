@@ -422,7 +422,8 @@ export function Privacy() {
 
       <h2>9. Security</h2>
       <p>
-        Encryption in transit and at rest, hashed passwords and session tokens, CSRF protection and rate limits. The details are
+        Encryption in transit and at rest, hashed passwords and session tokens, optional two-step sign-in, CSRF protection, rate
+        limits and encrypted nightly backups. The details are
         on the <Link to="/security">security page</Link>. If a breach affects your personal information, we tell you as the law
         requires, and for firm data within 72 hours as the DPA says.
       </p>
@@ -490,12 +491,16 @@ export function Dpa() {
       <h2>4. What Plumb commits to</h2>
       <ul>
         <li>Use firm data only to provide, secure and support the service for that firm, and never sell it or use it to advertise.</li>
-        <li>Not use firm data to train AI models, and use only AI providers whose terms say API inputs are not used for training.</li>
+        <li>
+          Not use firm data to train AI models, and use only AI providers whose terms say API inputs are not used for training. AI
+          processing (Anthropic) is off by default for new firms and runs only for firms whose owner turns it on.
+        </li>
         <li>Limit access to firm data to the person who operates Plumb, only as needed to run the service or when the firm asks for help, and bind anyone given access in future to confidentiality.</li>
         <li>
           Keep the safeguards described on the <Link to="/security">security page</Link> in place: encryption in transit and at
-          rest, hashed passwords and session tokens, CSRF protection, rate limits and an append-only evidence chain. We will not
-          reduce them in a way that lowers the protection of firm data.
+          rest, hashed passwords and session tokens, optional two-step sign-in that the firm owner can require, CSRF protection,
+          rate limits, an append-only evidence chain, and encrypted nightly backups kept for 30 days at a provider other than the
+          database host. We will not reduce them in a way that lowers the protection of firm data.
         </li>
         <li>Answer the firm's reasonable written due-diligence questionnaire once a year at no charge, and more often after a security incident.</li>
       </ul>
@@ -544,6 +549,22 @@ export function Dpa() {
         </table>
       </div>
 
+      <p>
+        AI processing by Anthropic is off by default for new firms. A firm's owner can turn it on in the firm settings; from then
+        on, the text of each new review is sent for an AI pre-review and uploaded screenshots are sent so their text can be read.
+        Anthropic does not train on API inputs by default and deletes API inputs and outputs within 30 days, keeping them longer
+        only if flagged under its usage policy (up to 2 years) or where the law requires. Plumb has no zero data retention
+        agreement with Anthropic. See Anthropic's{' '}
+        <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" rel="noopener">
+          retention policy
+        </a>{' '}
+        (updated 1 July 2026) and{' '}
+        <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training" rel="noopener">
+          model training policy
+        </a>{' '}
+        (updated 18 August 2026).
+      </p>
+
       <h2 id="export">7. Full indexed export, guaranteed</h2>
       <p>
         At any time, including after cancellation and whatever the billing status, the firm can download a complete export of
@@ -570,7 +591,8 @@ export function Dpa() {
         <li>
           On written request, Plumb deletes the firm's records within 30 days, after confirming that the firm has a final export,
           and confirms the deletion in writing. Copies in the database provider's restore history age out within that provider's
-          retention window and are not restored except to recover the service.
+          retention window, and Plumb's encrypted nightly backups (section 4) age out within 30 days of the deletion; neither is
+          restored except to recover the service. If a recovery ever brings back records the firm asked us to delete, we delete them again.
         </li>
         <li>
           Before asking for deletion, the firm should check its own retention duties: Plumb cannot recover records once they are

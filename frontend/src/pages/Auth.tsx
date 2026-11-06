@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { api, ApiError, isPlanActive, type RosterFirm } from '../api';
+import { api, ApiError, isPlanActive, needsMfa, type Me, type RosterFirm } from '../api';
 import { Wordmark } from '../components/Mark';
 import { Scaffold } from '../components/SiteChrome';
 import { CONTACT_EMAIL, mailto } from '../contact';
@@ -314,6 +314,17 @@ export function Login() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  // Second step: the account uses two-step sign-in, so the password alone does not open it.
+  const [step, setStep] = useState<'password' | 'code'>('password');
+  const [code, setCode] = useState('');
+  const [recovery, setRecovery] = useState(false);
+
+  const enter = (me: Me) => {
+    const next = params.get('next');
+    if (me.mfa_enrollment_required) nav('/app/security', { replace: true });
+    else if (!isPlanActive(me.firm)) nav('/app/billing', { replace: true });
+    else nav(next && next.startsWith('/app') ? next : '/app', { replace: true });
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -323,16 +334,103 @@ export function Login() {
     setBusy(true);
     setProblem('');
     try {
-      const me = await api.login({ email: email.trim(), password });
-      const next = params.get('next');
-      if (!isPlanActive(me.firm)) nav('/app/billing', { replace: true });
-      else nav(next && next.startsWith('/app') ? next : '/app', { replace: true });
+      const r = await api.login({ email: email.trim(), password });
+      if (needsMfa(r)) {
+        setStep('code');
+        setCode('');
+        setBusy(false);
+        return;
+      }
+      enter(r);
     } catch (err) {
       const e2 = err as ApiError;
       setProblem(e2.status === 401 ? 'That email and password do not match.' : e2.detail);
       setBusy(false);
     }
   };
+
+  const submitCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    const c = code.trim();
+    if (!c) return setProblem(recovery ? 'Type one of your recovery codes.' : 'Type the 6-digit code from your authenticator app.');
+    if (!recovery && !/^\d{6}$/.test(c.replace(/\s/g, ''))) return setProblem('The code from your authenticator app is 6 digits.');
+    setBusy(true);
+    setProblem('');
+    try {
+      enter(await api.loginMfa(recovery ? c : c.replace(/\s/g, '')));
+    } catch (err) {
+      const e2 = err as ApiError;
+      if (e2.status === 400) {
+        setStep('password');
+        setPassword('');
+        setProblem('That sign-in took too long. Type your password again.');
+      } else if (e2.status === 401) {
+        setProblem(recovery ? 'That recovery code is not right, or it has been used.' : 'That code is not right. Check the clock on your phone, then try the newest code.');
+      } else {
+        setProblem(e2.detail);
+      }
+      setBusy(false);
+    }
+  };
+
+  if (step === 'code') {
+    return (
+      <AuthFrame eyebrow="Two-step sign-in" title="Enter your code." foot={<>Lost your phone and your recovery codes? Write to <a href={mailto('Locked out of two-step sign-in')}>{CONTACT_EMAIL}</a>.</>}>
+        <p className="auth-lede">
+          {recovery
+            ? 'Type one of the recovery codes you saved when you turned on two-step sign-in. Each code works once.'
+            : `Open your authenticator app and type the 6-digit code for Plumb (${email.trim()}).`}
+        </p>
+        <form onSubmit={submitCode} noValidate aria-busy={busy}>
+          <label className="field">
+            <span>{recovery ? 'Recovery code' : 'Authenticator code'}</span>
+            <input
+              key={recovery ? 'rc' : 'otp'}
+              name={recovery ? 'recovery-code' : 'otp'}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              inputMode={recovery ? 'text' : 'numeric'}
+              autoComplete={recovery ? 'off' : 'one-time-code'}
+              placeholder={recovery ? 'xxxxx-xxxxx' : '123456'}
+              maxLength={recovery ? 32 : 7}
+              autoFocus
+              required
+            />
+          </label>
+          <button className="button" type="submit" disabled={busy} style={{ width: '100%' }}>
+            {busy ? 'Checking…' : 'Sign in'}
+          </button>
+          {problem && <p className="problem" role="alert">{problem}</p>}
+          <p className="auth-small">
+            <button
+              className="button link"
+              type="button"
+              onClick={() => {
+                setRecovery((r) => !r);
+                setCode('');
+                setProblem('');
+              }}
+            >
+              {recovery ? 'Use the authenticator app instead' : 'Use a recovery code instead'}
+            </button>
+            {' · '}
+            <button
+              className="button link"
+              type="button"
+              onClick={() => {
+                setStep('password');
+                setPassword('');
+                setProblem('');
+              }}
+            >
+              Start again
+            </button>
+          </p>
+        </form>
+      </AuthFrame>
+    );
+  }
 
   return (
     <AuthFrame eyebrow="Sign in" title="Welcome back." foot={<>New to Plumb? <Link to="/signup">Create an account</Link></>}>

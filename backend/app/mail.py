@@ -10,7 +10,8 @@ from .config import get_settings
 log = logging.getLogger("plumb.mail")
 
 
-def send_mail(to: str, subject: str, text: str, reply_to: str | None = None) -> bool:
+def send_mail(to: str, subject: str, text: str, reply_to: str | None = None,
+              headers: dict[str, str] | None = None) -> bool:
     s = get_settings()
     if not s.RESEND_API_KEY:
         log.info("MAIL (not sent, RESEND_API_KEY unset) to=%s subject=%s\n%s", to, subject, text)
@@ -20,7 +21,8 @@ def send_mail(to: str, subject: str, text: str, reply_to: str | None = None) -> 
             "https://api.resend.com/emails",
             headers={"Authorization": f"Bearer {s.RESEND_API_KEY}"},
             json={"from": s.MAIL_FROM, "to": [to], "subject": subject, "text": text,
-                  **({"reply_to": reply_to} if reply_to else {})},
+                  **({"reply_to": reply_to} if reply_to else {}),
+                  **({"headers": headers} if headers else {})},
             timeout=10,
         )
         if r.status_code >= 300:
