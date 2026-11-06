@@ -20,7 +20,7 @@ const GROUP_TITLE: Record<Severity, string> = {
 };
 
 /* The scanner guesses the firm name from the page title; menus and taglines sometimes leak in. */
-const JUNK = /\b(close menu|open menu|menu|skip to (main )?content|toggle navigation|home page|homepage)\b/i;
+const JUNK = /\b(close menu|open menu|menu|skip to (main )?content|toggle navigation|home page|homepage|icon|facebook|instagram|linkedin)\b/i;
 export function displayName(guess: string | null | undefined, host: string): string {
   const g = (guess || '').replace(/\s+/g, ' ').trim();
   if (!g || g.length > 70 || JUNK.test(g)) return host;
