@@ -1,8 +1,8 @@
 /* Short blocks shared by the landing page and /product: where Plumb fits next to a consultant or
    Smartria, what applies to state-registered firms, and how the optional AI pre-review works.
    Keep every line true to the product: the consultant seat is the read-only team seat, the AI
-   switch is the firm setting `ai_prereview` (on by default for in-app reviews; never used by the
-   free website check). */
+   switch is the firm setting `ai_prereview` (off by default for new firms, the owner turns it on; it
+   also governs screenshot text extraction; never used by the free website check). */
 import { Link } from 'react-router-dom';
 
 export function FitsGrid() {
@@ -45,10 +45,10 @@ export function AiNote({ long = false }: { long?: boolean }) {
     <div className="ai-note">
       <span className="label">About the AI</span>
       <p>
-        Every review runs Plumb's fixed rule checks. On top of those, an optional AI pre-review (Anthropic's Claude) reads the
-        marketing text and may add items, each labeled as AI. It is on by default for reviews inside the app and you can switch
-        it off in your firm settings. Screenshots you upload are read by the same provider to get their text. The free website check never uses AI. Anthropic does not train on API inputs. You make
-        every decision.
+        Every review runs Plumb's fixed rule checks. On top of those, an optional AI pre-review (Anthropic's Claude) can read
+        the marketing text and add items, each labeled as AI. It is off until your firm's owner turns it on in the firm
+        settings, and the same switch lets Plumb read the text of screenshots you upload. The free website check never uses AI.
+        Anthropic does not train on API inputs by default and deletes them within 30 days. You make every decision.
         {long && (
           <>
             {' '}

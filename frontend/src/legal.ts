@@ -48,8 +48,8 @@ export function partyLine(): string {
 export const SUBPROCESSORS: { name: string; role: string; data: string; where: string; url: string }[] = [
   {
     name: 'Vercel, Inc.',
-    role: 'Application hosting and serverless functions',
-    data: 'All service data in transit through the application; request logs (IP address, path, time)',
+    role: 'Application hosting and serverless functions, and encrypted nightly database backups (Vercel Blob)',
+    data: 'All service data in transit through the application; request logs (IP address, path, time); the nightly backup copies, encrypted before upload (the key is never stored with the backups)',
     where: 'United States (Washington, D.C. area, region iad1)',
     url: 'https://vercel.com/legal/privacy-policy',
   },
@@ -76,10 +76,10 @@ export const SUBPROCESSORS: { name: string; role: string; data: string; where: s
   },
   {
     name: 'Anthropic, PBC',
-    role: 'Optional AI pre-review of marketing text inside the app',
-    data: 'The marketing text submitted for review. Under Anthropic commercial terms, API inputs are not used to train models',
+    role: 'Optional AI processing inside the app, off by default: pre-review of marketing text and reading text from uploaded screenshots',
+    data: 'Only for firms that turn it on: the marketing text submitted for review, and screenshot images uploaded for text extraction. Under its commercial terms Anthropic does not train on API inputs by default, and deletes API inputs and outputs within 30 days, longer only if flagged under its usage policy (up to 2 years) or where the law requires. Plumb has no zero data retention agreement with Anthropic',
     where: 'United States',
-    url: 'https://www.anthropic.com/legal/privacy',
+    url: 'https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data',
   },
   {
     name: 'Apple Inc. (iCloud Mail)',

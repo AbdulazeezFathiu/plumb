@@ -12,7 +12,7 @@ export const VENDOR_SUMMARY: [string, string][] = [
   ['Contact', `The Meridian Intelligence · ${LEGAL.email} (a named accountable person is available on request)`],
   ['Service', 'Compliance record-keeping software for small investment advisers (software as a service)'],
   ['Customer information held', 'No client account data; may name people behind published testimonials (see section B)'],
-  ['Data location', 'United States, US East (Vercel iad1 and Neon on AWS us-east-1)'],
+  ['Data location', 'United States, US East (Vercel iad1 and Neon on AWS us-east-1; encrypted nightly backups in Vercel Blob, iad1)'],
   ['Breach notice to the firm', 'Within 72 hours of becoming aware, as a contractual term (DPA section 5)'],
   ['Certifications', 'None. No SOC 2 report, no ISO 27001 certificate'],
   ['Contract documents', 'Terms of Service, Privacy Policy, Data Processing Addendum (plumbcompliance.com/terms, /privacy, /dpa)'],
@@ -59,7 +59,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'Where is data stored and processed?',
-        a: 'In the United States, US East: application functions on Vercel (region iad1, Washington, D.C. area) and the Postgres database on Neon (AWS us-east-1, Northern Virginia).',
+        a: 'In the United States, US East: application functions on Vercel (region iad1, Washington, D.C. area), the Postgres database on Neon (AWS us-east-1, Northern Virginia), and the encrypted nightly backups in a private Vercel Blob store (iad1). For firms that turn on AI processing, review text and uploaded screenshots are also sent to Anthropic in the United States (section C).',
       },
       {
         q: 'Is any data accessed from outside the United States?',
@@ -77,7 +77,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'How are user accounts protected?',
-        a: 'Passwords are hashed with Argon2. Sessions are random tokens in httpOnly, SameSite, Secure cookies, and only a keyed hash of each token is stored, so a copy of the database does not yield working sessions. State-changing requests need a same-site header (CSRF protection). Sign-in, signup, the public check and forms are rate limited.',
+        a: 'Passwords are hashed with Argon2. Sessions are random tokens in httpOnly, SameSite, Secure cookies, and only a keyed hash of each token is stored, so a copy of the database does not yield working sessions. State-changing requests need a same-site header (CSRF protection). Two-step sign-in with an authenticator app (time-based one-time codes) is available to every user, with ten one-time recovery codes stored only as hashes; the firm owner can require it for everyone at the firm, and a user without it must set it up before opening the record. Turning it on or off and the firm-wide requirement are recorded in the firm\'s evidence chain. Sign-in, code attempts, signup, the public check and forms are rate limited.',
       },
       {
         q: 'Who at the vendor can access firm data?',
@@ -85,11 +85,11 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'Can records be altered or back-dated?',
-        a: 'Review decisions cannot be edited in the app once made; a change is a new version linked to the old one. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result. The chain shows a later edit to anyone who holds a copy of the latest fingerprint from before it, including an edit by Plumb\'s operator, who has database access; on its own it proves internal consistency. The firm\'s exports keep that copy outside Plumb, and a daily fingerprint emailed to the firm is planned.',
+        a: 'Review decisions cannot be edited in the app once made; a change is a new version linked to the old one. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result. The chain shows a later edit to anyone who holds a copy of the latest fingerprint from before it, including an edit by Plumb\'s operator, who has database access; on its own it proves internal consistency. Plumb puts that copy outside Plumb: each day there are new events it emails the firm owner the latest fingerprint and event count (the owner can turn this off), and every export holds it too.',
       },
       {
         q: 'Is client data used to train AI models?',
-        a: 'No. Plumb holds no client account data by design, and firm content is not used to train models. The optional AI pre-review of marketing text (on by default for in-app reviews, switchable off in the firm settings, never used by the free website check) and the reading of uploaded screenshots use Anthropic\'s API under commercial terms, under which API inputs are not used to train models.',
+        a: 'No. Plumb holds no client account data by design, and firm content is not used to train models. AI processing is off by default for new firms; the owner can turn it on in the firm settings, and the free website check never uses it. When it is on, the text of each new review (for an AI pre-review) and uploaded screenshots (to read their text) are sent to Anthropic\'s API. Under Anthropic\'s commercial terms it does not train on API inputs by default, and it deletes API inputs and outputs within 30 days, keeping them longer only if flagged under its usage policy (up to 2 years) or where the law requires. Plumb has no zero data retention agreement with Anthropic. Sources: privacy.claude.com articles "How long do you store my organization\'s data?" (updated 1 July 2026) and "Is my data used for model training?" (updated 18 August 2026).',
       },
       {
         q: 'Do you hold SOC 2, ISO 27001 or similar?',
@@ -135,7 +135,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     items: [
       {
         q: 'How is data backed up?',
-        a: 'The database provider (Neon) keeps a point-in-time restore history, which on Plumb\'s current database plan covers a short window. Plumb does not yet keep a separate offsite backup. The firm\'s own protection is the full export: it can be downloaded at any time and kept in the firm\'s records, and we recommend doing so each quarter. Treat that export as the firm\'s separate duplicate copy for Rule 204-2(g): it is the firm\'s control, not Plumb\'s.',
+        a: 'Two layers. The database provider (Neon) keeps a point-in-time restore history, which on Plumb\'s current database plan covers a short window. Each night Plumb also exports the whole database, compresses it and encrypts it with AES-256-GCM, using a key kept in the application\'s secret settings and offline by the operator and never stored with the backups, and stores it in a private Vercel Blob store (US East), a different provider from the database host. Thirty daily copies are kept and older ones are deleted. A restore script decrypts a copy into an empty database and re-verifies every firm\'s evidence chain; restores are tested. The firm\'s own protection is still the full export: it can be downloaded at any time and kept in the firm\'s records, and we recommend doing so each quarter. Treat that export as the firm\'s separate duplicate copy for Rule 204-2(g): it is the firm\'s control, not Plumb\'s.',
       },
       {
         q: 'Can we get all our data out?',

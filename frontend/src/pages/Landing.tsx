@@ -259,15 +259,15 @@ export default function Landing() {
           <div className="split">
             <div>
               <span className="eyebrow">05 / The record</span>
-              <h2>Every decision dated. Later edits show.</h2>
+              <h2>Every decision dated. Edits show against your saved fingerprint.</h2>
               <p className="lede" style={{ marginBottom: 22 }}>
                 A spreadsheet can say anything. Each Plumb decision is stored with a fingerprint of what you reviewed, who
                 decided and when, chained to the entry before it.
               </p>
               <p className="quiet" style={{ fontSize: 15.5 }}>
                 If an entry is changed afterwards, by anyone including us, the chain no longer matches a copy of the latest
-                fingerprint taken before the change. Anyone who holds that copy can see the edit. Your exports keep one outside
-                Plumb, and a daily fingerprint emailed to your firm is coming soon.
+                fingerprint taken before the change. Anyone who holds that copy can see the edit. Plumb emails your firm the
+                latest fingerprint each day there are new events, so a copy sits outside Plumb, and your exports keep one too.
               </p>
               <details className="how">
                 <summary>How the fingerprint works</summary>

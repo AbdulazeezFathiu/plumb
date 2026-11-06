@@ -16,7 +16,7 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Where is it hosted, and which subprocessors are used?',
-    a: 'Everything runs in the United States, US East. Application: Vercel. Database: Postgres from Neon. Payments: Stripe (Plumb never sees or stores card numbers). Transactional email such as password resets: Resend. Optional AI pre-review of marketing text (on by default for in-app reviews, switchable off per firm; never used by the free website check) and reading text from uploaded screenshots: Anthropic; under Anthropic commercial terms, API inputs are not used to train models. Support mail: Apple iCloud Mail; call requests are also copied to the founder\'s Gmail. The full list, with what each holds, is at plumbcompliance.com/dpa#subprocessors.',
+    a: 'Everything runs in the United States, US East. Application: Vercel. Database: Postgres from Neon. Payments: Stripe (Plumb never sees or stores card numbers). Transactional email such as password resets: Resend. Optional AI processing, off by default for new firms and turned on per firm by the owner (never used by the free website check): Anthropic, for the AI pre-review of marketing text and for reading text from uploaded screenshots. Anthropic does not train on API inputs by default and deletes API inputs and outputs within 30 days, longer only if flagged under its usage policy (up to 2 years) or where the law requires; Plumb has no zero data retention agreement (Anthropic\'s policy: privacy.claude.com, "How long do you store my organization\'s data?"). Nightly encrypted database backups: Vercel Blob. Support mail: Apple iCloud Mail; call requests are also copied to the founder\'s Gmail. The full list, with what each holds, is at plumbcompliance.com/dpa#subprocessors.',
   },
   {
     q: 'Is data encrypted?',
@@ -24,7 +24,7 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'How are accounts protected?',
-    a: 'Passwords are hashed with Argon2. Sessions use random tokens in httpOnly, SameSite cookies, and only a keyed hash of each token is stored, so a copy of the database does not yield working sessions. State-changing requests require a same-site header (CSRF protection). Sign-in, signup and the public check are rate limited.',
+    a: 'Passwords are hashed with Argon2. Sessions use random tokens in httpOnly, SameSite cookies, and only a keyed hash of each token is stored, so a copy of the database does not yield working sessions. State-changing requests require a same-site header (CSRF protection). Two-step sign-in with an authenticator app (time-based codes) is available to every user, with ten one-time recovery codes stored only as hashes; a firm owner can require it for everyone at the firm, and users without it are sent to set it up before they can open the record. Turning it on or off, and the firm-wide requirement, are recorded in the firm\'s evidence chain. Sign-in, code attempts, signup and the public check are rate limited.',
   },
   {
     q: 'Who at Plumb can access firm data?',
@@ -36,7 +36,11 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Can records be altered or back-dated?',
-    a: 'Review decisions cannot be edited in the app once made; a change is a new version linked to the old. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result. The chain shows a later edit to anyone holding a copy of the latest fingerprint from before the edit, including an edit by Plumb\'s operator, who has database access. That is why the firm should keep its exports: they hold that copy outside Plumb. A daily fingerprint emailed to the firm is planned.',
+    a: 'Review decisions cannot be edited in the app once made; a change is a new version linked to the old. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result. The chain shows a later edit to anyone holding a copy of the latest fingerprint from before the edit, including an edit by Plumb\'s operator, who has database access. Plumb gives the firm that copy outside Plumb in two ways: each day there are new events, it emails the firm owner the latest fingerprint and event count (owners can turn this off), and every export holds it too.',
+  },
+  {
+    q: 'How is data backed up?',
+    a: 'Each night Plumb exports the whole database, compresses it and encrypts it with AES-256-GCM using a key kept in the application\'s secret settings and offline by the operator, never stored with the backups, then stores it in a private Vercel Blob store (US East), a different provider from the database host. Thirty daily copies are kept and older ones deleted. A tested restore script decrypts a copy into an empty database and re-verifies every firm\'s evidence chain. The database provider\'s own short point-in-time restore history sits in front of that. Your own exports remain your separate copy.',
   },
   {
     q: 'Can we get our data out?',

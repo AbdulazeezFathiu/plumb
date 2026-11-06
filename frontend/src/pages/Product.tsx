@@ -15,7 +15,7 @@ import '../styles/home.css';
 const PARTS: { h: string; p: string; cite: string }[] = [
   {
     h: 'Marketing review log',
-    p: 'Paste the text of a LinkedIn or Instagram caption, a client shout-out you want to repost, or a newsletter; give a page address; or upload a deck (PDF or Word) or a screenshot (PNG or JPEG). Plumb checks it against the Marketing Rule items examiners cite (testimonials and endorsements, third-party ratings and awards, performance figures and screenshots, hypothetical returns) and shows what it found and why. You decide: approve, approve with changes, or reject, with notes. A decision is locked; a change is a new version linked to the old.',
+    p: 'Paste the text of a LinkedIn or Instagram caption, a client shout-out you want to repost, or a newsletter; give a page address; or upload a deck (PDF or Word), or a screenshot (PNG or JPEG) if your firm has AI processing on. Plumb checks it against the Marketing Rule items examiners cite (testimonials and endorsements, third-party ratings and awards, performance figures and screenshots, hypothetical returns) and shows what it found and why. You decide: approve, approve with changes, or reject, with notes. A decision is locked; a change is a new version linked to the old.',
     cite: 'Rule 206(4)-1 · Rule 204-2(a)(11)',
   },
   {
@@ -126,15 +126,16 @@ export default function Product() {
           <div className="split">
             <div>
               <span className="eyebrow">The evidence chain</span>
-              <h2>Dated decisions. Later edits show.</h2>
+              <h2>Dated decisions. Edits show against your saved fingerprint.</h2>
               <p className="quiet" style={{ fontSize: 15.5 }}>
                 Every event that changes the record is stored in order with a fingerprint (<code>sha256(prev_hash + event)</code>)
                 that covers every event before it. If an entry is changed afterwards, by anyone including Plumb's operator, the
                 chain no longer matches a copy of the latest fingerprint taken before the change.
               </p>
               <p className="quiet" style={{ fontSize: 15.5 }}>
-                That protection is only as good as the copy, so keep one outside Plumb: each exam binder export carries the
-                chain and its fingerprint, and a daily fingerprint emailed to your firm is coming soon. The chain supports the
+                That protection is only as good as the copy, so Plumb puts one outside Plumb: each day there are new events it
+                emails your firm the latest fingerprint, and each exam binder export carries the chain and its fingerprint. The
+                chain supports the
                 Rule 204-2(g) duty to protect electronic records from alteration; it does not replace keeping your own copies.
               </p>
               <p className="quiet" style={{ fontSize: 15.5 }}>

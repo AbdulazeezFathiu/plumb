@@ -139,7 +139,9 @@ function normaliseUrl(raw: string): string | null {
 export function NewReview() {
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const { canWrite } = useSession();
+  const { canWrite, me } = useSession();
+  // Screenshots are read by Anthropic, so they need the firm's AI processing switch on.
+  const aiOn = !!me.firm.ai_prereview;
   const supersedes = params.get('supersedes');
   const [title, setTitle] = useState('');
   const [channel, setChannel] = useState<Channel>('website');
@@ -186,6 +188,8 @@ export function NewReview() {
     if (source === 'file') {
       if (!file) next.content = 'Choose a file to upload.';
       else if (!FILE_OK.test(file.name)) next.content = 'Plumb can read PDF, Word (.docx), PNG, JPEG or plain text files.';
+      else if (!aiOn && /\.(png|jpe?g)$/i.test(file.name))
+        next.content = "Screenshots are read by Anthropic's AI, which is off for your firm. Turn on AI processing in Firm profile, upload a PDF or Word file, or paste the text.";
       else if (file.size > MAX_UPLOAD) next.content = 'That file is over 4 MB. Export a smaller PDF, or paste the text instead.';
     }
     setErrs(next);
@@ -325,7 +329,7 @@ export function NewReview() {
             <span className="sr-only">File to review</span>
             <input
               type="file"
-              accept=".pdf,.docx,.png,.jpg,.jpeg,.txt"
+              accept={aiOn ? '.pdf,.docx,.png,.jpg,.jpeg,.txt' : '.pdf,.docx,.txt'}
               aria-invalid={!!errs.content}
               aria-describedby={errs.content ? 'content-err' : undefined}
               onChange={(e) => {
@@ -339,7 +343,11 @@ export function NewReview() {
                   <b>{file.name}</b> · {(file.size / 1024).toFixed(0)} KB · choose a different file
                 </>
               ) : (
-                <>Choose a PDF, Word document or image (up to 4 MB). Plumb reads the text and reviews it.</>
+                <>
+                  {aiOn
+                    ? "Choose a PDF, Word document or screenshot (up to 4 MB). Plumb reads the text and reviews it; screenshots are read by Anthropic's AI."
+                    : 'Choose a PDF or Word document (up to 4 MB). Plumb reads the text and reviews it. Screenshots need AI processing on in Firm profile.'}
+                </>
               )}
             </span>
           </label>

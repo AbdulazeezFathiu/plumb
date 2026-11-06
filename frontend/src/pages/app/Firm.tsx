@@ -282,7 +282,7 @@ export function Evidence() {
       <PageHead
         eyebrow="Record · append only"
         title="Evidence chain"
-        lede="Every event that changed the record, in order. Each event's hash covers the one before it, so an edit or back-dating made later no longer matches a fingerprint copied before it. Your exports keep that copy."
+        lede="Every event that changed the record, in order. Each event's hash covers the one before it, so an edit or back-dating made later no longer matches a fingerprint copied before it. Plumb emails the owner the latest fingerprint each day there are new events, and your exports keep a copy too."
       >
         <button className="button small" onClick={runVerify} disabled={verifying}>
           {verifying ? 'Verifying' : 'Verify the chain'}
@@ -792,10 +792,19 @@ export function Settings() {
             <span>IARs in a state with CE<small>12 credits by 31 December</small></span>
           </label>
           <label className="check">
-            <input type="checkbox" checked={f.ai_prereview !== false} onChange={(e) => set('ai_prereview', e.target.checked)} />
+            <input type="checkbox" name="ai-processing" checked={!!f.ai_prereview} onChange={(e) => set('ai_prereview', e.target.checked)} />
             <span>
-              AI pre-review of marketing text
-              <small>Adds a labeled AI read (Anthropic) to the rule checks on new reviews. Anthropic does not train on API inputs. Off: rule checks only.</small>
+              AI processing (Anthropic): pre-review and screenshot reading
+              <small>
+                Off: rule checks only, and screenshots cannot be uploaded (PDF, Word and pasted text still work). On: the text of each new
+                review is sent to Anthropic for a labeled AI read on top of the rule checks, and uploaded screenshots are sent so their text
+                can be read. Anthropic does not train on API inputs by default and deletes them within 30 days, longer only if flagged under
+                its usage policy (up to 2 years) or where the law requires. Plumb has no zero data retention agreement.{' '}
+                <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">
+                  Anthropic's retention policy
+                </a>
+                .
+              </small>
             </span>
           </label>
         </div>
