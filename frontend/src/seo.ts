@@ -170,7 +170,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Pricing · Plumb: $249 a month or $1,990 a year',
       description:
-        'Plumb is $249 a month, or $1,990 a year for the first 20 founding firms until 30 November 2026. Binder complete in 14 days or money back. Monthly only after.',
+        '$249 a month for any firm, or $1,990 a year for the first 20 founding firms until 30 November 2026, with the binder complete in 14 days or money back.',
       path,
       ogType: 'website',
       jsonLd: graph(software, faqPage(FAQ, '/pricing'), crumbs([['Plumb', '/'], ['Pricing', '/pricing']])),
