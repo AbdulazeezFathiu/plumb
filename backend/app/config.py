@@ -38,6 +38,12 @@ class Settings(BaseSettings):
     # Bearer token for GET /api/admin/funnel (read-only counts). Unset = endpoint off (404).
     ADMIN_FUNNEL_TOKEN: str = ""
     CALL_ALERT_EMAILS: str = "hello@plumbcompliance.com,solagoke21@gmail.com"
+    # Weekly times offered on /call, e.g. "Mon-Thu 15:00-19:00 Africa/Lagos"; several windows are
+    # separated by ";" (a window without a time zone uses the previous one). 15-minute slots.
+    CALL_AVAILABILITY: str = "Mon-Thu 15:00-19:00 Africa/Lagos"
+    # How far ahead slots are offered, and the minimum notice in business days (Mon-Fri).
+    CALL_HORIZON_DAYS: int = 21
+    CALL_LEAD_BUSINESS_DAYS: int = 1
 
     ANTHROPIC_API_KEY: str = ""
     OCR_MODEL: str = "claude-sonnet-5-5"

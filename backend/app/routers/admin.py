@@ -14,12 +14,12 @@ from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session as DBSession
 
 from ..config import get_settings
 from ..db import get_db, utcnow
-from ..models import CallRequest, Firm, FunnelEvent, Membership, ReportRequest, User
+from ..models import CallBooking, CallRequest, Firm, FunnelEvent, Membership, ReportRequest, User
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
@@ -89,6 +89,8 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
         "totals": dict(totals),
         "steps": steps,
         "call_requested": len(calls),
+        "call_booked": db.execute(select(func.count()).select_from(CallBooking).where(
+            CallBooking.created_at >= since, CallBooking.is_test.is_(False))).scalar_one(),
         "text_checked": totals["text_checked"],
         "scans_with_findings": sum(1 for e in finished if ((e.props or {}).get("findings") or 0) > 0),
         "report_emails": {"requested": len(emailed), "sent": sum(1 for r in emailed if r.sent)},
@@ -126,3 +128,24 @@ def activate_internal_firm(body: InternalFirmIn, request: Request, db: DBSession
     firm.plan, firm.plan_status = "monthly", "active"
     db.commit()
     return {"firm_id": firm.id, "plan": firm.plan, "plan_status": firm.plan_status}
+
+
+class TestCallsIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+@router.post("/call-bookings/delete-test")
+def delete_test_calls(body: TestCallsIn, request: Request, db: DBSession = Depends(get_db)):
+    """Remove an operator's TEST bookings and TEST call requests for one address after a live
+    check. Only rows that are marked test (TEST in the name or email) are touched, so it cannot
+    delete a real visitor's booking. Cancel through the emailed link first to send the CANCEL
+    invite; a booking still standing is deleted too, which frees its slot."""
+    _authorize(request)
+    email = body.email.strip().lower()
+    n_book = db.execute(delete(CallBooking).where(CallBooking.email == email, CallBooking.is_test.is_(True))).rowcount
+    reqs = [c for c in db.execute(select(CallRequest).where(CallRequest.email == email)).scalars().all()
+            if any(_TEST_WORD.search(v or "") for v in (c.name, c.firm, c.email)) or "TEST" in (c.name or "")]
+    for c in reqs:
+        db.delete(c)
+    db.commit()
+    return {"deleted_bookings": n_book or 0, "deleted_requests": len(reqs)}

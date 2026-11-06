@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DBSession
 
 
-from .. import crs, funnel, review_adapter, roster
+from .. import booking, crs, funnel, review_adapter, roster
 from ..config import get_settings
 from ..db import SessionLocal, as_utc, get_db, iso, utcnow
 from ..deps import client_ip
@@ -284,8 +284,9 @@ def _one_line(v: str) -> str:
 
 @router.post("/call-request")
 def call_request(body: CallRequestIn, request: Request, db: DBSession = Depends(get_db)):
-    """A visitor asks for a 15-minute call. Stored, then the founder is alerted by email.
-    Plumb replies by hand within one business day; there is no calendar integration."""
+    """The fallback when none of the offered slots suit: a visitor describes times that would.
+    Stored, then CALL_ALERT_EMAILS are alerted; Plumb replies by hand within one business day.
+    A failed alert is retried on the next request and by the daily digest (app/booking.py)."""
     if body.website.strip():
         return {"ok": True}
     who = ip_hash(client_ip(request))
@@ -301,27 +302,14 @@ def call_request(body: CallRequestIn, request: Request, db: DBSession = Depends(
     )
     db.add(row)
     db.flush()
-    text = "\n".join([
-        "Someone asked for a 15-minute call on plumbcompliance.com. Reply within one business day.",
-        "",
-        f"Name:      {row.name}",
-        f"Firm:      {row.firm or '-'}",
-        f"Email:     {row.email}",
-        f"Phone:     {row.phone or '-'}",
-        f"Timezone:  {row.timezone or '-'}",
-        f"Times:     {row.times or '-'}",
-        f"From page: {row.source or '-'}",
-        "",
-        "What they want help with:",
-        row.topic or "-",
-        "",
-        f"Request #{row.id}, stored in call_requests. Replying to this email goes to {row.email}.",
-    ])
-    subject = f"Call request: {row.name}" + (f", {row.firm}" if row.firm else "")
+    subject, text = booking.request_alert(row)
     sent = [send_mail(to, subject, text, reply_to=email) for to in s.call_alert_emails]
     row.alerted = any(sent)
-    funnel.record(db, "call_requested", props={"where": row.source, "ok": row.alerted})
+    if not booking.is_test(row.name, body.email, row.firm):
+        funnel.record(db, "call_requested", props={"where": row.source, "ok": row.alerted})
     db.commit()
+    if row.alerted:  # mail works again: clear any backlog of failed alerts
+        booking.retry_unalerted(db, limit=3, exclude_request=row.id)
     return {"ok": True}
 
 

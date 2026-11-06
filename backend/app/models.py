@@ -486,3 +486,32 @@ class CallRequest(Base):
     source: Mapped[str | None] = mapped_column(String(80), nullable=True)
     alerted: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class CallBooking(Base):
+    """A 15-minute call booked from the slot picker on /call (see app/booking.py).
+
+    `active_slot` holds the slot start (UTC, ISO text) while the booking stands and is cleared on
+    cancel. Its unique constraint is what makes double-booking impossible, even for two requests
+    racing for the same slot; NULLs never collide, so cancelled rows free the slot."""
+
+    __tablename__ = "call_bookings"
+    __table_args__ = (UniqueConstraint("active_slot", name="uq_call_bookings_active_slot"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    firm: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    timezone: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    source: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    slot_start: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    active_slot: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="booked")  # booked | cancelled
+    cancel_token: Mapped[str] = mapped_column(String(64), unique=True)
+    # name or email says TEST: an operator's own booking, kept out of the funnel numbers
+    is_test: Mapped[bool] = mapped_column(Boolean, default=False)
+    alerted: Mapped[bool] = mapped_column(Boolean, default=False)
+    confirmation_sent: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
