@@ -13,7 +13,7 @@ from . import db as dbmod
 from . import roster
 from .config import get_settings
 from .models import ImmutableRecordError
-from .routers import admin, auth, billing, cron, program, public, records, security
+from .routers import admin, auth, billing, calls, cron, program, public, records, security
 
 log = logging.getLogger("plumb")
 logging.basicConfig(level=logging.INFO)
@@ -94,7 +94,7 @@ def create_app() -> FastAPI:
         log.exception("unhandled error: %s", exc)
         return JSONResponse({"detail": "internal error"}, status_code=500)
 
-    for r in (auth.router, public.router, records.router, program.router, billing.router, admin.router,
+    for r in (auth.router, public.router, calls.router, records.router, program.router, billing.router, admin.router,
               cron.router, security.router):
         app.include_router(r)
     return app

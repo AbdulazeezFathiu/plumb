@@ -39,10 +39,17 @@ def _fingerprints(db):
     return send_daily_fingerprints(db)
 
 
+def _call_digest(db):
+    from ..booking import run_call_digest
+
+    return run_call_digest(db)
+
+
 # Order matters a little: back up first, so the snapshot predates the day's emails.
 JOBS: list[tuple[str, Job]] = [
     ("backup", _backup),
     ("fingerprint_email", _fingerprints),
+    ("call_digest", _call_digest),
 ]
 
 

@@ -266,7 +266,7 @@ ${facts}
 - [Vendor due-diligence pack](${SITE.origin}/vendor-review): prefilled Regulation S-P service provider questionnaire for the firm's vendor file.
 - [About](${SITE.origin}/about): who runs Plumb and how to reach a person.
 - [For compliance consultants](${SITE.origin}/consultants): a free read-only seat in each client's record, no compensation paid to consultants, access logged for the firm owner.
-- [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; reply within one business day.
+- [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; pick an open 15-minute slot and get a calendar invitation by email.
 - [Terms of Service](${SITE.origin}/terms), [Privacy Policy](${SITE.origin}/privacy), [Data Processing Addendum](${SITE.origin}/dpa): including 72-hour breach notice, subprocessors, export, retention and continuity terms.
 
 ## Guides

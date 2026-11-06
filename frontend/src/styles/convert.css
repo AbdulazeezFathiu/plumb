@@ -196,6 +196,36 @@
 .call-form textarea { resize: vertical; }
 .hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
+/* /call slot picker */
+.slot-picker .slot-zone .field { max-width: 360px; }
+.slot-loading { min-height: 120px; }
+.slot-days, .slot-times { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 18px; }
+.slot-day, .slot-time {
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  padding: 9px 12px;
+  min-height: 40px;
+  border: 1px solid var(--hair);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  clip-path: var(--notch-s);
+  font-variant-numeric: tabular-nums;
+}
+.slot-time { min-width: 88px; }
+.slot-day:hover, .slot-time:hover { border-color: var(--ink); }
+.slot-day.on, .slot-time.on { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.slot-day:focus-visible, .slot-time:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.slot-form { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 6px; }
+.slot-chosen { margin: 0 0 14px; }
+.slot-how { margin: 22px 0 0; padding-left: 18px; color: var(--quiet); font-size: 15px; }
+.slot-how li { margin: 0 0 4px; }
+.slot-fallback { margin: 18px 0 0; color: var(--quiet); }
+.slot-fallback .button.link { padding-left: 0; padding-right: 0; }
+.request-fallback { margin-top: 18px; }
+.request-fallback h2 { font-size: 20px; margin: 0 0 14px; }
+
 .legal-entity { font-size: 14px; margin: 18px 0 0; }
 .table-scroll { overflow-x: auto; margin: 0 0 24px; }
 .legal-table { min-width: 640px; font-size: 14px; }

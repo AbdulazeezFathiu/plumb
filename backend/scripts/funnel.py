@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from sqlalchemy import select  # noqa: E402
 
 from app.db import SessionLocal, utcnow  # noqa: E402
-from app.models import FunnelEvent, ReportRequest  # noqa: E402
+from app.models import CallBooking, FunnelEvent, ReportRequest  # noqa: E402
 
 STEPS = [
     ("landing_view", "visits"), ("check_view", "visits"), ("check_started", "visits"), ("scan_finished", "events"),
@@ -29,6 +29,8 @@ def main(days: int) -> None:
     with SessionLocal() as db:
         rows = db.execute(select(FunnelEvent).where(FunnelEvent.created_at >= since)).scalars().all()
         emailed = db.execute(select(ReportRequest).where(ReportRequest.created_at >= since)).scalars().all()
+        booked = db.execute(select(CallBooking).where(CallBooking.created_at >= since,
+                                                      CallBooking.is_test.is_(False))).scalars().all()
     visits: dict[str, set] = defaultdict(set)
     counts: Counter = Counter()
     by_src: dict[str, Counter] = defaultdict(Counter)
@@ -47,6 +49,7 @@ def main(days: int) -> None:
     if reports:
         print(f"\nscans with at least one finding: {with_findings}/{len(reports)}")
     print(f"report emails requested: {len(emailed)} ({sum(r.sent for r in emailed)} sent)")
+    print(f"calls booked: {len(booked)} ({sum(b.status == 'cancelled' for b in booked)} cancelled; TEST bookings excluded)")
     ctas = Counter((e.props or {}).get("cta", "?") for e in rows if e.name == "report_cta")
     if ctas:
         print("report CTA clicks: " + ", ".join(f"{k} {v}" for k, v in ctas.most_common()))
