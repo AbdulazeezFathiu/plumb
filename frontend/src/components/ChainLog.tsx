@@ -9,6 +9,7 @@
    reproduces every stored fingerprint; the "back-date row 3" toggle shows what an edit looks
    like to someone holding that copy. */
 import { useMemo, useState } from 'react';
+import { chainRows, dayBefore, reviews } from '../sampleRecord';
 import '../styles/home.css';
 
 interface Row {
@@ -19,15 +20,11 @@ interface Row {
   rejected?: boolean;
 }
 
-const ROWS: Row[] = [
-  { date: '03 Sep 26', item: 'Website home page', channel: 'website', decision: 'With changes' },
-  { date: '11 Sep 26', item: 'Q3 client letter', channel: 'newsletter', decision: 'Approved' },
-  { date: '22 Sep 26', item: 'LinkedIn post, Forbes feature', channel: 'social', decision: 'Rejected', rejected: true },
-  { date: '23 Sep 26', item: 'LinkedIn post, revised', channel: 'social · supersedes #3', decision: 'Approved' },
-  { date: '02 Oct 26', item: 'Instagram post, client shout-out', channel: 'social', decision: 'With changes' },
-  { date: '14 Oct 26', item: 'Coastal CPA, annual promoter check', channel: 'register', decision: 'Recorded' },
-  { date: '28 Oct 26', item: 'October newsletter', channel: 'newsletter', decision: 'Approved' },
-];
+/* The fictional sample firm's marketing reviews, from the same generated record as /demo and the sample
+   binder PDF (see sampleRecord.ts), so the dates and decisions here match the binder. */
+const ROWS: Row[] = chainRows;
+const TAMPER_ROW = 2; // row 3: the rejected post
+const TAMPERED_DATE = dayBefore(reviews[TAMPER_ROW].created_at);
 
 /* ------------------------------------------------------------- SHA-256 (FIPS 180-4) */
 const K = new Uint32Array([
@@ -100,7 +97,7 @@ const STORED = chainHashes(ROWS);
 export function ChainLog({ interactive = false }: { interactive?: boolean }) {
   const [tampered, setTampered] = useState(false);
   const rows = useMemo(
-    () => (tampered ? ROWS.map((r, i) => (i === 2 ? { ...r, date: '21 Sep 26' } : r)) : ROWS),
+    () => (tampered ? ROWS.map((r, i) => (i === TAMPER_ROW ? { ...r, date: TAMPERED_DATE } : r)) : ROWS),
     [tampered],
   );
   const hashes = useMemo(() => chainHashes(rows), [rows]);

@@ -151,7 +151,7 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
     no_disc = [p for p in promoters if "TE-1" in gaps[p.id]]
     rating_gaps = [p for p in ratings if gaps[p.id]]
     facts["promoters"] = [f"{len(promoters)} active entr{'ies' if len(promoters) != 1 else 'y'} in the promoters register"
-                          + (f", {len(ratings)} of them third-party rating{'s' if len(ratings) != 1 else ''}." if ratings else ".")]
+                          + (f", including {len(ratings)} third-party rating{'s' if len(ratings) != 1 else ''}." if ratings else ".")]
     if missing:
         facts["promoters"].append(EXCEPTION_PREFIX + f"{len(missing)} promoter{'s' if len(missing) != 1 else ''} paid over "
                                   f"$1,000 in 12 months with no written agreement: {', '.join(p.name for p in missing[:5])}.")
@@ -179,9 +179,12 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
     due = [d for d in deadlines if d.due_date and start <= d.due_date <= min(end, today)]
     done = [d for d in due if d.completed_at]
     late = [d for d in done if as_utc(d.completed_at).date() > d.due_date]
-    missed = [d for d in due if not d.completed_at]
+    open_due = [d for d in due if not d.completed_at]
+    # Past due and still open. An item due today is not late yet (the annual review's own deadline is
+    # usually due the day the review is signed, and signing ticks it off).
+    missed = [d for d in open_due if d.due_date < today]
     facts["deadlines"] = [f"{len(due)} calendar deadline{'s' if len(due) != 1 else ''} fell due in the period; "
-                          f"{len(done)} completed ({len(late)} after the due date), {len(missed)} still open."]
+                          f"{len(done)} completed ({len(late)} after the due date), {len(open_due)} still open."]
     if missed:
         facts["deadlines"].append(EXCEPTION_PREFIX + "past due and still open: " + "; ".join(d.title for d in missed[:6])
                                   + ("." if len(missed) <= 6 else "; and more."))
@@ -195,7 +198,8 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
             return []
         ok = sum(1 for d in items if d.completed_at)
         line = f"Calendar: {ok} of {len(items)} '{items[0].title.split('(')[0].strip()}' item{'s' if len(items) != 1 else ''} completed."
-        return [(EXCEPTION_PREFIX + line) if ok < len(items) else line]
+        overdue = any(not d.completed_at and d.due_date < today for d in items)
+        return [(EXCEPTION_PREFIX + line) if overdue else line]
 
     facts["form_adv"] = cal("adv-") or ["No Form ADV deadline fell in the period."]
     facts["code_of_ethics"] = cal("coe-") or ["No code of ethics deadline fell in the period."]

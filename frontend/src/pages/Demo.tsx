@@ -1,67 +1,74 @@
 /* A read-only sample record: what Plumb keeps for a small firm, before anyone pays.
-   The firm is made up and labeled as such. The layout mirrors the real app and the real exam
-   binder (backend/app/export.py), so what people see here is what they get. */
+   The firm is made up and labeled as such. Every number, date and status on this page comes from
+   content/sample-record.json, written by backend/scripts/sample_binder.py in the same run that prints
+   /sample-binder.pdf, so the page and the PDF agree. */
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ChainLog } from '../components/ChainLog';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { usePricing } from '../components/Sections';
 import { CONTACT_EMAIL, mailto } from '../contact';
+import { annual_review, calendar, chain, crs_deliveries, day, dayTime, DECISION_LABEL, featured, firm, generated, index, promoters, reviews, vendors } from '../sampleRecord';
 import { track } from '../track';
 import '../styles/convert.css';
 
-const FIRM = 'Sample Advisers LLC';
+const FIRM = firm.short_name;
+const START = day(firm.created_at);
+const AS_OF = day(generated);
 
-const REVIEW = {
-  title: 'Website home page, October refresh',
-  channel: 'website',
-  submitted: '02 Oct 2026, 14:12 UTC',
-  decided: '03 Oct 2026, 09:40 UTC',
-  decision: 'Approved with changes',
-  by: 'cco@sampleadvisers.example',
-  sha: '4e1f9a0c2b7d3e85a61c0f42d9b8e3a17c5d02f6b4a9e1c3d7f80b2a6c4e9d1f',
-  content:
-    '"Rated a Five Star Wealth Manager." ... "Our clients say: Sarah and her team made retirement planning simple. (J. P.)" ... Form CRS: footer link.',
-  findings: [
-    { rule: 'Plumb checks TR-1, TR-2 · Rule 206(4)-1(c)(2)(i)', sev: 'high', text: 'Rating shown without the date given or the period it covers.' },
-    { rule: 'Plumb check TE-1 · Rule 206(4)-1(b)(1)(i)', sev: 'high', text: 'Testimonial does not say, next to the quote, whether J. P. is a current client.' },
-  ],
-  notes:
-    'Added "awarded Sept 2026, based on Jan 2025 to Jun 2026 data, Five Star Professional; a fee was paid to use the award" under the rating. Added "J. P. is a current client and was not paid" beside the quote. Ratings register entry #3 and testimonial #2 updated the same day.',
+const KIND_LABEL: Record<string, string> = {
+  testimonial: 'Testimonial',
+  endorsement: 'Endorsement',
+  third_party_rating: 'Third-party rating',
 };
 
-const PROMOTERS = [
-  { name: 'Five Star Wealth Manager award', kind: 'Third-party rating', paid: 'Fee to use, $1,290', agreement: 'n/a', disclosure: 'Date, period, provider, fee shown' },
-  { name: 'J. P. (client)', kind: 'Testimonial', paid: 'No', agreement: 'n/a', disclosure: 'Client, not paid, no conflicts' },
-  { name: 'Coastal CPA Group', kind: 'Endorsement, paid referral', paid: '$2,400 in 12 months, all after the agreement', agreement: '12 Jan 2026 · ineligibility check 12 Jan 2026, rechecked 14 Oct 2026', disclosure: 'Not a client, paid, conflicts stated' },
-];
+const usd = (n: number | null) => `$${(n ?? 0).toLocaleString('en-US')}`;
 
+const PROMOTERS = promoters.map((p) => ({
+  name: p.name,
+  kind: KIND_LABEL[p.kind] ?? p.kind,
+  paid: p.compensated ? `${p.compensation_description ?? 'Paid'}, ${usd(p.compensation_12m_usd)} in 12 months` : 'Not paid',
+  agreement:
+    p.kind === 'third_party_rating'
+      ? 'Not required for a rating (Rule 206(4)-1(c)); checked on date, period, provider and fee disclosure'
+      : p.written_agreement
+        ? `Signed ${day(p.agreement_date)}`
+        : p.compensated
+          ? 'None'
+          : 'Not required (unpaid)',
+  disclosure: p.disclosure_text ?? '',
+  status: p.status === 'active' ? 'Complete' : p.status,
+}));
+
+/* Calendar: everything completed in the six months, then what is next. */
+const DONE = calendar.filter((c) => c.completed_at);
+const NEXT = calendar.filter((c) => !c.completed_at && !c.standing).slice(0, 5);
+const NEXT_REVIEW = calendar.find((c) => c.key === `annual-review:${annual_review.next_due}`);
 const CALENDAR = [
-  { due: '15 Sep 2026', item: 'Annual compliance program review', src: 'Rule 206(4)-7', state: 'Done: "Report v2 in shared drive /Compliance/2026"' },
-  { due: '9 Nov 2026', item: 'IARD renewal: preliminary statement available', src: 'FINRA 2027 Renewal Program (Regulatory Notice 26-22)', state: 'Open' },
-  { due: '7 Dec 2026', item: 'IARD renewal: preliminary statement payment due', src: 'FINRA 2027 Renewal Program (Regulatory Notice 26-22)', state: 'Open' },
-  { due: '30 Nov 2026', item: 'Quarterly marketing log self-review', src: 'Rule 206(4)-1 · Plumb', state: 'Open' },
-  { due: '31 Dec 2026', item: 'IAR continuing education, 12 credits', src: 'NASAA IAR CE', state: 'Open' },
-  { due: '30 Jan 2027', item: 'Code of ethics quarterly transaction reports', src: 'Rule 204A-1', state: 'Open' },
-  { due: '31 Mar 2027', item: 'Form ADV annual updating amendment', src: 'Rule 204-1', state: 'Open' },
+  ...DONE.map((c) => ({ key: c.key, due: day(c.due_date), item: c.title, src: c.source, state: `Done ${day(c.completed_at)}: "${c.note}"`, note: '' })),
+  ...[...NEXT, ...(NEXT_REVIEW && !NEXT.includes(NEXT_REVIEW) ? [NEXT_REVIEW] : [])].map((c) => ({
+    key: c.key,
+    due: day(c.due_date) + (c.approximate ? ' (approx.)' : ''),
+    item: c.title,
+    src: c.source,
+    state: 'Open',
+    // IAR CE binds each representative, and only where the state adopted the NASAA model rule: say so.
+    note: c.key.startsWith('iar-ce:') ? c.description.split(' There,')[0] : '',
+  })),
 ];
 
-const VENDORS = [
-  { name: 'Custodian', svc: 'Custody, client accounts', dd: '12 Jun 2026', clause: 'Vendor terms', next: 'Jun 2027' },
-  { name: 'CRM provider', svc: 'Client contact records', dd: '20 Jun 2026', clause: 'Contract addendum', next: 'Jun 2027' },
-  { name: 'Email archiving', svc: 'Rule 204-2 email retention', dd: '20 Jun 2026', clause: 'None yet: attestation requested', next: 'Dec 2026' },
-  { name: 'Plumb', svc: 'Compliance records; promoters register names testimonial clients', dd: '01 Oct 2026', clause: 'Contract (DPA section 5)', next: 'Oct 2027' },
-];
+const VENDORS = vendors.map((v) => ({
+  name: v.name,
+  svc: v.service,
+  dd: day(v.due_diligence_date),
+  clause: v.notice_label,
+  next: day(v.next_review_date),
+  note: v.notes ?? '',
+}));
 
-const BINDER = [
-  ['1. Evidence chain', '128 events · chain verified · re-checked when the binder is generated'],
-  ['2. Firm profile', 'Registration, fiscal year end and the inputs the calendar is built from'],
-  ['3. Marketing review log', 'Every review with decision, reviewer, time and the SHA-256 of the exact content'],
-  ['4. Promoters, testimonials, endorsements and ratings', 'Who, paid or not, agreement date, disclosure text, rating date and period'],
-  ['5. Service providers (Regulation S-P)', 'Due diligence date, evidence of 72-hour breach notice (contract, vendor terms or attestation), next review'],
-  ['6. Compliance calendar', 'Each deadline with its source, and completion notes'],
-  ['7. Files', 'reviews.csv, reviews/<id>.txt, promoters.csv, vendors.csv, calendar.csv, evidence_chain.jsonl, verify_chain.py'],
-];
+const REVIEW = featured;
+const decidedCount = reviews.filter((r) => r.decision).length;
+const rejectedCount = reviews.filter((r) => r.decision === 'rejected').length;
 
 export default function Demo() {
   const [params] = useSearchParams();
@@ -78,8 +85,14 @@ export default function Demo() {
           <span className="eyebrow">Sample record · read only</span>
           <h1>What Plumb keeps for a two-person firm.</h1>
           <p className="lede">
-            {FIRM} is made up. Everything else on this page is laid out the way Plumb records it and the way the exam binder
-            prints it: one review with its decision, the registers, the calendar, the evidence chain and the binder index.
+            {FIRM} is made up. Its record covers six months, {START} to {AS_OF}: {reviews.length} marketing reviews (
+            {decidedCount} decided, {rejectedCount} rejected), the promoters and vendor registers, a policies manual, {crs_deliveries} Form CRS
+            deliveries, the calendar and a first annual review. It is the same record the{' '}
+            <a href="/sample-binder.pdf" target="_blank" rel="noopener">sample exam binder</a> prints.
+          </p>
+          <p className="note">
+            Sample only. The record was generated by running Plumb for the made-up firm on a simulated clock, so the dates are
+            illustrative. Real records carry the time each entry was actually made.
           </p>
           <nav className="demo-nav" aria-label="Sample record sections">
             <a href="#review">Review log</a>
@@ -94,6 +107,10 @@ export default function Demo() {
           <div className="demo-block" id="review">
             <span className="eyebrow">01 / Marketing review log</span>
             <h2>One review, as an examiner would see it.</h2>
+            <p className="quiet" style={{ maxWidth: '62ch' }}>
+              Review {REVIEW.id} of {reviews.length}. The full log, with every decision, is in the evidence chain below and in
+              section E of the binder.
+            </p>
             <div className="frame">
               <div className="sheet">
                 <ul className="ledger">
@@ -104,30 +121,36 @@ export default function Demo() {
                     Channel <b>{REVIEW.channel}</b>
                   </li>
                   <li>
-                    Submitted <b>{REVIEW.submitted}</b>
+                    Submitted <b>{dayTime(REVIEW.created_at)}</b>
                   </li>
                   <li>
-                    Decision <b>{REVIEW.decision}</b>
+                    Decision <b>{DECISION_LABEL[REVIEW.decision ?? ''] ?? 'Open'}</b>
                   </li>
                   <li>
-                    Decided by <b>{REVIEW.by}</b>
+                    Decided by <b>{REVIEW.decided_by}</b>
                   </li>
                   <li>
-                    Decided at <b>{REVIEW.decided}</b>
+                    Decided at <b>{dayTime(REVIEW.decided_at)}</b>
                   </li>
                   <li>
-                    Content fingerprint <b className="hash">sha256 {REVIEW.sha.slice(0, 16)}…</b>
+                    Content fingerprint <b className="hash">sha256 {REVIEW.sha256.slice(0, 16)}…</b>
                   </li>
                 </ul>
                 <span className="label" style={{ marginTop: 20 }}>
-                  Content reviewed (excerpt)
+                  Content reviewed
                 </span>
-                <blockquote className="demo-quote">{REVIEW.content}</blockquote>
+                <blockquote className="demo-quote" style={{ whiteSpace: 'pre-line' }}>
+                  {REVIEW.content}
+                </blockquote>
                 <span className="label">Pre-review found</span>
                 <ul className="demo-findings">
                   {REVIEW.findings.map((f) => (
-                    <li key={f.rule}>
-                      <span className={`sev ${f.sev}`}>{f.sev}</span> <span className="rule">{f.rule}</span> {f.text}
+                    <li key={f.rule_id}>
+                      <span className={`sev ${f.severity}`}>{f.severity}</span>{' '}
+                      <span className="rule">
+                        Plumb check {f.rule_id} · {f.citation}
+                      </span>{' '}
+                      {f.title}
                     </li>
                   ))}
                 </ul>
@@ -154,6 +177,7 @@ export default function Demo() {
                       <th>Compensation</th>
                       <th>Agreement</th>
                       <th>Disclosure</th>
+                      <th>Status</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -164,6 +188,7 @@ export default function Demo() {
                         <td data-label="Paid">{r.paid}</td>
                         <td data-label="Agreement">{r.agreement}</td>
                         <td data-label="Disclosure">{r.disclosure}</td>
+                        <td data-label="Status">{r.status}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -176,6 +201,12 @@ export default function Demo() {
           <div className="demo-block" id="calendar">
             <span className="eyebrow">03 / Compliance calendar</span>
             <h2>Built from the firm profile, completed with evidence.</h2>
+            <p className="quiet" style={{ maxWidth: '62ch' }}>
+              First annual review signed {day(annual_review.completed_at)}, covering {day(annual_review.period_start)} to{' '}
+              {day(annual_review.period_end)}: {annual_review.areas} areas, {annual_review.with_issue} with an issue (the email
+              archiving provider had not yet confirmed 72-hour breach notice; fixed two weeks later, see the vendors). The next one
+              is due 12 months after it, on {day(annual_review.next_due)}.
+            </p>
             <div className="frame">
               <div className="sheet" style={{ padding: '6px 20px 8px' }}>
                 <table className="compare">
@@ -189,9 +220,17 @@ export default function Demo() {
                   </thead>
                   <tbody>
                     {CALENDAR.map((c) => (
-                      <tr key={c.item}>
+                      <tr key={c.key}>
                         <td className="n">{c.due}</td>
-                        <td data-label="Deadline">{c.item}</td>
+                        <td data-label="Deadline">
+                          {c.item}
+                          {c.note && (
+                            <>
+                              <br />
+                              <small className="quiet">{c.note}</small>
+                            </>
+                          )}
+                        </td>
                         <td data-label="Source">{c.src}</td>
                         <td data-label="Status">{c.state}</td>
                       </tr>
@@ -216,6 +255,7 @@ export default function Demo() {
                       <th>Due diligence</th>
                       <th>72-hour notice evidence</th>
                       <th>Next review</th>
+                      <th>Notes</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -226,6 +266,7 @@ export default function Demo() {
                         <td data-label="Diligence">{v.dd}</td>
                         <td data-label="72h notice">{v.clause}</td>
                         <td data-label="Next">{v.next}</td>
+                        <td data-label="Notes">{v.note}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -268,15 +309,18 @@ export default function Demo() {
             <div className="frame">
               <div className="sheet binder-index">
                 <div className="binder-title">
-                  <span className="label">index.html</span>
-                  <b>Compliance record: {FIRM}</b>
-                  <span className="note">Generated 30 Oct 2026 by Plumb · all times UTC</span>
+                  <span className="label">binder.pdf · page 2 · index</span>
+                  <b>Exam binder: {firm.name}</b>
+                  <span className="note">
+                    Generated {AS_OF} by Plumb · evidence chain {chain.ok ? 'verified' : 'NOT verified'}, {chain.events} events ·
+                    all times UTC
+                  </span>
                 </div>
                 <ol>
-                  {BINDER.map(([h, d]) => (
-                    <li key={h}>
-                      <b>{h}</b>
-                      <span>{d}</span>
+                  {index.map((q) => (
+                    <li key={q.category}>
+                      <b>{q.category}</b>
+                      <span>{q.status}</span>
                     </li>
                   ))}
                 </ol>

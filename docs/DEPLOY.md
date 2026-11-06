@@ -9,8 +9,11 @@ pre-review of in-app reviews; additive, applied by AUTO_MIGRATE.
 the counts from `scripts/funnel.py` (no personal data; smoke+/livecheck+ firms and TEST call requests excluded). The token
 is a Production env var on Vercel; the operator's copy lives outside the repo. Unset = endpoint off (404).
 
-**Sample exam binder**: `frontend/public/sample-binder.pdf` (served at /sample-binder.pdf) is rebuilt for a fictional
-firm with `cd backend && uv run python scripts/sample_binder.py`; rerun it when the binder layout or copy changes.
+**Sample exam binder**: `frontend/public/sample-binder.pdf` (served at /sample-binder.pdf) and
+`frontend/src/content/sample-record.json` (what /demo and the landing chain log show) are rebuilt together for a fictional
+firm with `cd backend && uv run python scripts/sample_binder.py` (six months of history on a simulated clock, fixed dates,
+deterministic); rerun it when the binder layout or copy changes and commit both files. `tests/test_sample_record.py`
+fails if they disagree.
 
 **Migration `0004`** (6 Nov 2026): `call_requests` table for the Book-a-call form; additive, applied by AUTO_MIGRATE.
 
