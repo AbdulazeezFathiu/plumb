@@ -207,9 +207,11 @@ def generate_calendar(profile: CalendarProfile, today: date, horizon_months: int
         add("iard-final", f"IARD renewal: final statement balance due ({y + 1} renewal)", d["final"], src, approx,
             description="Final Statements appear in E-Bill in early January. Pay any balance by this date." + check)
         if profile.iar_ce_state and y >= today.year:
-            add("iar-ce", f"IAR continuing education, 12 credits ({y})", date(y, 12, 31),
-                "NASAA IAR Continuing Education Model Rule",
-                description="Each IAR completes 12 CE credits (6 products and practice, 6 ethics) by 31 December.")
+            add("iar-ce", f"IAR continuing education, 12 credits per IAR, adopting states only ({y})", date(y, 12, 31),
+                "NASAA IAR Continuing Education Model Rule (states that adopted it)",
+                description="An individual obligation of each investment adviser representative, not a firm filing, and it "
+                            "applies only in states that have adopted the NASAA IAR Continuing Education Model Rule. "
+                            "There, each IAR completes 12 CE credits (6 products and practice, 6 ethics) by 31 December.")
 
     items.sort(key=lambda i: (i.due_date, i.key))
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, CHANNELS, fmtDate, fmtDateTime, isPlanActive } from '../../api';
+import { api, CHANNELS, fmtDate, fmtDateTime, isPlanActive, needsAgreement } from '../../api';
 import { FirstRun } from './FirstRun';
 import { ReadinessList } from './Program';
 import { dueLabel, ErrorLine, LoadError, PageHead, Skeleton, useLoad, useSession } from './ui';
@@ -20,7 +20,7 @@ export default function Dashboard() {
     .slice(0, 5);
   const open = (rev.data ?? []).filter((r) => r.status === 'pending');
   const vendorsDue = (vend.data ?? []).filter((v) => v.next_review_date && dueLabel(v.next_review_date).tone === 'late').length;
-  const promoterGaps = (prom.data ?? []).filter((p) => p.compensated && (p.compensation_12m_usd ?? 0) > 1000 && !p.agreement_on_file).length;
+  const promoterGaps = (prom.data ?? []).filter(needsAgreement).length;
   const decided90 = (rev.data ?? []).filter((r) => r.decided_at && Date.now() - new Date(r.decided_at).getTime() < 90 * 86_400_000).length;
 
   const firm = me.firm;

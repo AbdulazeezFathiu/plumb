@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { api, ApiError, fmtDate, NOTICE_72H, type Notice72hEvidence, type Promoter, type PromoterKind, type Vendor } from '../../api';
+import { api, ApiError, fmtDate, NOTICE_72H, promoterGapList, type Notice72hEvidence, type Promoter, type PromoterKind, type Vendor } from '../../api';
 import { dueLabel, Empty, ErrorLine, LoadError, PageHead, Skeleton, toast, useLoad, useSession } from './ui';
 
 /* The add/edit form. Opens with the first field focused, closes on Escape, and is
@@ -59,14 +59,6 @@ const blankPromoter: Omit<Promoter, 'id'> = {
   rating_period: '',
   notes: '',
 };
-
-function promoterGaps(p: Promoter): string[] {
-  const g: string[] = [];
-  if (p.compensated && (p.compensation_12m_usd ?? 0) > 1000 && !p.agreement_on_file) g.push('TE-4 · no written agreement');
-  if (p.kind !== 'rating' && !p.disclosure_text) g.push('TE-1 · no disclosure text');
-  if (p.kind === 'rating' && (!p.rating_date || !p.rating_provider || !p.rating_period)) g.push('TR-1 to 3 · date, period or provider missing');
-  return g;
-}
 
 export function Promoters() {
   const { canWrite } = useSession();
@@ -174,10 +166,12 @@ export function Promoters() {
                 <input type="checkbox" checked={editing.compensated} onChange={(e) => set('compensated', e.target.checked)} />
                 <span>Compensated, cash or non-cash</span>
               </label>
-              <label className="check">
-                <input type="checkbox" checked={editing.agreement_on_file} onChange={(e) => set('agreement_on_file', e.target.checked)} />
-                <span>Written agreement on file</span>
-              </label>
+              {editing.kind !== 'rating' && (
+                <label className="check">
+                  <input type="checkbox" checked={editing.agreement_on_file} onChange={(e) => set('agreement_on_file', e.target.checked)} />
+                  <span>Written agreement on file</span>
+                </label>
+              )}
             </div>
             {editing.compensated && (
               <div className="form-grid">
@@ -188,11 +182,15 @@ export function Promoters() {
                 <label className="field">
                   <span>Paid in last 12 months, USD</span>
                   <input type="number" min={0} step={1} value={editing.compensation_12m_usd ?? 0} onChange={(e) => set('compensation_12m_usd', Number(e.target.value))} />
-                  <span className="hint">Over $1,000 needs a written agreement.</span>
+                  <span className="hint">
+                    {editing.kind === 'rating'
+                      ? 'No written agreement is needed for a rating. Disclose that a fee was paid (Rule 206(4)-1(c)).'
+                      : 'Over $1,000 needs a written agreement.'}
+                  </span>
                 </label>
               </div>
             )}
-            {editing.agreement_on_file && (
+            {editing.kind !== 'rating' && editing.agreement_on_file && (
               <label className="field" style={{ maxWidth: 260 }}>
                 <span>Agreement dated</span>
                 <input type="date" value={editing.agreement_date ?? ''} onChange={(e) => set('agreement_date', e.target.value)} />
@@ -270,7 +268,7 @@ export function Promoters() {
           </thead>
           <tbody>
             {data.map((p) => {
-              const gaps = promoterGaps(p);
+              const gaps = promoterGapList(p);
               return (
                 <tr key={p.id}>
                   <td data-label="Name" className="primary">
@@ -282,7 +280,7 @@ export function Promoters() {
                     {p.compensated ? `$${(p.compensation_12m_usd ?? 0).toLocaleString('en-US')}` : 'No'}
                   </td>
                   <td data-label="Agreement" className="mono-cell">
-                    {p.agreement_on_file ? fmtDate(p.agreement_date) || 'Yes' : 'None'}
+                    {p.kind === 'rating' ? 'n/a (rating)' : p.agreement_on_file ? fmtDate(p.agreement_date) || 'Yes' : 'None'}
                   </td>
                   <td data-label="Rating" className="mono-cell">
                     {p.kind === 'rating' ? [fmtDate(p.rating_date), p.rating_provider].filter(Boolean).join(' · ') || 'missing' : ''}
@@ -292,7 +290,7 @@ export function Promoters() {
                       <span className="tag ok">Complete</span>
                     ) : (
                       gaps.map((g) => (
-                        <span key={g} className={'sev ' + (g.startsWith('TE-4') ? 'high' : 'medium')} style={{ marginRight: 4, marginBottom: 4 }}>
+                        <span key={g} className={'sev ' + (g.startsWith('TE-4') || g.startsWith('TR-4') ? 'high' : 'medium')} style={{ marginRight: 4, marginBottom: 4 }}>
                           {g}
                         </span>
                       ))

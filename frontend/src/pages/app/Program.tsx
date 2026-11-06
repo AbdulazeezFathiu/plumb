@@ -718,22 +718,31 @@ export function AnnualReviews() {
 }
 
 const ANSWER_LABEL: Record<ReviewAnswer, string> = { ok: 'No issue', issue: 'Issue found', na: 'Not applicable' };
+/* Facts that are exceptions (backend annual_review.EXCEPTION_PREFIX). */
+const EXCEPTION_PREFIX = 'Exception: ';
+
+/* Summary wording that claims a clean result (mirrors annual_review.CLEAN_CLAIMS on the server). */
+const CLEAN_CLAIMS =
+  /\bworks?\s+as\s+designed\b|\bworking\s+as\s+designed\b|\bno\s+(?:exceptions?|issues?|deficienc\w+|findings?)\b|\b(?:0|zero)\s+(?:areas?\s+)?(?:with\s+(?:an?\s+)?)?(?:exceptions?|issues?)\b|\bwithout\s+exceptions?\b|\bfully\s+(?:effective|compliant)\b/i;
 
 function ChecklistItem({
   item,
   facts,
+  flagged,
   value,
   locked,
   onChange,
 }: {
   item: AnnualItem;
   facts: string[];
+  flagged: boolean;
   value: { answer: ReviewAnswer | null; note: string };
   locked: boolean;
   onChange: (v: { answer: ReviewAnswer | null; note: string }) => void;
 }) {
+  const flaggedOk = flagged && (value.answer === 'ok' || value.answer === 'na');
   return (
-    <li className={'check-item' + (value.answer === 'issue' ? ' issue' : value.answer ? ' answered' : '')}>
+    <li className={'check-item' + (value.answer === 'issue' || flagged ? ' issue' : value.answer ? ' answered' : '')}>
       <div className="check-head">
         <div>
           <h3>{item.area}</h3>
@@ -741,8 +750,8 @@ function ChecklistItem({
           <span className="cite">{item.citation}</span>
         </div>
         {locked ? (
-          <span className={'tag' + (value.answer === 'issue' ? ' warn' : value.answer === 'ok' ? ' ok' : '')}>
-            {value.answer ? ANSWER_LABEL[value.answer] : 'Not answered'}
+          <span className={'tag' + (value.answer === 'issue' || flagged ? ' warn' : value.answer === 'ok' ? ' ok' : '')}>
+            {flaggedOk ? 'Flagged in the records · CCO judged no issue' : value.answer ? ANSWER_LABEL[value.answer] : 'Not answered'}
           </span>
         ) : (
           <div className="seg" role="radiogroup" aria-label={item.area}>
@@ -763,21 +772,34 @@ function ChecklistItem({
       </div>
       {facts.length > 0 && (
         <ul className="facts" aria-label="From your Plumb records">
-          {facts.map((f, i) => (
-            <li key={i}>{f}</li>
-          ))}
+          {facts.map((f, i) =>
+            f.startsWith(EXCEPTION_PREFIX) ? (
+              <li key={i}>
+                <span className="sev high" style={{ marginRight: 6 }}>exception</span>
+                {f.slice(EXCEPTION_PREFIX.length)}
+              </li>
+            ) : (
+              <li key={i}>{f}</li>
+            ),
+          )}
         </ul>
       )}
       {locked ? (
         value.note && <p className="check-note">{value.note}</p>
       ) : (
-        (value.answer === 'issue' || value.answer === 'na' || value.note) && (
+        (value.answer === 'issue' || value.answer === 'na' || flaggedOk || value.note) && (
           <label className="field" style={{ marginTop: 10, marginBottom: 0 }}>
             <span className="sr-only">Note for {item.area}</span>
             <textarea
               rows={2}
               value={value.note}
-              placeholder={value.answer === 'issue' ? 'What did you find, and what are you doing about it? (required)' : 'Note (optional)'}
+              placeholder={
+                value.answer === 'issue'
+                  ? 'What did you find, and what are you doing about it? (required)'
+                  : flaggedOk
+                    ? "Plumb's records show an exception here. Say why it is not an issue (required)."
+                    : 'Note (optional)'
+              }
               onChange={(e) => onChange({ ...value, note: e.target.value })}
             />
           </label>
@@ -806,7 +828,7 @@ export function AnnualReviewDetail() {
     setSaving('saving');
     try {
       const saved = await api.saveAnnualReview(r.id, { answers: r.answers, summary: r.summary ?? '', actions: r.actions ?? '' });
-      setData((cur) => (cur ? { ...cur, facts: saved.facts } : saved));
+      setData((cur) => (cur ? { ...cur, facts: saved.facts, exceptions: saved.exceptions, issue_counts: saved.issue_counts } : saved));
       setDirty(false);
       setSaving('saved');
     } catch (e) {
@@ -830,6 +852,10 @@ export function AnnualReviewDetail() {
   const locked = data.status === 'completed' || !canWrite;
   const answered = items.filter((i) => data.answers[i.key]?.answer).length;
   const issues = items.filter((i) => data.answers[i.key]?.answer === 'issue');
+  // An area whose records show an exception counts as an issue whatever the answer.
+  const exceptions = data.exceptions ?? {};
+  const flagged = items.filter((i) => exceptions[i.key]?.length && data.answers[i.key]?.answer !== 'issue');
+  const withIssue = issues.length + flagged.length;
 
   const complete = async (e: FormEvent) => {
     e.preventDefault();
@@ -837,6 +863,15 @@ export function AnnualReviewDetail() {
     if (answered < items.length) return setProblem(`Answer every area first: ${items.length - answered} left.`);
     const missingNote = issues.find((i) => !data.answers[i.key]?.note?.trim());
     if (missingNote) return setProblem(`Say what the issue is under "${missingNote.area}".`);
+    const unexplained = flagged.find((i) => !data.answers[i.key]?.note?.trim());
+    if (unexplained)
+      return setProblem(
+        `Plumb's records show an exception under "${unexplained.area}". Mark it as an issue, or add a note saying why it is not one.`,
+      );
+    if (withIssue && CLEAN_CLAIMS.test(data.summary ?? ''))
+      return setProblem(
+        `The summary says the program is clean, but ${withIssue} area${withIssue === 1 ? ' has' : 's have'} an issue or an exception. Say what was found and what is being done.`,
+      );
     if (!(data.summary ?? '').trim()) return setProblem('Write a short summary of the review.');
     if (!sign.signed_name.trim()) return setProblem('Type your full name to sign.');
     if (!sign.confirm) return setProblem('Tick the box to confirm the review.');
@@ -885,7 +920,9 @@ export function AnnualReviewDetail() {
 
       <div className="progress-line" role="status">
         <span>
-          {answered} of {items.length} areas answered{issues.length ? ` · ${issues.length} with an issue` : ''}
+          {answered} of {items.length} areas answered
+          {withIssue ? ` · ${withIssue} with an issue` : ''}
+          {flagged.length ? ` (${flagged.length} flagged from your records)` : ''}
         </span>
         {!locked && <span className="muted small">{saving === 'saving' ? 'Saving…' : saving === 'saved' ? 'Saved' : dirty ? 'Unsaved' : ''}</span>}
         <span className="bar" aria-hidden="true">
@@ -899,6 +936,7 @@ export function AnnualReviewDetail() {
             key={it.key}
             item={it}
             facts={data.facts?.[it.key] ?? []}
+            flagged={!!exceptions[it.key]?.length}
             value={data.answers[it.key] ?? { answer: null, note: '' }}
             locked={locked}
             onChange={(v) => change((r) => ({ answers: { ...r.answers, [it.key]: v } }))}

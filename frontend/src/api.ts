@@ -266,9 +266,37 @@ export interface Promoter {
   rating_period?: string | null;
   conflicts?: string | null;
   notes?: string | null;
-  /** Computed by the backend: paid > $1,000 in 12 months with no written agreement (TE-4). */
+  /** Computed by the backend: a testimonial or endorsement paid > $1,000 in 12 months with no written
+   *  agreement (TE-4). Never true for a third-party rating: Rule 206(4)-1(c) has no agreement condition. */
   needs_written_agreement?: boolean;
+  /** Computed by the backend: what the register says is missing, e.g. "TR-3: rating provider missing". */
+  gaps?: string[];
   created_at?: string;
+}
+
+/** Paid more than $1,000 in 12 months with no written agreement: promoters only (206(4)-1(b)(2)(ii)). */
+export function needsAgreement(p: Promoter): boolean {
+  return p.kind !== 'rating' && p.compensated && (p.compensation_12m_usd ?? 0) > 1000 && !p.agreement_on_file;
+}
+
+const COMP_WORDS = /\b(fee|fees|paid|pay|pays|payment|compensat\w*|cost|license|licence|purchas\w*|sponsor\w*)\b/i;
+
+/** Register gaps, mirroring the backend's promoter_gaps (backend/app/services.py). Testimonials and
+ *  endorsements: Rule 206(4)-1(b). Third-party ratings: 206(4)-1(c)(2): date and period, provider, and any
+ *  compensation for obtaining or using the rating, disclosed. */
+export function promoterGapList(p: Promoter): string[] {
+  const g: string[] = [];
+  const disclosure = (p.disclosure_text ?? '').trim();
+  if (p.kind === 'rating') {
+    if (!p.rating_date || !(p.rating_period ?? '').trim()) g.push('TR-1/2 · rating date or period missing');
+    if (!(p.rating_provider ?? '').trim()) g.push('TR-3 · rating provider missing');
+    if (!disclosure) g.push('TR · no disclosure text');
+    else if (p.compensated && !COMP_WORDS.test(disclosure)) g.push('TR-4 · fee paid but not disclosed');
+    return g;
+  }
+  if (needsAgreement(p)) g.push('TE-4 · no written agreement');
+  if (!disclosure) g.push('TE-1 · no disclosure text');
+  return g;
 }
 
 export type Notice72hEvidence = 'contract' | 'terms' | 'attestation' | 'none';
@@ -419,6 +447,9 @@ export interface AnnualReview {
   summary?: string | null;
   actions?: string | null;
   facts?: Record<string, string[]> | null;
+  /** Exception lines from the facts, by area (live for a draft, frozen for a signed review). */
+  exceptions?: Record<string, string[]>;
+  issue_counts?: { areas: number; marked: string[]; flagged: string[]; with_issue: number };
   report_sha256?: string | null;
   signed_name?: string | null;
   signed_title?: string | null;
@@ -678,8 +709,8 @@ export function toPromoter(p: Json): Promoter {
 
 function fromPromoter(p: Partial<Promoter>): Json {
   if (MOCK) return p;
-  const { compensation_desc, agreement_on_file, kind, id, created_at, needs_written_agreement, ...rest } = p as Json;
-  void id; void created_at; void needs_written_agreement;
+  const { compensation_desc, agreement_on_file, kind, id, created_at, needs_written_agreement, gaps, ...rest } = p as Json;
+  void id; void created_at; void needs_written_agreement; void gaps;
   const out: Json = { ...rest };
   for (const k of ['archived', 'archived_at', 'updated_at']) delete out[k];
   if (kind !== undefined) out.kind = kind === 'rating' ? 'third_party_rating' : kind;
