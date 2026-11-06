@@ -141,7 +141,7 @@ details.how code { font-family: var(--mono); font-size: 12.5px; }
   .home .trust-item { padding: 14px 16px; }
   .home .trust-item h3 { margin-bottom: 0; }
   .home details.how { display: none; }
-  .home .job-links a:nth-child(3) { display: none; }
+  .home .job-links:not(.guide-links) a:nth-child(3) { display: none; }
   .home #alert .lede { display: none; }
 }
 .slate .button.link { background: none; color: var(--ink); }

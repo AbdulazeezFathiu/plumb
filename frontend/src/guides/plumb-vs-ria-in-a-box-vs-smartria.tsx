@@ -5,7 +5,7 @@ export const meta: GuideMeta = {
   slug: 'plumb-vs-ria-in-a-box-vs-smartria',
   title: 'Plumb vs RIA in a Box vs Smartria vs a compliance consultant',
   description:
-    'October 2026 comparison of compliance options for a one to five person RIA: Comply for RIA (formerly RIA in a Box), Smartria, Hadrius, consultants and Plumb.',
+    'October 2026 comparison of compliance options for a 1 to 5 person RIA: Comply for RIA (formerly RIA in a Box), Smartria, Hadrius, consultants and Plumb.',
   published: '2026-10-30',
   updated: '2026-10-30',
   answer:

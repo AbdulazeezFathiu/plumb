@@ -13,7 +13,7 @@
           "destination": "/index.html"
         },
         {
-          "source": "/(pricing|check|security|demo|guides|about|consultants|terms|privacy|dpa|vendor-review|call|new-ria-checklist)",
+          "source": "/(product|pricing|check|security|demo|guides|about|consultants|terms|privacy|dpa|vendor-review|call|new-ria-checklist)",
           "destination": "/$1/index.html"
         },
         {
@@ -21,7 +21,11 @@
           "destination": "/guides/:slug/index.html"
         },
         {
-          "source": "/(.*)",
+          "source": "/(app|login|signup|forgot|reset|invite|choose-plan)",
+          "destination": "/spa.html"
+        },
+        {
+          "source": "/(app|choose-plan|r)/(.*)",
           "destination": "/spa.html"
         }
       ]

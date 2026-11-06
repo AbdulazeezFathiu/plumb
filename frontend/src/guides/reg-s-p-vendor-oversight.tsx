@@ -5,7 +5,7 @@ export const meta: GuideMeta = {
   slug: 'reg-s-p-vendor-oversight',
   title: 'Reg S-P vendor oversight for small advisers (June 2026)',
   description:
-    'The 2024 Reg S-P amendments for SEC-registered advisers under $1.5 billion: incident response, 72-hour vendor notice, 30-day client notice, service provider oversight.',
+    'The 2024 Reg S-P amendments for SEC advisers under $1.5 billion: incident response, 72-hour vendor notice, 30-day client notice, vendor oversight.',
   published: '2026-10-30',
   updated: '2026-11-06',
   answer:
