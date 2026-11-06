@@ -336,6 +336,124 @@ class FunnelEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
+# --- Exam readiness (migration 0005) -------------------------------------------------------
+
+
+class PolicyManual(Base):
+    """Written policies and procedures (Rule 206(4)-7). One row per version. A draft may be
+    edited; once adopted (CCO sign-off) a version is frozen, and a revision is a new version."""
+
+    __tablename__ = "policy_manuals"
+    __table_args__ = (UniqueConstraint("firm_id", "version", name="uq_policy_firm_version"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    firm_id: Mapped[int] = mapped_column(ForeignKey("firms.id"), index=True)
+    version: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(255))
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    content: Mapped[str] = mapped_column(Text, default="")
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    generator: Mapped[str] = mapped_column(String(32), default="template")
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft | adopted
+    supersedes_id: Mapped[int | None] = mapped_column(ForeignKey("policy_manuals.id"), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    adopted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    adopted_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    signed_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    signed_title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+
+
+class AnnualReview(Base):
+    """Annual review of the compliance programme (Rule 206(4)-7(b); records kept under
+    Rule 204-2(a)(17)(ii)). Frozen once completed and signed."""
+
+    __tablename__ = "annual_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    firm_id: Mapped[int] = mapped_column(ForeignKey("firms.id"), index=True)
+    period_start: Mapped[date] = mapped_column(Date)
+    period_end: Mapped[date] = mapped_column(Date)
+    status: Mapped[str] = mapped_column(String(16), default="draft")  # draft | completed
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)  # {item_key: {answer, note}}
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    actions: Mapped[str | None] = mapped_column(Text, nullable=True)
+    facts: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # snapshot frozen at completion
+    report_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    signed_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    signed_title: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class Invite(Base):
+    """An invitation for another seat (a colleague, or an outside consultant with read access)."""
+
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    firm_id: Mapped[int] = mapped_column(ForeignKey("firms.id"), index=True)
+    email: Mapped[str] = mapped_column(String(320), index=True)
+    role: Mapped[str] = mapped_column(String(16), default="member")  # member | viewer
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CrsDelivery(Base):
+    """Form CRS delivery log (Rule 204-5; dates kept under Rule 204-2(a)(14)). No client names:
+    an optional reference the firm chooses (e.g. an internal account number) and a count."""
+
+    __tablename__ = "crs_deliveries"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    firm_id: Mapped[int] = mapped_column(ForeignKey("firms.id"), index=True)
+    delivered_on: Mapped[date] = mapped_column(Date)
+    occasion: Mapped[str] = mapped_column(String(32))
+    method: Mapped[str] = mapped_column(String(32))
+    crs_version_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    recipients: Mapped[int] = mapped_column(Integer, default=1)
+    reference: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+def _previous(target, attr: str):
+    hist = getattr(inspect(target).attrs, attr).history
+    return hist.deleted[0] if hist.deleted else (hist.unchanged[0] if hist.unchanged else None)
+
+
+@event.listens_for(PolicyManual, "before_update")
+def _policy_frozen_once_adopted(_mapper, _conn, target: PolicyManual):
+    if _previous(target, "status") == "adopted":
+        raise ImmutableRecordError("an adopted policy manual cannot be modified; start a revision")
+
+
+@event.listens_for(PolicyManual, "before_delete")
+def _policy_no_delete(_mapper, _conn, _target):
+    raise ImmutableRecordError("policy manuals are never deleted")
+
+
+@event.listens_for(AnnualReview, "before_update")
+def _annual_frozen_once_completed(_mapper, _conn, target: AnnualReview):
+    if _previous(target, "status") == "completed":
+        raise ImmutableRecordError("a completed annual review cannot be modified")
+
+
+@event.listens_for(AnnualReview, "before_delete")
+def _annual_no_delete(_mapper, _conn, _target):
+    raise ImmutableRecordError("annual reviews are never deleted")
+
+
 class ReportRequest(Base):
     """'Email me this report' requests from the public report page: a person asked for the link."""
 

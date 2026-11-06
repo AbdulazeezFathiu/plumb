@@ -25,6 +25,7 @@ const Signup = lazyRoute(() => import('./pages/Auth'), 'Signup');
 const Login = lazyRoute(() => import('./pages/Auth'), 'Login');
 const Forgot = lazyRoute(() => import('./pages/Auth'), 'Forgot');
 const Reset = lazyRoute(() => import('./pages/Auth'), 'Reset');
+const InvitePage = lazyRoute(() => import('./pages/Auth'), 'Invite');
 const Shell = lazyRoute(() => import('./pages/app/Shell'), 'default');
 const Dashboard = lazyRoute(() => import('./pages/app/Dashboard'), 'default');
 const ReviewList = lazyRoute(() => import('./pages/app/Reviews'), 'ReviewList');
@@ -37,6 +38,11 @@ const Evidence = lazyRoute(() => import('./pages/app/Firm'), 'Evidence');
 const ExportPage = lazyRoute(() => import('./pages/app/Firm'), 'ExportPage');
 const Billing = lazyRoute(() => import('./pages/app/Firm'), 'Billing');
 const Settings = lazyRoute(() => import('./pages/app/Firm'), 'Settings');
+const Policies = lazyRoute(() => import('./pages/app/Program'), 'Policies');
+const AnnualReviews = lazyRoute(() => import('./pages/app/Program'), 'AnnualReviews');
+const AnnualReviewDetail = lazyRoute(() => import('./pages/app/Program'), 'AnnualReviewDetail');
+const CrsLog = lazyRoute(() => import('./pages/app/Program'), 'CrsLog');
+const TeamPage = lazyRoute(() => import('./pages/app/Program'), 'TeamPage');
 
 const APP_PAGES: LazyRoute[] = [Dashboard, ReviewList, Promoters, Calendar, Billing];
 const PUBLIC_NEXT: LazyRoute[] = [Check, PricingPage, Signup];
@@ -59,11 +65,12 @@ function routesFor(pathname: string): LazyRoute[] {
   if (p === '/new-ria-checklist') return [NewRiaChecklist];
   if (p === '/guides') return [GuidesIndex];
   if (p.startsWith('/guides/')) return [GuidePage];
-  if (p === '/signup' || p === '/login' || p === '/forgot' || p === '/reset') return [Signup];
+  if (p === '/signup' || p === '/login' || p === '/forgot' || p === '/reset' || p === '/invite') return [Signup];
   if (p === '/choose-plan') return [Shell, Billing];
   if (p === '/app') return [Shell, Dashboard];
   if (p.startsWith('/app/reviews')) return [Shell, ReviewList];
   if (p.startsWith('/app/promoters') || p.startsWith('/app/vendors')) return [Shell, Promoters];
+  if (/^\/app\/(policies|annual-review|crs|team)/.test(p)) return [Shell, Policies];
   if (p.startsWith('/app/')) return [Shell, Calendar];
   return [];
 }
@@ -89,6 +96,11 @@ const TITLES: [RegExp, string][] = [
   [/^\/login/, 'Sign in · Plumb'],
   [/^\/forgot/, 'Forgot password · Plumb'],
   [/^\/reset/, 'Choose a new password · Plumb'],
+  [/^\/invite/, 'Accept invitation · Plumb'],
+  [/^\/app\/policies/, 'Policies & procedures · Plumb'],
+  [/^\/app\/annual-review/, 'Annual review · Plumb'],
+  [/^\/app\/crs/, 'Form CRS deliveries · Plumb'],
+  [/^\/app\/team/, 'Team · Plumb'],
   [/^\/app\/reviews\/new/, 'New marketing review · Plumb'],
   [/^\/app\/reviews\/./, 'Marketing review · Plumb'],
   [/^\/app\/reviews/, 'Marketing reviews · Plumb'],
@@ -224,6 +236,7 @@ export function AppRoutes() {
             <Route path="/login" element={<Login />} />
             <Route path="/forgot" element={<Forgot />} />
             <Route path="/reset" element={<Reset />} />
+            <Route path="/invite" element={<InvitePage />} />
             <Route path="/app" element={<Shell />}>
               <Route index element={<Dashboard />} />
               <Route path="reviews" element={<ReviewList />} />
@@ -237,6 +250,11 @@ export function AppRoutes() {
               <Route path="billing" element={<Billing />} />
               <Route path="choose-plan" element={<Billing />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="policies" element={<Policies />} />
+              <Route path="annual-review" element={<AnnualReviews />} />
+              <Route path="annual-review/:id" element={<AnnualReviewDetail />} />
+              <Route path="crs" element={<CrsLog />} />
+              <Route path="team" element={<TeamPage />} />
               <Route path="*" element={<p className="muted">No such page in the app.</p>} />
             </Route>
             <Route path="/choose-plan" element={<Shell />}>

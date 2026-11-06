@@ -5,7 +5,8 @@ import { SHOW_PLACES_FROM, usePricing } from '../../components/Sections';
 import { CONTACT_EMAIL, mailto } from '../../contact';
 import { track } from '../../track';
 import { markCalendarSeen } from './FirstRun';
-import { dueLabel, Empty, ErrorLine, Hash, LoadError, PageHead, Skeleton, toast, useLoad, useSession } from './ui';
+import { ReadinessList } from './Program';
+import { dueLabel, Empty, ErrorLine, Hash, LoadError, PageHead, saveDownload, Skeleton, toast, useLoad, useSession } from './ui';
 
 /* ============================================================== calendar */
 
@@ -374,32 +375,30 @@ export function Evidence() {
 /* ================================================================ export */
 
 export function ExportPage() {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'' | 'zip' | 'pdf'>('');
   const [problem, setProblem] = useState('');
   const [done, setDone] = useState('');
 
-  const download = async () => {
-    setBusy(true);
+  const download = async (kind: 'zip' | 'pdf') => {
+    if (busy) return;
+    setBusy(kind);
     setProblem('');
     try {
-      const res = await api.exportZip();
-      const blob = await res.blob();
-      const cd = res.headers.get('Content-Disposition') ?? '';
-      const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? `plumb-exam-binder-${new Date().toISOString().slice(0, 10)}.zip`;
-      const href = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = href;
-      a.download = name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(href), 2000);
-      setDone(`${name} · ${(blob.size / 1024).toFixed(0)} KB`);
-      toast('Exam binder downloaded. Open index.html in the folder to read or print it.');
+      const stamp = new Date().toISOString().slice(0, 10);
+      const r = await saveDownload(
+        kind === 'zip' ? await api.exportZip() : await api.exportPdf(),
+        `plumb-exam-binder-${stamp}.${kind}`,
+      );
+      setDone(`${r.name} · ${r.kb} KB`);
+      toast(
+        kind === 'zip'
+          ? 'Exam binder downloaded. Open binder.pdf to read or print it; the source records sit beside it.'
+          : 'Binder PDF downloaded.',
+      );
     } catch (e) {
       setProblem((e as ApiError).detail);
     } finally {
-      setBusy(false);
+      setBusy('');
     }
   };
 
@@ -408,29 +407,33 @@ export function ExportPage() {
       <PageHead
         eyebrow="Firm · Rule 204-2"
         title="Exam binder"
-        lede="Everything in one ZIP, for when the examination letter arrives. Available on every plan and after cancelling."
+        lede="One click, for when the examination letter arrives: an indexed, dated PDF plus a ZIP of every source record. Available on every plan and after cancelling."
       />
       <div className="export-grid">
         <div className="frame">
           <div className="sheet">
             <ul className="ledger">
-              <li>index.html <b>printable summary and contents</b></li>
-              <li>reviews.csv + content <b>every review, as reviewed</b></li>
-              <li>promoters.csv <b>promoters and ratings register</b></li>
-              <li>vendors.csv <b>Reg S-P vendor register</b></li>
-              <li>calendar.csv <b>deadlines and completion notes</b></li>
-              <li>evidence_chain.json <b>every event with its hashes</b></li>
-              <li>verification <b>chain re-checked at export</b></li>
+              <li>binder.pdf <b>indexed, dated, printable, with bookmarks</b></li>
+              <li>document request index <b>typical SEC request list, mapped</b></li>
+              <li>policies/ <b>every manual version, adoption and hash</b></li>
+              <li>annual_reviews/ <b>signed annual review reports</b></li>
+              <li>reviews.csv + content <b>marketing log, exact content reviewed</b></li>
+              <li>promoters, vendors, Form CRS <b>registers as CSV</b></li>
+              <li>calendar.csv <b>deadlines, completion notes, history</b></li>
+              <li>evidence_chain.jsonl <b>every event, independently verifiable</b></li>
             </ul>
             <div className="form-actions" style={{ marginTop: 24 }}>
-              <button className="button" onClick={download} disabled={busy}>
-                {busy ? (
+              <button className="button" onClick={() => download('zip')} disabled={!!busy}>
+                {busy === 'zip' ? (
                   <>
                     <span className="spinner" aria-hidden="true" /> Building the binder
                   </>
                 ) : (
                   'Download exam binder'
                 )}
+              </button>
+              <button className="button outline" onClick={() => download('pdf')} disabled={!!busy}>
+                {busy === 'pdf' ? 'Building the PDF' : 'PDF only'}
               </button>
             </div>
             {done && <p className="notice ok" style={{ marginTop: 16 }}>Downloaded {done}.</p>}
@@ -440,12 +443,20 @@ export function ExportPage() {
         <div className="export-side">
           <h3>What an examiner gets</h3>
           <p className="muted">
-            The index opens in any browser and prints cleanly. The CSVs open in Excel. The chain file lets anyone recompute every hash
-            independently, so the verification result does not have to be taken on trust, including ours.
+            The PDF opens with an index mapped to the categories in a typical SEC initial document request, with the page for each. The CSVs open in Excel.
+            The chain file lets anyone recompute every hash independently, so the verification result does not have to be taken on trust, including ours.
           </p>
-          <p className="muted">Plumb holds no client data, so the binder contains none.</p>
+          <p className="muted">Plumb holds no client data, so the binder contains none. The index says what to gather from elsewhere.</p>
         </div>
       </div>
+
+      <section className="panel" style={{ marginTop: 32 }}>
+        <div className="panel-head">
+          <h2>If the letter came today</h2>
+          <span className="muted small">A guide to typical requests, not legal advice. The letter you receive governs.</span>
+        </div>
+        <ReadinessList />
+      </section>
     </>
   );
 }

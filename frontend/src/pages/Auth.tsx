@@ -471,3 +471,64 @@ export function Reset() {
     </AuthFrame>
   );
 }
+
+/* A seat invitation: /invite?token=... The invited email is fixed; they choose a password. */
+export function Invite() {
+  const [params] = useSearchParams();
+  const nav = useNavigate();
+  const token = params.get('token') ?? '';
+  const [info, setInfo] = useState<{ email: string; role: string; firm_name: string } | null>(null);
+  const [dead, setDead] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+
+  useEffect(() => {
+    if (!token) return setDead('This link is missing its token.');
+    api.inviteInfo(token).then(setInfo, (e) => setDead((e as ApiError).detail));
+  }, [token]);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (busy) return;
+    if (password.length < 10) return setProblem('Use at least 10 characters.');
+    setBusy(true);
+    setProblem('');
+    try {
+      await api.acceptInvite(token, password);
+      nav('/app', { replace: true });
+    } catch (err) {
+      setProblem((err as ApiError).detail);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <AuthFrame eyebrow="Invitation" title={info ? `Join ${info.firm_name}.` : dead ? 'This invitation does not work.' : 'Opening your invitation.'}>
+      {dead ? (
+        <>
+          <p className="auth-lede">{dead}</p>
+          <Link className="button" to="/login">Sign in</Link>
+        </>
+      ) : !info ? (
+        <p className="auth-lede">One moment.</p>
+      ) : (
+        <form onSubmit={submit} noValidate aria-busy={busy}>
+          <p className="auth-lede">
+            You were invited to {info.firm_name}'s compliance record on Plumb with{' '}
+            {info.role === 'viewer' ? 'read-only access: you can see and export everything, and change nothing.' : 'access to record reviews, registers and calendar items.'}
+          </p>
+          <label className="field">
+            <span>Email</span>
+            <input value={info.email} readOnly />
+          </label>
+          <PasswordField id="inv-password" label="Choose a password" value={password} onChange={setPassword} autoComplete="new-password" hint="At least 10 characters." autoFocus />
+          <button className="button" type="submit" disabled={busy} style={{ width: '100%' }}>
+            {busy ? 'Joining…' : 'Accept and open the record'}
+          </button>
+          {problem && <p className="problem" role="alert">{problem}</p>}
+        </form>
+      )}
+    </AuthFrame>
+  );
+}

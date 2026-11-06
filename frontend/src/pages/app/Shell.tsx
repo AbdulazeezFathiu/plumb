@@ -22,9 +22,18 @@ const NAV: { group: string; items: { to: string; label: string; end?: boolean }[
     ],
   },
   {
+    group: 'Program',
+    items: [
+      { to: '/app/policies', label: 'Policies & procedures' },
+      { to: '/app/annual-review', label: 'Annual review' },
+      { to: '/app/crs', label: 'Form CRS deliveries' },
+    ],
+  },
+  {
     group: 'Firm',
     items: [
       { to: '/app/export', label: 'Exam binder' },
+      { to: '/app/team', label: 'Team' },
       { to: '/app/billing', label: 'Plan & billing' },
       { to: '/app/settings', label: 'Firm profile' },
     ],
@@ -133,7 +142,8 @@ export default function Shell() {
   }
 
   const active = isPlanActive(me.firm);
-  const canWrite = active && !blocked;
+  const viewer = me.user.role === 'viewer';
+  const canWrite = active && !blocked && !viewer;
   const onBilling = loc.pathname.startsWith('/app/billing');
   const confirmingCheckout = !active && loc.search.includes('checkout=success');
 
@@ -174,6 +184,7 @@ export default function Shell() {
             <div className="side-foot">
               <span className="side-firm">{me.firm.name}</span>
               <span className="side-user">{me.user.email}</span>
+              {me.user.role && me.user.role !== 'owner' && <span className="side-plan">{viewer ? 'Read only' : 'Can record'}</span>}
               <span className="side-plan">
                 {me.firm.plan === 'none' ? 'No plan' : me.firm.plan === 'founding' ? 'Founding' : 'Monthly'}
                 {me.firm.plan !== 'none' && me.firm.plan_status && me.firm.plan_status !== 'active' ? ` · ${me.firm.plan_status.replace('_', ' ')}` : ''}
@@ -187,7 +198,14 @@ export default function Shell() {
         </aside>
 
         <main className="main" id="main" tabIndex={-1}>
-          {!onBilling && !confirmingCheckout && (!active || blocked) && (
+          {viewer && (
+            <div className="banner" role="status">
+              <div>
+                <b>Read-only access.</b> You can see and export {me.firm.name}'s record. Changes are made by the firm.
+              </div>
+            </div>
+          )}
+          {!viewer && !onBilling && !confirmingCheckout && (!active || blocked) && (
             <div className="banner" role="status">
               <div>
                 <b>{!active ? 'Choose a plan to start recording.' : 'Your plan is not active.'}</b>{' '}

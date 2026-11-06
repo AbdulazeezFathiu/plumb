@@ -170,6 +170,22 @@ export function Hash({ h, n = 12 }: { h?: string | null; n?: number }) {
   );
 }
 
+/** Save a file the API answered with (Content-Disposition names it). Returns the name and size. */
+export async function saveDownload(res: Response, fallback: string): Promise<{ name: string; kb: number }> {
+  const blob = await res.blob();
+  const cd = res.headers.get('Content-Disposition') ?? '';
+  const name = /filename="?([^";]+)"?/.exec(cd)?.[1] ?? fallback;
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = href;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 2000);
+  return { name, kb: Math.max(1, Math.round(blob.size / 1024)) };
+}
+
 export function daysUntil(dateIso: string): number {
   const d = new Date(dateIso.length === 10 ? dateIso + 'T00:00:00Z' : dateIso);
   const now = new Date();

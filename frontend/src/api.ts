@@ -42,6 +42,8 @@ export interface User {
   id: number | string;
   email: string;
   name?: string | null;
+  /** owner | member (can record) | viewer (read only, e.g. an outside consultant). */
+  role?: 'owner' | 'member' | 'viewer';
 }
 
 export interface Firm {
@@ -258,6 +260,148 @@ export interface VerifyResult {
   reason?: string | null;
   /** Live records that disagree with what the chain recorded (e.g. a decision edited in the database). */
   mismatches?: VerifyMismatch[];
+}
+
+/* ---------------------------------------------------- compliance programme */
+
+export type Service = 'portfolio_management' | 'financial_planning' | 'pension_consulting' | 'adviser_selection' | 'wrap_fee';
+export type MarketingChannel = 'website' | 'social' | 'newsletter' | 'email' | 'seminars' | 'video' | 'print';
+
+export interface PolicyAnswers {
+  cco_name: string;
+  cco_title: string;
+  staff_count: number;
+  registration: 'sec' | 'state';
+  state_name: string;
+  services: Service[];
+  discretionary: boolean;
+  custody: 'none' | 'fee_deduction' | 'full';
+  proxy_voting: boolean;
+  private_funds: boolean;
+  retail_clients: boolean;
+  testimonials: boolean;
+  ratings: boolean;
+  performance: boolean;
+  channels: MarketingChannel[];
+  vendors: string[];
+  archiving_vendor: string;
+  personal_trading: boolean;
+  sole_access_person: boolean;
+  government_clients: boolean;
+  outside_activities: boolean;
+  files_13f: boolean;
+}
+
+export interface PolicyVersion {
+  id: number;
+  version: number;
+  title: string;
+  status: 'draft' | 'adopted';
+  generator: string;
+  content_sha256: string;
+  answers: Partial<PolicyAnswers>;
+  supersedes_id?: number | null;
+  created_by?: string | null;
+  created_at: string;
+  updated_at: string;
+  adopted_at?: string | null;
+  adopted_by?: string | null;
+  effective_date?: string | null;
+  signed_name?: string | null;
+  signed_title?: string | null;
+  content?: string;
+  sections?: string[];
+}
+
+export interface PolicyIndex {
+  versions: PolicyVersion[];
+  current_id: number | null;
+  draft_id: number | null;
+  defaults: PolicyAnswers;
+}
+
+export type ReviewAnswer = 'ok' | 'issue' | 'na';
+export interface AnnualItem {
+  key: string;
+  area: string;
+  prompt: string;
+  citation: string;
+}
+export interface AnnualReview {
+  id: number;
+  status: 'draft' | 'completed';
+  period_start: string;
+  period_end: string;
+  answers: Record<string, { answer: ReviewAnswer | null; note: string }>;
+  summary?: string | null;
+  actions?: string | null;
+  facts?: Record<string, string[]> | null;
+  report_sha256?: string | null;
+  signed_name?: string | null;
+  signed_title?: string | null;
+  created_at: string;
+  completed_at?: string | null;
+  completed_by?: string | null;
+  items?: AnnualItem[];
+}
+export interface AnnualIndex {
+  reviews: AnnualReview[];
+  items: AnnualItem[];
+  suggested_period: { start: string; end: string };
+}
+
+export interface CrsDelivery {
+  id: number;
+  delivered_on: string;
+  occasion: string;
+  method: string;
+  crs_version_date?: string | null;
+  recipients: number;
+  reference?: string | null;
+  notes?: string | null;
+  created_by?: string | null;
+  created_at: string;
+}
+
+export type Role = 'owner' | 'member' | 'viewer';
+export interface TeamMember {
+  user_id: number;
+  email: string;
+  role: Role;
+  joined_at: string;
+  you: boolean;
+}
+export interface TeamInvite {
+  id: number;
+  email: string;
+  role: Role;
+  state: 'pending' | 'expired' | 'revoked' | 'accepted';
+  created_at: string;
+  expires_at: string;
+  link?: string;
+  emailed?: boolean;
+}
+export interface Team {
+  members: TeamMember[];
+  invites: TeamInvite[];
+  seats: number;
+  seats_used: number;
+  you_are_owner: boolean;
+}
+
+export interface ReadinessItem {
+  n: number;
+  title: string;
+  asks: string;
+  status: 'held' | 'partial' | 'gap' | 'keep';
+  status_label: string;
+  where: string;
+}
+export interface Readiness {
+  items: ReadinessItem[];
+  held: number;
+  gaps: number;
+  total: number;
 }
 
 export class ApiError extends Error {
@@ -509,6 +653,17 @@ const KIND_SUMMARY: Record<string, string> = {
   'vendor.archived': 'Vendor removed from register',
   'deadline.created': 'Deadline added',
   'deadline.completed': 'Deadline completed',
+  'policy.drafted': 'Policies and procedures drafted',
+  'policy.regenerated': 'Policies draft rewritten from the questionnaire',
+  'policy.edited': 'Policies draft edited',
+  'policy.adopted': 'Policies and procedures adopted',
+  'annual_review.started': 'Annual review started',
+  'annual_review.completed': 'Annual review completed and signed',
+  'crs.delivered': 'Form CRS delivery logged',
+  'team.invited': 'Seat invitation sent',
+  'team.invite_revoked': 'Seat invitation revoked',
+  'team.joined': 'Joined the firm',
+  'team.removed': 'Access removed',
 };
 
 function toEvent(e: Json): EvidenceEvent {
@@ -521,6 +676,10 @@ function toEvent(e: Json): EvidenceEvent {
       p.record?.name ??
       (p.review_id != null ? `review #${p.review_id}` : null) ??
       (p.changes ? Object.keys(p.changes).join(', ') : null) ??
+      (p.version != null ? `version ${p.version}` : null) ??
+      (p.period_end ? `${p.period_start} to ${p.period_end}` : null) ??
+      p.email ??
+      p.user_email ??
       p.firm_name ??
       null;
     const dec = e.kind === 'review.decided' && p.decision ? ` · ${String(p.decision).replace(/_/g, ' ')}` : '';
@@ -623,6 +782,43 @@ export const api = {
 
   // export
   exportZip: () => request<Response>('GET', '/api/export', undefined, { raw: true }),
+  exportPdf: () => request<Response>('GET', '/api/export/pdf', undefined, { raw: true }),
+  readiness: () => request<Readiness>('GET', '/api/readiness'),
+
+  // policies and procedures
+  policies: () => request<PolicyIndex>('GET', '/api/policies'),
+  policy: (id: number) => request<PolicyVersion>('GET', `/api/policies/${id}`),
+  generatePolicy: (answers: PolicyAnswers) => request<PolicyVersion>('POST', '/api/policies/generate', { answers }),
+  editPolicy: (id: number, content: string) => request<PolicyVersion>('PATCH', `/api/policies/${id}`, { content }),
+  revisePolicy: (id: number) => request<PolicyVersion>('POST', `/api/policies/${id}/revise`, {}),
+  adoptPolicy: (id: number, b: { signed_name: string; signed_title: string; effective_date: string; confirm: boolean }) =>
+    request<PolicyVersion>('POST', `/api/policies/${id}/adopt`, b),
+  policyPdf: (id: number) => request<Response>('GET', `/api/policies/${id}/pdf`, undefined, { raw: true }),
+
+  // annual review
+  annualReviews: () => request<AnnualIndex>('GET', '/api/annual-reviews'),
+  annualReview: (id: number) => request<AnnualReview>('GET', `/api/annual-reviews/${id}`),
+  startAnnualReview: (b: { period_start: string; period_end: string }) => request<AnnualReview>('POST', '/api/annual-reviews', b),
+  saveAnnualReview: (id: number, b: Partial<Pick<AnnualReview, 'answers' | 'summary' | 'actions' | 'period_start' | 'period_end'>>) =>
+    request<AnnualReview>('PATCH', `/api/annual-reviews/${id}`, b),
+  completeAnnualReview: (id: number, b: { signed_name: string; signed_title: string; confirm: boolean }) =>
+    request<AnnualReview>('POST', `/api/annual-reviews/${id}/complete`, b),
+  annualReviewPdf: (id: number) => request<Response>('GET', `/api/annual-reviews/${id}/pdf`, undefined, { raw: true }),
+
+  // Form CRS delivery log
+  crsDeliveries: () =>
+    request<{ items: CrsDelivery[]; occasions: Record<string, string>; methods: Record<string, string> }>('GET', '/api/crs-deliveries'),
+  addCrsDelivery: (b: Omit<CrsDelivery, 'id' | 'created_at' | 'created_by'>) => request<CrsDelivery>('POST', '/api/crs-deliveries', b),
+
+  // team
+  team: () => request<Team>('GET', '/api/team'),
+  invite: (email: string, role: 'member' | 'viewer') => request<TeamInvite>('POST', '/api/team/invites', { email, role }),
+  revokeInvite: (id: number) => request<TeamInvite>('DELETE', `/api/team/invites/${id}`),
+  removeMember: (userId: number) => request<{ ok: boolean }>('DELETE', `/api/team/members/${userId}`),
+  inviteInfo: (token: string) =>
+    request<{ email: string; role: Role; firm_name: string; expires_at: string }>('GET', `/api/invites/${enc(token)}`, undefined, { quiet: true }),
+  acceptInvite: (token: string, password: string) =>
+    request<Json>('POST', `/api/invites/${enc(token)}/accept`, { password }, { quiet: true }).then(normaliseMe),
 
   // billing
   checkout: (plan: 'monthly' | 'founding') => request<{ url: string }>('POST', '/api/billing/checkout', { plan }),

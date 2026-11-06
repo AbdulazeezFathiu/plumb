@@ -13,13 +13,26 @@ from html import escape
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .binder import (
+    STATUS_LABEL,
+    annual_pdf,
+    build_binder_pdf,
+    calendar_history,
+    jsonable_review,
+    manual_pdf,
+    requests_to_rows,
+)
 from .db import iso, utcnow
 from .evidence import event_to_dict, verify_chain
-from .models import Deadline, EvidenceEvent, Firm, Promoter, Review, Vendor
+from .models import AnnualReview, CrsDelivery, Deadline, EvidenceEvent, Firm, PolicyManual, Promoter, Review, Vendor
 from .services import (
+    CRS_OCCASIONS,
     NOTICE_72H_LABEL,
+    annual_review_to_dict,
+    crs_to_dict,
     deadline_to_dict,
     firm_to_dict,
+    policy_to_dict,
     promoter_to_dict,
     review_to_dict,
     vendor_to_dict,
@@ -94,9 +107,8 @@ def _yn(v) -> str:
     return "" if v is None else ("Yes" if v else "No")
 
 
-def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
-    generated = utcnow()
-    verification = verify_chain(db, firm.id)
+def _gather(db: Session, firm: Firm) -> dict:
+    """Everything the binder needs, read once."""
     reviews = db.execute(select(Review).where(Review.firm_id == firm.id).order_by(Review.id)).scalars().all()
     promoters = db.execute(select(Promoter).where(Promoter.firm_id == firm.id).order_by(Promoter.id)).scalars().all()
     vendors = db.execute(select(Vendor).where(Vendor.firm_id == firm.id).order_by(Vendor.id)).scalars().all()
@@ -105,11 +117,43 @@ def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
     events = db.execute(
         select(EvidenceEvent).where(EvidenceEvent.firm_id == firm.id).order_by(EvidenceEvent.seq)
     ).scalars().all()
+    manuals = db.execute(select(PolicyManual).where(PolicyManual.firm_id == firm.id)
+                         .order_by(PolicyManual.version)).scalars().all()
+    annual = db.execute(select(AnnualReview).where(AnnualReview.firm_id == firm.id)
+                        .order_by(AnnualReview.period_end, AnnualReview.id)).scalars().all()
+    crs = db.execute(select(CrsDelivery).where(CrsDelivery.firm_id == firm.id)
+                     .order_by(CrsDelivery.delivered_on, CrsDelivery.id)).scalars().all()
+    ev = [event_to_dict(e) for e in events]
+    return {
+        "review_rows": reviews, "event_rows": events,
+        "reviews": [review_to_dict(db, r) for r in reviews],
+        "promoters": [promoter_to_dict(p) for p in promoters],
+        "vendors": [vendor_to_dict(v) for v in vendors],
+        "deadlines": [deadline_to_dict(db, d) for d in deadlines],
+        "manuals": [policy_to_dict(db, m) for m in manuals],
+        "annual": [annual_review_to_dict(db, r) for r in annual],
+        "crs": [crs_to_dict(db, c) for c in crs],
+        "events": ev,
+        "calendar_history": calendar_history(ev),
+    }
 
-    rv = [review_to_dict(db, r) for r in reviews]
-    pr = [promoter_to_dict(p) for p in promoters]
-    vd = [vendor_to_dict(v) for v in vendors]
-    dl = [deadline_to_dict(db, d) for d in deadlines]
+
+def build_binder(db: Session, firm: Firm) -> tuple[bytes, str]:
+    """The binder as a PDF only."""
+    generated = utcnow()
+    data = _gather(db, firm)
+    pdf, _ = build_binder_pdf(firm, firm_to_dict(firm), iso(generated) or "", verify_chain(db, firm.id), data)
+    return pdf, f"plumb-binder-{_slug(firm.name)}-{generated.date().isoformat()}.pdf"
+
+
+def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
+    generated = utcnow()
+    verification = verify_chain(db, firm.id)
+    data = _gather(db, firm)
+    reviews, events = data["review_rows"], data["event_rows"]
+    rv, pr, vd, dl = data["reviews"], data["promoters"], data["vendors"], data["deadlines"]
+    stamp = iso(generated) or ""
+    pdf, reqs = build_binder_pdf(firm, firm_to_dict(firm), stamp, verification, data)
 
     review_csv_rows = []
     for d in rv:
@@ -142,18 +186,41 @@ def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
     for r in reviews:
         files[f"reviews/{r.id}.txt"] = r.content_text or ""
 
-    files["index.html"] = _index_html(firm, generated, verification, rv, pr, vd, dl)
+    files["document_request_index.csv"] = _csv(
+        ["n", "category", "typically_requested", "status", "where", "binder_section"], requests_to_rows(reqs))
+    files["crs_deliveries.csv"] = _csv(["id", "delivered_on", "occasion", "method", "crs_version_date", "recipients",
+                                        "reference", "notes", "created_by", "created_at"], data["crs"])
+    files["policies/policies.csv"] = _csv(["version", "title", "status", "effective_date", "signed_name", "signed_title",
+                                           "adopted_by", "adopted_at", "content_sha256", "generator", "created_by",
+                                           "created_at", "updated_at"], data["manuals"])
+    binary: dict[str, bytes] = {"binder.pdf": pdf}
+    for m in data["manuals"]:
+        base = f"policies/v{m['version']}-{m['status']}"
+        files[base + ".md"] = m["content"]
+        binary[base + ".pdf"] = manual_pdf(firm, m, stamp)
+    files["annual_reviews/annual_reviews.csv"] = _csv(
+        ["id", "period_start", "period_end", "status", "signed_name", "signed_title", "completed_by", "completed_at",
+         "report_sha256"], data["annual"])
+    for r in data["annual"]:
+        base = f"annual_reviews/{r['period_end']}-{r['id']}-{r['status']}"
+        files[base + ".json"] = jsonable_review(r)
+        binary[base + ".pdf"] = annual_pdf(firm, r, stamp)
+
+    files["index.html"] = _index_html(firm, generated, verification, rv, pr, vd, dl, data, reqs)
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        for name in ["index.html", "reviews.csv", "promoters.csv", "vendors.csv", "calendar.csv",
-                     "evidence_chain.jsonl", "verify_chain.py"] + sorted(k for k in files if k.startswith("reviews/")):
+        first = ["index.html", "document_request_index.csv", "reviews.csv", "promoters.csv", "vendors.csv",
+                 "calendar.csv", "crs_deliveries.csv", "evidence_chain.jsonl", "verify_chain.py"]
+        for name in first + sorted(k for k in files if k not in first):
             z.writestr(name, files[name])
+        for name in sorted(binary):
+            z.writestr(name, binary[name])
     filename = f"plumb-binder-{_slug(firm.name)}-{generated.date().isoformat()}.zip"
     return buf.getvalue(), filename
 
 
-def _index_html(firm: Firm, generated, verification: dict, rv, pr, vd, dl) -> str:
+def _index_html(firm: Firm, generated, verification: dict, rv, pr, vd, dl, data: dict, reqs) -> str:
     f = firm_to_dict(firm)
     ok = verification["ok"]
     if ok:
@@ -195,6 +262,24 @@ def _index_html(firm: Firm, generated, verification: dict, rv, pr, vd, dl) -> st
         [[(d["due_date"] or "standing") + (" (approx.)" if d["approximate"] else ""), d["title"], d["source"],
           "done" if d["completed"] else ("OVERDUE" if d["overdue"] else "open"), d["completed_at"],
           d["completion_note"]] for d in dl], "No calendar items.")
+    index_tbl = _table(
+        ["#", "Category", "Typically requested", "Status", "Where / what to add"],
+        [[q.n, q.title, q.asks, STATUS_LABEL[q.status], q.where] for q in reqs], "")
+    policies_tbl = _table(
+        ["Version", "Status", "Effective", "Signed by", "Adopted at", "Files", "SHA-256"],
+        [[m["version"], m["status"], m["effective_date"], m["signed_name"], m["adopted_at"],
+          f'policies/v{m["version"]}-{m["status"]}.pdf', m["content_sha256"][:16] + "…"] for m in data["manuals"]],
+        "No written policies and procedures recorded in Plumb.")
+    annual_tbl = _table(
+        ["Period", "Status", "Signed by", "Completed", "File", "Report SHA-256"],
+        [[f'{r["period_start"]} to {r["period_end"]}', r["status"], r["signed_name"], r["completed_at"],
+          f'annual_reviews/{r["period_end"]}-{r["id"]}-{r["status"]}.pdf', (r["report_sha256"] or "")[:16]]
+         for r in data["annual"]], "No annual compliance review recorded in Plumb.")
+    crs_tbl = _table(
+        ["Delivered", "Occasion", "Method", "CRS dated", "Recipients", "Reference"],
+        [[c["delivered_on"], CRS_OCCASIONS.get(c["occasion"], c["occasion"]), c["method"].replace("_", " "),
+          c["crs_version_date"], c["recipients"], c["reference"]] for c in data["crs"]],
+        "No Form CRS deliveries logged.")
 
     profile_rows = [
         ["Firm", f["name"]], ["CRD", f["crd"] or ""], ["Registration", (f["registration"] or "").upper()],
@@ -229,6 +314,13 @@ ul.files li {{ margin:2px 0; }}
 <p class="meta">Generated {escape(iso(generated) or "")} by Plumb. All times UTC.</p>
 <p class="disclaimer">{escape(DISCLAIMER)}</p>
 
+<p>The same record as a printable, indexed PDF: <code>binder.pdf</code>.</p>
+
+<h2>Index: typical document request, mapped to this binder</h2>
+<p class="meta">Categories commonly found in SEC Division of Examinations initial document request letters to small
+advisers. A guide only: the letter the firm receives governs.</p>
+{index_tbl}
+
 <h2>1. Evidence chain</h2>
 {chain}
 <p class="meta">Each event's hash is SHA-256 of the previous hash followed by the canonical JSON of the event.
@@ -236,6 +328,15 @@ Verify independently from this folder: <code>python3 verify_chain.py</code></p>
 
 <h2>2. Firm profile</h2>
 {profile_tbl}
+
+<h2>Written policies and procedures (Rule 206(4)-7)</h2>
+{policies_tbl}
+
+<h2>Annual compliance reviews (Rule 206(4)-7(b))</h2>
+{annual_tbl}
+
+<h2>Form CRS delivery log (Rule 204-5; Rule 204-2(a)(14))</h2>
+{crs_tbl}
 
 <h2>3. Marketing review log (Rule 206(4)-1; Rule 204-2(a)(11))</h2>
 <p class="meta">Exact reviewed content for each item is in <code>reviews/&lt;id&gt;.txt</code>; its SHA-256 is in
@@ -253,6 +354,9 @@ reviews.csv and in the evidence chain.</p>
 
 <h2>7. Files in this binder</h2>
 <ul class="files">
+<li><code>binder.pdf</code>: indexed, printable binder; <code>document_request_index.csv</code>: the index above</li>
+<li><code>policies/</code>: every policies and procedures version (.md and .pdf); <code>annual_reviews/</code>: review reports</li>
+<li><code>crs_deliveries.csv</code>: Form CRS delivery log</li>
 <li><code>reviews.csv</code>, <code>reviews/&lt;id&gt;.txt</code>: review log and exact content reviewed</li>
 <li><code>promoters.csv</code>, <code>vendors.csv</code>, <code>calendar.csv</code>: registers</li>
 <li><code>evidence_chain.jsonl</code>, <code>verify_chain.py</code>: hash chain and an independent verifier</li>

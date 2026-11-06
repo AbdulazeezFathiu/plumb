@@ -64,8 +64,17 @@ def has_write_access(firm: Firm) -> bool:
 
 def writable_ctx(ctx: Ctx = Depends(current_ctx)) -> Ctx:
     """Write endpoints. Reads and export never use this: a firm's records are never held hostage."""
+    if ctx.role == "viewer":
+        raise HTTPException(403, "you have read-only access to this firm's record; ask the owner if you need to record")
     if not has_write_access(ctx.firm):
         raise HTTPException(402, "an active plan is required to add or change records")
+    return ctx
+
+
+def owner_ctx(ctx: Ctx = Depends(writable_ctx)) -> Ctx:
+    """Managing seats: the owner only, and only on an active plan."""
+    if ctx.role != "owner":
+        raise HTTPException(403, "only the firm's owner can manage who has access")
     return ctx
 
 

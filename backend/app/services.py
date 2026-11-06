@@ -150,6 +150,51 @@ def vendor_to_dict(v: Vendor) -> dict:
     return d
 
 
+def policy_to_dict(db: Session, m, include_content: bool = True) -> dict:
+    d = {
+        "id": m.id, "version": m.version, "title": m.title, "status": m.status, "generator": m.generator,
+        "content_sha256": m.content_sha256, "answers": m.answers or {}, "supersedes_id": m.supersedes_id,
+        "created_by": _email(db, m.created_by), "created_at": iso(m.created_at), "updated_at": iso(m.updated_at),
+        "adopted_at": iso(m.adopted_at), "adopted_by": _email(db, m.adopted_by),
+        "effective_date": m.effective_date.isoformat() if m.effective_date else None,
+        "signed_name": m.signed_name, "signed_title": m.signed_title,
+    }
+    if include_content:
+        d["content"] = m.content
+    return d
+
+
+def annual_review_to_dict(db: Session, r) -> dict:
+    return {
+        "id": r.id, "status": r.status,
+        "period_start": r.period_start.isoformat(), "period_end": r.period_end.isoformat(),
+        "answers": r.answers or {}, "summary": r.summary, "actions": r.actions, "facts": r.facts,
+        "report_sha256": r.report_sha256, "signed_name": r.signed_name, "signed_title": r.signed_title,
+        "created_by": _email(db, r.created_by), "created_at": iso(r.created_at), "updated_at": iso(r.updated_at),
+        "completed_at": iso(r.completed_at), "completed_by": _email(db, r.completed_by),
+    }
+
+
+CRS_OCCASIONS = {
+    "new_client": "New retail client, at or before the agreement",
+    "new_account": "Existing client: new account, rollover or new service",
+    "material_change": "Existing clients told of a material change",
+    "on_request": "On request (within 30 days)",
+    "other": "Other",
+}
+CRS_METHODS = {"email": "Email", "in_person": "In person", "mail": "Mail", "client_portal": "Client portal",
+               "other": "Other"}
+
+
+def crs_to_dict(db: Session, c) -> dict:
+    return {
+        "id": c.id, "delivered_on": c.delivered_on.isoformat(), "occasion": c.occasion, "method": c.method,
+        "crs_version_date": c.crs_version_date.isoformat() if c.crs_version_date else None,
+        "recipients": c.recipients, "reference": c.reference, "notes": c.notes,
+        "created_by": _email(db, c.created_by), "created_at": iso(c.created_at),
+    }
+
+
 def deadline_to_dict(db: Session, d: Deadline) -> dict:
     today = utcnow().date()
     return {

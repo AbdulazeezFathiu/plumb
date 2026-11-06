@@ -95,6 +95,8 @@ def verify_chain(db: Session, firm_id: int) -> dict:
     expected_seq = 1
     review_hashes: dict[int, str] = {}
     review_decisions: dict[int, dict] = {}
+    policy_adoptions: dict[int, dict] = {}
+    annual_reports: dict[int, dict] = {}
 
     for ev in events:
         reason = None
@@ -116,6 +118,10 @@ def verify_chain(db: Session, firm_id: int) -> dict:
             review_hashes[payload.get("review_id")] = payload.get("content_sha256")
         if ev.kind == "review.decided" and isinstance(payload, dict):
             review_decisions[payload.get("review_id")] = payload
+        if ev.kind == "policy.adopted" and isinstance(payload, dict):
+            policy_adoptions[payload.get("policy_id")] = payload
+        if ev.kind == "annual_review.completed" and isinstance(payload, dict):
+            annual_reports[payload.get("annual_review_id")] = payload
         prev = ev.hash
         expected_seq += 1
 
@@ -148,6 +154,28 @@ def verify_chain(db: Session, firm_id: int) -> dict:
                 or dec.get("decided_at") != iso(r.decided_at)
             ):
                 result["mismatches"].append({"record": "review", "id": r.id, "field": "decision"})
+        # Adopted policy manuals and signed annual review reports are frozen records too.
+        from .annual_review import report_sha256
+        from .models import AnnualReview, PolicyManual
+
+        for m in db.execute(select(PolicyManual).where(PolicyManual.firm_id == firm_id,
+                                                       PolicyManual.status == "adopted")).scalars().all():
+            rec = policy_adoptions.get(m.id)
+            if rec is None:
+                result["mismatches"].append({"record": "policy", "id": m.id, "field": "adoption not in chain"})
+            elif (rec.get("content_sha256") != m.content_sha256 or sha256_text(m.content or "") != m.content_sha256
+                  or rec.get("effective_date") != (m.effective_date.isoformat() if m.effective_date else None)
+                  or rec.get("signed_name") != m.signed_name):
+                result["mismatches"].append({"record": "policy", "id": m.id, "field": "adopted text or sign-off"})
+        for r in db.execute(select(AnnualReview).where(AnnualReview.firm_id == firm_id,
+                                                       AnnualReview.status == "completed")).scalars().all():
+            rec = annual_reports.get(r.id)
+            if rec is None:
+                result["mismatches"].append({"record": "annual_review", "id": r.id, "field": "completion not in chain"})
+                continue
+            recomputed = report_sha256(firm_id, r, r.facts or {}, r.signed_name or "", r.signed_title, iso(r.completed_at) or "")
+            if rec.get("report_sha256") != r.report_sha256 or recomputed != r.report_sha256:
+                result["mismatches"].append({"record": "annual_review", "id": r.id, "field": "signed report"})
         if result["mismatches"]:
             n = len(result["mismatches"])
             result["ok"] = False

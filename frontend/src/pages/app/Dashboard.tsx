@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, CHANNELS, fmtDate, fmtDateTime, isPlanActive } from '../../api';
 import { FirstRun } from './FirstRun';
+import { ReadinessList } from './Program';
 import { dueLabel, ErrorLine, LoadError, PageHead, Skeleton, useLoad, useSession } from './ui';
 
 export default function Dashboard() {
@@ -216,6 +217,17 @@ export default function Dashboard() {
           <p className="muted pad small">
             Changing or back-dating any record would break every link after it. The exam binder carries this result.
           </p>
+        </section>
+
+        <section className="panel chain-panel">
+          <header className="panel-head">
+            <h2>Exam readiness</h2>
+            <Link to="/app/export">Exam binder</Link>
+          </header>
+          <p className="muted small" style={{ margin: '0 0 6px' }}>
+            What a typical first document request would find in Plumb today. Gaps first.
+          </p>
+          <ReadinessList compact />
         </section>
       </div>
     </>

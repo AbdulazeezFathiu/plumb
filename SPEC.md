@@ -184,7 +184,27 @@ Firm (auth):
   {note}`, `POST /api/calendar/regenerate`
 - Evidence: `GET /api/evidence` (chain events, paged), `GET /api/evidence/verify` -> `{ok, length,
   broken_at?}`
-- Export: `GET /api/export` -> zip
+- Export: `GET /api/export` -> zip (binder.pdf, document_request_index.csv, policies/, annual_reviews/,
+  register CSVs, reviews/, evidence chain + verifier); `GET /api/export/pdf` -> the indexed binder PDF
+  alone; `GET /api/readiness` -> the document request index, live (held | partial | gap | keep)
+- Policies and procedures (Rule 206(4)-7, `backend/app/policies.py`, deterministic templates, no LLM):
+  `GET /api/policies` (versions, current, draft, questionnaire defaults), `POST /api/policies/generate
+  {answers}` (writes or rewrites the one open draft), `GET/PATCH /api/policies/{id}` (draft text only),
+  `POST /api/policies/{id}/adopt {signed_name, signed_title, effective_date, confirm}` (frozen after),
+  `POST /api/policies/{id}/revise` (new draft from an adopted version), `GET /api/policies/{id}/pdf`
+- Annual review (Rule 206(4)-7(b), `backend/app/annual_review.py`): `GET/POST /api/annual-reviews`,
+  `GET/PATCH /api/annual-reviews/{id}` (answers ok|issue|na + note, summary, actions; drafts are not
+  chained), `POST /api/annual-reviews/{id}/complete {signed_name, signed_title, confirm}` (freezes a facts
+  snapshot from the record, report SHA-256 into the chain, ticks the calendar's annual review item),
+  `GET /api/annual-reviews/{id}/pdf`
+- Form CRS delivery log (Rule 204-2(a)(14)): `GET/POST /api/crs-deliveries` (dates, occasion, method,
+  count, optional reference; no client names; append-only)
+- Team: `GET /api/team`, `POST /api/team/invites {email, role: member|viewer}` and `DELETE
+  /api/team/invites/{id}`, `DELETE /api/team/members/{user_id}` (owner only); public `GET
+  /api/invites/{token}`, `POST /api/invites/{token}/accept {password}`. `SEATS_PER_FIRM` (5) counts members
+  and pending invites. Viewers get 403 on every write.
+- Chain verification also checks adopted manuals and signed annual review reports against what the
+  chain recorded.
 - Billing: `POST /api/billing/checkout {plan: monthly|founding}` -> `{url}`; `POST
   /api/billing/portal` -> `{url}`; `POST /api/stripe/webhook` (verifies signature). Env:
   `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_MONTHLY`, `STRIPE_PRICE_FOUNDING`.
