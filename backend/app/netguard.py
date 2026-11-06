@@ -96,7 +96,9 @@ def normalize_url(raw: str) -> str:
 def resolve(host: str) -> list[str]:
     try:
         infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
-    except (socket.gaierror, UnicodeError) as e:
+    except (OSError, UnicodeError) as e:
+        # gaierror is an OSError; on Vercel a name with no address can also surface as a plain
+        # OSError (seen: [Errno 16] Device or resource busy), which must not become a 500.
         raise UnsafeURLError("hostname does not resolve") from e
     return sorted({info[4][0] for info in infos})
 

@@ -79,3 +79,19 @@ def test_test_allow_hosts_only_outside_production(settings_env):
     settings_env(NETGUARD_ALLOW_HOSTS="127.0.0.1:8765", ENV="production", SESSION_SECRET="x" * 40)
     with pytest.raises(UnsafeURLError):
         check_url("http://127.0.0.1:8765/")
+
+
+def test_resolve_turns_any_oserror_into_unsafe_url(monkeypatch):
+    """On Vercel, getaddrinfo for a name with no address raised OSError(16), not gaierror."""
+    import socket as _socket
+
+    from app import netguard
+
+    def boom(*_a, **_k):
+        raise OSError(16, "Device or resource busy")
+
+    monkeypatch.setattr(_socket, "getaddrinfo", boom)
+    import pytest as _pytest
+
+    with _pytest.raises(netguard.UnsafeURLError, match="does not resolve"):
+        netguard.check_url("https://acm-wealth.com/")
