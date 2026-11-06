@@ -154,6 +154,14 @@ def test_annual_review_lifecycle(client, paid, db):
 
     client.patch(f"/api/annual-reviews/{r['id']}", json={"answers": {"promoters": {
         "answer": "issue", "note": "Jane's agreement missing; signed copy requested."}}, "actions": "Get the agreement."})
+    # Areas whose records show an exception (no adopted policies, Orion with no 72-hour notice evidence, the
+    # homepage review still open) cannot be passed as fine without a note.
+    bad = client.post(f"/api/annual-reviews/{r['id']}/complete", json=sign)
+    assert bad.status_code == 422 and "exception" in bad.json()["detail"]
+    client.patch(f"/api/annual-reviews/{r['id']}", json={"answers": {
+        "privacy": {"answer": "issue", "note": "Orion: asked for a breach notice attestation."},
+        "policies": {"answer": "ok", "note": "Manual adopted on paper; uploading to Plumb this month."},
+        "marketing": {"answer": "ok", "note": "Homepage review is a draft not yet in use."}}})
     done = client.post(f"/api/annual-reviews/{r['id']}/complete", json=sign).json()
     assert done["status"] == "completed" and len(done["report_sha256"]) == 64
     assert done["facts"]["promoters"] == facts["promoters"]  # frozen snapshot
@@ -164,7 +172,8 @@ def test_annual_review_lifecycle(client, paid, db):
     ev = client.get("/api/evidence?order=asc&limit=500").json()["items"]
     completed = [e for e in ev if e["kind"] == "annual_review.completed"]
     assert completed and completed[0]["payload"]["report_sha256"] == done["report_sha256"]
-    assert completed[0]["payload"]["issues"] == ["promoters"]
+    assert completed[0]["payload"]["issues"] == ["privacy", "promoters"]
+    assert completed[0]["payload"]["flagged"] == ["marketing", "policies"]  # judged fine, with a note
     assert client.get("/api/evidence/verify").json()["ok"] is True
 
     t = _pdf_text(client.get(f"/api/annual-reviews/{r['id']}/pdf").content)
@@ -188,10 +197,22 @@ def test_completing_review_ticks_the_calendar(client, paid):
     assert not item["completed"]
     r = client.post("/api/annual-reviews", json={"period_start": (TODAY - timedelta(days=300)).isoformat(),
                                                  "period_end": TODAY.isoformat()}).json()
-    client.patch(f"/api/annual-reviews/{r['id']}", json={"answers": _all_ok(r["items"]), "summary": "Fine."})
-    client.post(f"/api/annual-reviews/{r['id']}/complete", json={"signed_name": "Dana W", "confirm": True})
-    item = next(c for c in client.get("/api/calendar").json() if c["id"] == item["id"])
+    answers = _all_ok(r["items"])
+    answers["policies"]["note"] = "Manual kept outside Plumb; adopted on paper in March."  # flagged: none in Plumb
+    client.patch(f"/api/annual-reviews/{r['id']}", json={"answers": answers, "summary": "Reviewed each area."})
+    done = client.post(f"/api/annual-reviews/{r['id']}/complete", json={"signed_name": "Dana W", "confirm": True})
+    assert done.status_code == 200, done.text
+    cal = client.get("/api/calendar").json()
+    item = next(c for c in cal if c["id"] == item["id"])
     assert item["completed"] and "Annual review report recorded in Plumb" in item["completion_note"]
+    # The next annual review is due 12 months after this one was completed, not on the old anchor.
+    from app.calendar import add_months
+    nxt = add_months(TODAY, 12).isoformat()
+    open_reviews = [c for c in cal if c["key"].startswith("annual-review:") and not c["completed"]]
+    assert [c["due_date"] for c in open_reviews] == [nxt]
+    assert client.get("/api/firm").json()["annual_review_date"] == nxt
+    ev = client.get("/api/evidence?order=asc&limit=500").json()["items"]
+    assert next(e for e in ev if e["kind"] == "annual_review.completed")["payload"]["next_review_due"] == nxt
     assert fid
 
 
@@ -302,6 +323,8 @@ def test_binder_index_shows_gaps_then_fills(client, paid):
     assert rows["Annual compliance review"]["status"] == "In this binder"
     assert rows["Form CRS delivery records"]["status"] == "In this binder"
     assert rows["Clients, agreements and fees"]["status"] == "Keep with your records"
+    # Plumb keeps the text of each advertisement, not the original file, so it never claims "In this binder".
+    assert rows["Advertising and marketing"]["status"] == "Partly: text of each piece; keep the original file"
     pdf_text = _pdf_text(z.read("binder.pdf"))
     assert "Version 1, effective" in pdf_text and "C. Written policies and procedures" in pdf_text
     assert "Most recent report" in pdf_text

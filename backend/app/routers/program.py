@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session as DBSession
 from .. import annual_review as ar
 from .. import policies as pol
 from ..binder import annual_pdf, manual_pdf
+from ..calendar import add_months
 from ..config import get_settings
 from ..db import as_utc, get_db, iso, utcnow
 from ..deps import Ctx, current_ctx, owner_ctx, writable_ctx
@@ -32,7 +33,14 @@ from ..models import (
     Vendor,
 )
 from ..security import new_token, sha256_text, token_hash
-from ..services import CRS_METHODS, CRS_OCCASIONS, annual_review_to_dict, crs_to_dict, policy_to_dict
+from ..services import (
+    CRS_METHODS,
+    CRS_OCCASIONS,
+    annual_review_to_dict,
+    crs_to_dict,
+    policy_to_dict,
+    regenerate_calendar,
+)
 
 router = APIRouter(prefix="/api", tags=["program"])
 
@@ -54,13 +62,13 @@ def export_pdf(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db))
 def readiness(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
     """The binder's document request index, live: what an examiner's typical first request would
     find in Plumb today, and what is missing."""
-    from ..binder import STATUS_LABEL, document_requests, readiness_ctx
+    from ..binder import document_requests, readiness_ctx
     from ..evidence import verify_chain
     from ..export import _gather
 
     reqs = document_requests(ctx.firm, readiness_ctx(_gather(db, ctx.firm), verify_chain(db, ctx.firm.id)))
     return {
-        "items": [{"n": q.n, "title": q.title, "asks": q.asks, "status": q.status, "status_label": STATUS_LABEL[q.status],
+        "items": [{"n": q.n, "title": q.title, "asks": q.asks, "status": q.status, "status_label": q.label,
                    "where": q.where} for q in reqs],
         "held": sum(1 for q in reqs if q.status == "held"),
         "gaps": sum(1 for q in reqs if q.status == "gap"),
@@ -310,6 +318,8 @@ def _annual_detail(db: DBSession, ctx: Ctx, r: AnnualReview) -> dict:
     d["items"] = _items(ctx.firm)
     if r.status != "completed":
         d["facts"] = ar.collect_facts(db, ctx.firm, r.period_start, r.period_end, utcnow().date())
+    d["exceptions"] = ar.exceptions_in(d["facts"])
+    d["issue_counts"] = ar.issue_counts(ctx.firm, r.answers or {}, d["facts"])
     return d
 
 
@@ -398,14 +408,14 @@ def complete_annual(rid: int, body: AnnualComplete, ctx: Ctx = Depends(writable_
     r = _get_annual(db, ctx, rid)
     if r.status != "draft":
         raise HTTPException(409, "this annual review is already completed")
-    problems = ar.validate_for_completion(ctx.firm, r.answers or {})
+    now = utcnow()
+    facts = ar.collect_facts(db, ctx.firm, r.period_start, r.period_end, now.date())
+    problems = ar.validate_for_completion(ctx.firm, r.answers or {}, facts, r.summary or "")
     if problems:
         more = f" and {len(problems) - 3} more" if len(problems) > 3 else ""
         raise HTTPException(422, "before signing, " + "; ".join(problems[:3]) + more)
     if not (r.summary or "").strip():
         raise HTTPException(422, "write a short summary of the review before signing")
-    now = utcnow()
-    facts = ar.collect_facts(db, ctx.firm, r.period_start, r.period_end, now.date())
     name, title = body.signed_name.strip(), (body.signed_title.strip() or None)
     sha = ar.report_sha256(ctx.firm.id, r, facts, name, title, iso(now) or "")
     res = db.execute(
@@ -418,9 +428,13 @@ def complete_annual(rid: int, body: AnnualComplete, ctx: Ctx = Depends(writable_
         db.rollback()
         raise HTTPException(409, "this annual review is already completed")
     issues = sorted(k for k, v in (r.answers or {}).items() if v.get("answer") == "issue")
+    flagged = sorted(ar.issue_counts(ctx.firm, r.answers or {}, facts)["flagged"])
+    # Rule 206(4)-7(b) asks for a review at least annually: the next one is due 12 months after this one.
+    next_due = add_months(now.date(), 12)
     append_event(db, ctx.firm.id, "annual_review.completed", {
         "actor": ctx.user.email, "annual_review_id": r.id, "period_start": r.period_start, "period_end": r.period_end,
-        "report_sha256": sha, "signed_name": name, "issues": issues, "completed_at": iso(now),
+        "report_sha256": sha, "signed_name": name, "issues": issues, "flagged": flagged, "completed_at": iso(now),
+        "next_review_due": next_due,
     })
     # Tick off the calendar's annual review item, so the deadline and the report agree.
     dl = db.execute(select(Deadline).where(Deadline.firm_id == ctx.firm.id, Deadline.key.like("annual-review:%"),
@@ -432,6 +446,10 @@ def complete_annual(rid: int, body: AnnualComplete, ctx: Ctx = Depends(writable_
             "actor": ctx.user.email, "deadline_id": dl.id, "key": dl.key, "title": dl.title, "due_date": dl.due_date,
             "completed_at": iso(now), "note": note,
         })
+    if ctx.firm.annual_review_date != next_due:
+        ctx.firm.annual_review_date = next_due
+        db.flush()
+        regenerate_calendar(db, ctx.firm, actor=ctx.user.email, today=now.date())
     db.commit()
     db.refresh(r)
     return _annual_detail(db, ctx, r)

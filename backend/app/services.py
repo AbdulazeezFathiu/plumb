@@ -1,6 +1,7 @@
 """Shared domain helpers: serialisers and calendar regeneration."""
 from __future__ import annotations
 
+import re
 from datetime import date
 
 from sqlalchemy import select
@@ -132,12 +133,60 @@ def _plain(v):
     return v
 
 
+_COMP_WORDS = re.compile(r"\b(fee|fees|paid|pay|pays|payment|compensat\w*|cost|license|licence|purchas\w*|sponsor\w*)\b", re.I)
+
+
+def needs_written_agreement(p) -> bool:
+    """Rule 206(4)-1(b)(2)(ii): a promoter (testimonial or endorsement) paid more than $1,000 in the
+    preceding 12 months needs a written agreement. Third-party ratings are governed by 206(4)-1(c), which
+    has no written-agreement condition, so a fee paid to a rating provider never triggers this."""
+    return bool(
+        p.kind != "third_party_rating" and p.compensated and (p.compensation_12m_usd or 0) > 1000
+        and not p.written_agreement
+    )
+
+
+def promoter_gaps(p) -> list[tuple[str, str]]:
+    """What the register says is missing for one entry, as (check id, plain text).
+
+    Testimonials and endorsements: 206(4)-1(b) (disclosure; written agreement above $1,000).
+    Third-party ratings: 206(4)-1(c)(2) (date of the rating and the period it covers, the identity of the
+    third party, and any compensation provided for obtaining or using it, all disclosed)."""
+    gaps: list[tuple[str, str]] = []
+    disclosure = (p.disclosure_text or "").strip()
+    if p.kind == "third_party_rating":
+        if not p.rating_date or not (p.rating_period or "").strip():
+            gaps.append(("TR-1/2", "rating date or period missing"))
+        if not (p.rating_provider or "").strip():
+            gaps.append(("TR-3", "rating provider missing"))
+        if not disclosure:
+            gaps.append(("TR", "no disclosure text recorded"))
+        elif p.compensated and not _COMP_WORDS.search(disclosure):
+            gaps.append(("TR-4", "compensation was provided but the disclosure does not mention it"))
+        return gaps
+    if needs_written_agreement(p):
+        gaps.append(("TE-4", "paid over $1,000 in 12 months with no written agreement"))
+    if not disclosure:
+        gaps.append(("TE-1", "no disclosure text recorded"))
+    return gaps
+
+
+def promoter_status(d: dict) -> str:
+    """One-word status for the binder and CSVs, from promoter_to_dict output."""
+    if d.get("archived"):
+        return "archived"
+    if d.get("needs_written_agreement"):
+        return "AGREEMENT MISSING"
+    if d.get("gaps"):
+        return ("RATING DISCLOSURE GAP" if d.get("kind") == "third_party_rating" else "DISCLOSURE MISSING")
+    return "active"
+
+
 def promoter_to_dict(p: Promoter) -> dict:
     d = {f: _plain(getattr(p, f)) for f in PROMOTER_FIELDS}
-    # Marketing Rule 206(4)-1(b)(2)(ii): written agreement required above de minimis ($1,000 / 12 months).
-    d["needs_written_agreement"] = bool(
-        p.compensated and (p.compensation_12m_usd or 0) > 1000 and not p.written_agreement
-    )
+    d["needs_written_agreement"] = needs_written_agreement(p)
+    gaps = promoter_gaps(p)
+    d["gaps"] = [f"{code}: {text}" for code, text in gaps]
     d.update(id=p.id, archived=p.archived_at is not None, archived_at=iso(p.archived_at),
              created_at=iso(p.created_at), updated_at=iso(p.updated_at))
     return d

@@ -173,7 +173,8 @@ def generate_calendar(profile: CalendarProfile, today: date, horizon_months: int
 
     # Annual anchor (program review, BCP test, Reg S-P review)
     anchor = profile.annual_review_date or default_annual_review_date(today)
-    for d in anniversaries(anchor, today, end):
+    # The anchor is the next due date: no anniversary before it (a review just completed sets it 12 months out).
+    for d in anniversaries(anchor, max(today, anchor), end):
         add("annual-review", f"Annual compliance program review ({d.year})", d, "Rule 206(4)-7(b); Rule 204-2(a)(17)(ii)",
             description="Review, at least once a year, whether your policies and procedures are adequate and working. The rule does not require a written report, but you must keep any records that document the review, and a short written summary is the evidence examiners usually ask for.")
         add("bcp-test", f"Business continuity plan test ({d.year})", d, "Rule 206(4)-7 (best practice)",

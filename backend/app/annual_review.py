@@ -5,9 +5,15 @@ A fixed checklist (keys are stable) the CCO answers item by item: "ok" (reviewed
 apply). Next to each item Plumb shows facts from the firm's own records for the review period, so the
 review is grounded in evidence rather than memory. Completing the review freezes the answers and a
 snapshot of those facts into a dated, signed report whose hash goes into the evidence chain.
+
+Some facts are exceptions (a paid promoter with no written agreement, an overdue vendor review, a
+missed deadline). They start with EXCEPTION_PREFIX, so the frozen snapshot carries them too. An area
+with an exception always shows as an issue: the CCO may still judge it fine, but only with a note
+saying why, and the report counts it as flagged rather than clean.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timezone
 
@@ -17,8 +23,10 @@ from sqlalchemy.orm import Session
 from .db import as_utc
 from .evidence import verify_chain
 from .models import CrsDelivery, Deadline, Firm, PolicyManual, Promoter, Review, Vendor
+from .services import promoter_gaps
 
 ANSWERS = ("ok", "issue", "na")
+EXCEPTION_PREFIX = "Exception: "
 
 
 @dataclass(frozen=True)
@@ -119,7 +127,7 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
             f.append("A draft revision is open and not yet adopted.")
         facts["policies"] = f
     else:
-        facts["policies"] = ["No policies and procedures adopted in Plumb yet."]
+        facts["policies"] = [EXCEPTION_PREFIX + "No policies and procedures adopted in Plumb yet."]
 
     reviews = db.execute(select(Review).where(Review.firm_id == firm.id)).scalars().all()
     in_period = [r for r in reviews if _in(r.created_at, start, end)]
@@ -131,26 +139,41 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
         f"{len(in_period)} marketing review{'s' if len(in_period) != 1 else ''} opened in the period; "
         f"{len(decided)} decided ({len(rejected)} rejected).",
         f"{high} high-severity finding{'s' if high != 1 else ''} raised in the period.",
-        f"{len(open_)} review{'s' if len(open_) != 1 else ''} still open (no decision)." if open_ else "No reviews left open.",
+        (EXCEPTION_PREFIX + f"{len(open_)} review{'s' if len(open_) != 1 else ''} still open (no decision): "
+         + ", ".join(r.title for r in open_[:5]) + ".") if open_ else "No reviews left open.",
     ]
 
     promoters = db.execute(select(Promoter).where(Promoter.firm_id == firm.id, Promoter.archived_at.is_(None))).scalars().all()
-    missing = [p for p in promoters if p.compensated and (p.compensation_12m_usd or 0) > 1000 and not p.written_agreement]
-    no_disc = [p for p in promoters if p.kind != "third_party_rating" and not (p.disclosure_text or "").strip()]
-    facts["promoters"] = [f"{len(promoters)} active entr{'ies' if len(promoters) != 1 else 'y'} in the promoters register."]
+    gaps = {p.id: dict(promoter_gaps(p)) for p in promoters}
+    ratings = [p for p in promoters if p.kind == "third_party_rating"]
+    # Written agreements are a promoter condition (206(4)-1(b)(2)(ii)); ratings are checked on (c) instead.
+    missing = [p for p in promoters if "TE-4" in gaps[p.id]]
+    no_disc = [p for p in promoters if "TE-1" in gaps[p.id]]
+    rating_gaps = [p for p in ratings if gaps[p.id]]
+    facts["promoters"] = [f"{len(promoters)} active entr{'ies' if len(promoters) != 1 else 'y'} in the promoters register"
+                          + (f", {len(ratings)} of them third-party rating{'s' if len(ratings) != 1 else ''}." if ratings else ".")]
     if missing:
-        facts["promoters"].append(f"{len(missing)} paid over $1,000 with no written agreement: {', '.join(p.name for p in missing[:5])}.")
+        facts["promoters"].append(EXCEPTION_PREFIX + f"{len(missing)} promoter{'s' if len(missing) != 1 else ''} paid over "
+                                  f"$1,000 in 12 months with no written agreement: {', '.join(p.name for p in missing[:5])}.")
     if no_disc:
-        facts["promoters"].append(f"{len(no_disc)} with no disclosure text recorded.")
+        facts["promoters"].append(EXCEPTION_PREFIX + f"{len(no_disc)} testimonial{'s' if len(no_disc) != 1 else ''} or "
+                                  f"endorsement{'s' if len(no_disc) != 1 else ''} with no disclosure text recorded: "
+                                  f"{', '.join(p.name for p in no_disc[:5])}.")
+    for p in rating_gaps[:5]:
+        facts["promoters"].append(EXCEPTION_PREFIX + f"Rating '{p.name}': " + "; ".join(gaps[p.id].values()) + ".")
+    if ratings and not rating_gaps:
+        facts["promoters"].append("Every rating records its date, period, provider and disclosure (Rule 206(4)-1(c)).")
 
     vendors = db.execute(select(Vendor).where(Vendor.firm_id == firm.id, Vendor.archived_at.is_(None))).scalars().all()
     overdue_v = [v for v in vendors if v.next_review_date and v.next_review_date < today]
     no_notice = [v for v in vendors if v.touches_customer_info and (v.notice_72h_evidence or "none") == "none"]
     facts["privacy"] = [f"{len(vendors)} service provider{'s' if len(vendors) != 1 else ''} in the vendor register."]
     if overdue_v:
-        facts["privacy"].append(f"{len(overdue_v)} vendor review{'s' if len(overdue_v) != 1 else ''} overdue.")
+        facts["privacy"].append(EXCEPTION_PREFIX + f"{len(overdue_v)} vendor review{'s' if len(overdue_v) != 1 else ''} "
+                                f"overdue: {', '.join(v.name for v in overdue_v[:5])}.")
     if no_notice:
-        facts["privacy"].append(f"{len(no_notice)} with no evidence of 72-hour breach notice: {', '.join(v.name for v in no_notice[:5])}.")
+        facts["privacy"].append(EXCEPTION_PREFIX + f"{len(no_notice)} with no evidence of 72-hour breach notice: "
+                                f"{', '.join(v.name for v in no_notice[:5])}.")
 
     deadlines = db.execute(select(Deadline).where(Deadline.firm_id == firm.id)).scalars().all()
     due = [d for d in deadlines if d.due_date and start <= d.due_date <= min(end, today)]
@@ -160,14 +183,19 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
     facts["deadlines"] = [f"{len(due)} calendar deadline{'s' if len(due) != 1 else ''} fell due in the period; "
                           f"{len(done)} completed ({len(late)} after the due date), {len(missed)} still open."]
     if missed:
-        facts["deadlines"].append("Open: " + "; ".join(d.title for d in missed[:6]) + ("." if len(missed) <= 6 else "; and more."))
+        facts["deadlines"].append(EXCEPTION_PREFIX + "past due and still open: " + "; ".join(d.title for d in missed[:6])
+                                  + ("." if len(missed) <= 6 else "; and more."))
+    if late:
+        facts["deadlines"].append(EXCEPTION_PREFIX + "completed after the due date: " + "; ".join(d.title for d in late[:6])
+                                  + ("." if len(late) <= 6 else "; and more."))
 
     def cal(prefix: str) -> list[str]:
         items = [d for d in due if d.key.startswith(prefix)]
         if not items:
             return []
         ok = sum(1 for d in items if d.completed_at)
-        return [f"Calendar: {ok} of {len(items)} '{items[0].title.split('(')[0].strip()}' item{'s' if len(items) != 1 else ''} completed."]
+        line = f"Calendar: {ok} of {len(items)} '{items[0].title.split('(')[0].strip()}' item{'s' if len(items) != 1 else ''} completed."
+        return [(EXCEPTION_PREFIX + line) if ok < len(items) else line]
 
     facts["form_adv"] = cal("adv-") or ["No Form ADV deadline fell in the period."]
     facts["code_of_ethics"] = cal("coe-") or ["No code of ethics deadline fell in the period."]
@@ -181,7 +209,8 @@ def collect_facts(db: Session, firm: Firm, start: date, end: date, today: date |
                          f"({sum(c.recipients or 0 for c in crs_in)} recipients)."]
 
     v = verify_chain(db, firm.id)
-    facts["record_integrity"] = [f"Evidence chain {'verified' if v['ok'] else 'did NOT verify'}: {v['length']} events."
+    facts["record_integrity"] = [("" if v["ok"] else EXCEPTION_PREFIX)
+                                 + f"Evidence chain {'verified' if v['ok'] else 'did NOT verify'}: {v['length']} events."
                                  + ("" if v["ok"] else f" {v.get('reason') or ''}")]
     return {k: v for k, v in facts.items() if v}
 
@@ -200,12 +229,67 @@ def report_sha256(firm_id: int, r, facts: dict, signed_name: str, signed_title: 
     return sha256_text(canonical_json(payload))
 
 
-def validate_for_completion(firm: Firm, answers: dict) -> list[str]:
+def exceptions_in(facts: dict | None) -> dict[str, list[str]]:
+    """The exception lines in a facts snapshot (live or frozen), keyed by checklist item."""
+    out: dict[str, list[str]] = {}
+    for k, lines in (facts or {}).items():
+        exc = [ln[len(EXCEPTION_PREFIX):] for ln in (lines or []) if isinstance(ln, str) and ln.startswith(EXCEPTION_PREFIX)]
+        if exc:
+            out[k] = exc
+    return out
+
+
+def area_status(answer: str | None, flagged: bool) -> str:
+    """issue | flagged_ok | ok | na | unanswered. An area whose facts show an exception is never shown as
+    clean: answered "ok" it reads "flagged in the records, CCO judged it fine (see note)"."""
+    if answer == "issue":
+        return "issue"
+    if flagged and answer in ("ok", "na"):
+        return "flagged_ok"
+    return answer if answer in ANSWERS else "unanswered"
+
+
+def issue_counts(firm: Firm, answers: dict, facts: dict | None) -> dict:
+    """Areas with an issue: marked "issue" by the CCO, or flagged by an exception in the records."""
+    exc = exceptions_in(facts)
+    marked, flagged = [], []
+    for it in applicable_items(firm):
+        ans = ((answers or {}).get(it.key) or {}).get("answer")
+        if ans == "issue":
+            marked.append(it.key)
+        elif it.key in exc:
+            flagged.append(it.key)
+    return {"areas": len(applicable_items(firm)), "marked": marked, "flagged": flagged,
+            "with_issue": len(marked) + len(flagged)}
+
+
+# Summary wording that claims a clean result. Not allowed when any area has an issue or an exception.
+CLEAN_CLAIMS = re.compile(
+    r"\bworks?\s+as\s+designed\b|\bworking\s+as\s+designed\b|\bno\s+(?:exceptions?|issues?|deficienc\w+|findings?)\b"
+    r"|\b(?:0|zero)\s+(?:areas?\s+)?(?:with\s+(?:an?\s+)?)?(?:exceptions?|issues?)\b|\bwithout\s+exceptions?\b"
+    r"|\bfully\s+(?:effective|compliant)\b", re.I)
+
+
+def validate_for_completion(firm: Firm, answers: dict, facts: dict | None = None, summary: str | None = None) -> list[str]:
+    """What stops the review being signed. With facts: an area whose records show an exception needs a
+    note whatever the answer (what was found, or why it is fine). With a summary: it must not claim a
+    clean result while any area has an issue."""
     problems = []
+    exc = exceptions_in(facts)
     for it in applicable_items(firm):
         a = (answers or {}).get(it.key) or {}
+        note = (a.get("note") or "").strip()
         if a.get("answer") not in ANSWERS:
             problems.append(f"answer '{it.area}'")
-        elif a.get("answer") == "issue" and not (a.get("note") or "").strip():
+        elif a.get("answer") == "issue" and not note:
             problems.append(f"say what the issue is under '{it.area}'")
+        elif it.key in exc and not note:
+            problems.append(f"Plumb's records show an exception under '{it.area}' ({exc[it.key][0].rstrip('.')}): "
+                            "mark it as an issue, or add a note saying why it is not one")
+    if summary is not None and facts is not None:
+        counts = issue_counts(firm, answers, facts)
+        if counts["with_issue"] and CLEAN_CLAIMS.search(summary):
+            problems.append(f"the summary says the program is clean, but {counts['with_issue']} "
+                            f"area{'s have' if counts['with_issue'] != 1 else ' has'} an issue or an exception; "
+                            "say what was found and what is being done")
     return problems

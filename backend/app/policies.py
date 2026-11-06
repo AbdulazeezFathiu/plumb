@@ -9,6 +9,7 @@ Output is Plumb's markdown-lite (see pdf.render_markdown and the app's renderer)
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 
 SERVICES = {
@@ -100,11 +101,41 @@ def _join(items: list[str]) -> str:
     return ", ".join(items[:-1]) + " and " + items[-1]
 
 
+# "Chief Compliance Officer", "CCO", "Chief Compliance Officer (CCO)", in any case.
+_CCO_ROLE = r"(?:chief\s+compliance\s+officer(?:\s*\(\s*cco\s*\))?|c\.?\s*c\.?\s*o\.?)"
+# The CCO role as one part of a compound title or a trailing part of a name: "Managing Member and CCO",
+# "Jordan Sample, Chief Compliance Officer", "CCO & Principal".
+_CCO_PART = re.compile(
+    rf"(?:\s*(?:,|;|/|&|\band\b|-|\u2013|\u2014)\s*{_CCO_ROLE}\b\.?|\b{_CCO_ROLE}\b\.?\s*(?:,|;|/|&|\band\b|-|\u2013|\u2014)\s*)",
+    re.I)
+_ONLY_CCO = re.compile(rf"^\s*(?:the\s+)?{_CCO_ROLE}\s*$", re.I)
+CCO_PLACEHOLDER = "[name of the Chief Compliance Officer]"
+
+
+def _strip_cco_role(text: str) -> str:
+    """Remove the CCO role from a name or title, keeping anything else ("Managing Member and CCO" ->
+    "Managing Member")."""
+    if _ONLY_CCO.match(text):
+        return ""
+    out = _CCO_PART.sub(" ", text)
+    return re.sub(r"\s{2,}", " ", out).strip(" ,;/&-")
+
+
+def cco_designation(name: str | None, title: str | None) -> str:
+    """The person named in "The firm designates ___ as Chief Compliance Officer (CCO)."
+
+    The sentence already names the role, so the role is never repeated: a title that is just the CCO
+    role is dropped, a compound title keeps its other part, and a name typed with the role after it
+    loses the role. A missing name becomes a placeholder to fill in before adoption."""
+    person = _strip_cco_role((name or "").strip()) or CCO_PLACEHOLDER
+    other = _strip_cco_role((title or "").strip())
+    return f"{person}, {other}," if other else person
+
+
 def generate_manual(firm_name: str, answers: dict, as_of: date) -> str:
     a = normalise(answers)
     sec = a["registration"] == "sec"
-    cco = a["cco_name"] or "[name of the Chief Compliance Officer]"
-    cco_ref = f"{cco}, {a['cco_title']}"
+    cco_ref = cco_designation(a["cco_name"], a["cco_title"])
     solo = a["staff_count"] <= 1 or a["sole_access_person"]
     pm = "portfolio_management" in a["services"] or "wrap_fee" in a["services"]
     retail_crs = sec and a["retail_clients"]

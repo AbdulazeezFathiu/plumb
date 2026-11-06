@@ -12,10 +12,10 @@ from dataclasses import dataclass
 from types import SimpleNamespace
 from datetime import date
 
-from .annual_review import ITEM_BY_KEY, applicable_items
+from .annual_review import ITEM_BY_KEY, applicable_items, area_status, exceptions_in, issue_counts
 from .pdf import ALARM, MUTED, OK, Doc, render_markdown
 from .policies import DRAFT_NOTICE
-from .services import CRS_METHODS, CRS_OCCASIONS, NOTICE_72H_LABEL
+from .services import CRS_METHODS, CRS_OCCASIONS, NOTICE_72H_LABEL, promoter_status
 
 DISCLAIMER = ("Plumb is a record-keeping tool, not legal advice. The firm's Chief Compliance Officer makes "
               "every compliance decision recorded here.")
@@ -32,6 +32,11 @@ class Request:
     section: str | None  # anchor key in the binder, None when Plumb holds nothing
     status: str  # held | partial | gap | keep
     where: str
+    status_label: str | None = None  # overrides STATUS_LABEL[status] where the generic words would overstate
+
+    @property
+    def label(self) -> str:
+        return self.status_label or STATUS_LABEL[self.status]
 
 
 def document_requests(firm, ctx: dict) -> list[Request]:
@@ -40,8 +45,8 @@ def document_requests(firm, ctx: dict) -> list[Request]:
     adopted = ctx["adopted_manual"]
     r: list[Request] = []
 
-    def add(title, asks, section, status, where):
-        r.append(Request(len(r) + 1, title, asks, section, status, where))
+    def add(title, asks, section, status, where, label=None):
+        r.append(Request(len(r) + 1, title, asks, section, status, where, label))
 
     add("Form ADV, Form CRS and firm organization",
         "Current Form ADV Parts 1, 2A and 2B and amendments filed in the period; Form CRS; organization chart and staff list.",
@@ -62,12 +67,16 @@ def document_requests(firm, ctx: dict) -> list[Request]:
         "Code of ethics, list of access persons, acknowledgements, holdings and transaction reports, pre-clearances (Rule 204A-1).",
         "policies" if adopted or ctx["draft_manual"] else "calendar", "partial",
         "The code is section 3 of the policies; reporting deadlines and completion notes are in the calendar. Keep the reports themselves with your records.")
+    # Plumb stores the text of each advertisement (and its hash), not the designed original file, so this
+    # category is never fully "in this binder".
     add("Advertising and marketing",
         "Copies of advertisements, review and approval records, testimonials, endorsements, third-party ratings and promoter agreements (Rule 206(4)-1; Rule 204-2(a)(11), (15), (16)).",
-        "reviews", "held" if ctx["reviews"] else "gap",
-        (f"{ctx['reviews']} reviewed item{'s' if ctx['reviews'] != 1 else ''} with exact content and SHA-256 hashes; "
-         f"{ctx['promoters']} promoter register entr{'ies' if ctx['promoters'] != 1 else 'y'}." if ctx["reviews"]
-         else "No marketing reviews yet. Review your website and any material in use before the exam."))
+        "reviews", "partial" if ctx["reviews"] else "gap",
+        (f"{ctx['reviews']} reviewed item{'s' if ctx['reviews'] != 1 else ''} with the text reviewed and its SHA-256 hash, "
+         f"and {ctx['promoters']} promoter register entr{'ies' if ctx['promoters'] != 1 else 'y'}. Keep the original "
+         "file of each piece as used (PDF, image or page capture) and signed promoter agreements with your records."
+         if ctx["reviews"] else "No marketing reviews yet. Review your website and any material in use before the exam."),
+        ADS_PARTIAL_LABEL if ctx["reviews"] else None)
     if sec_retail:
         add("Form CRS delivery records",
             "Dates each Form CRS was provided to retail investors (Rule 204-5; Rule 204-2(a)(14)).",
@@ -108,12 +117,20 @@ def document_requests(firm, ctx: dict) -> list[Request]:
 
 STATUS_LABEL = {"held": "In this binder", "partial": "Partly in this binder", "gap": "Missing in Plumb",
                 "keep": "Keep with your records"}
+ADS_PARTIAL_LABEL = "Partly: text of each piece; keep the original file"
 STATUS_COLOR = {"held": OK, "partial": None, "gap": ALARM, "keep": MUTED}
 
 
 def requests_to_rows(reqs: list[Request]) -> list[dict]:
-    return [{"n": q.n, "category": q.title, "typically_requested": q.asks, "status": STATUS_LABEL[q.status],
+    return [{"n": q.n, "category": q.title, "typically_requested": q.asks, "status": q.label,
              "where": q.where, "binder_section": q.section or ""} for q in reqs]
+
+
+def agreement_cell(p: dict) -> str:
+    """Written agreement column. Ratings have no written-agreement condition (Rule 206(4)-1(c))."""
+    if p["kind"] == "third_party_rating":
+        return "n/a (rating)"
+    return _yn(p["written_agreement"])
 
 
 def _yn(v) -> str:
@@ -153,20 +170,27 @@ def annual_body(doc: Doc, firm, r: dict) -> None:
     items = [it for it in applicable_items(firm)]
     facts = r.get("facts") or {}
     answers = r.get("answers") or {}
-    label = {"ok": "Reviewed, no issue", "issue": "ISSUE FOUND", "na": "Not applicable"}
+    label = {"ok": "Reviewed, no issue", "issue": "ISSUE FOUND", "na": "Not applicable",
+             "flagged_ok": "FLAGGED in the records; CCO judged no issue (see note)", "unanswered": "Not answered"}
+    exc = exceptions_in(facts)
     doc.kv([("Review period", f"{r['period_start']} to {r['period_end']}"),
             ("Status", "Completed and signed" if r["status"] == "completed" else "Draft, not completed"),
             ("Signed by", f"{r['signed_name'] or ''}{', ' + r['signed_title'] if r['signed_title'] else ''}"),
             ("Completed at", r["completed_at"] or ""), ("Report SHA-256", r["report_sha256"] or "")])
-    issues = [it for it in items if (answers.get(it.key) or {}).get("answer") == "issue"]
-    doc.h3(f"{len(items)} areas reviewed, {len(issues)} with an issue")
+    counts = issue_counts(firm, answers, facts)
+    head = f"{len(items)} areas reviewed, {counts['with_issue']} with an issue"
+    if counts["flagged"]:
+        head += (f" ({len(counts['marked'])} marked by the CCO, {len(counts['flagged'])} flagged by exceptions in "
+                 "Plumb's records)")
+    doc.h3(head)
     rows, colors = [], []
     for it in items:
         a = answers.get(it.key) or {}
-        ans = a.get("answer")
-        rows.append([it.area, label.get(ans, "Not answered"), (a.get("note") or "").strip(),
+        st = area_status(a.get("answer"), it.key in exc)
+        rows.append([it.area, label[st], (a.get("note") or "").strip(),
                      " ".join(facts.get(it.key, [])), it.citation])
-        colors.append([None, ALARM if ans == "issue" else (OK if ans == "ok" else MUTED), None, MUTED, MUTED])
+        colors.append([None, ALARM if st in ("issue", "flagged_ok") else (OK if st == "ok" else MUTED), None,
+                       ALARM if it.key in exc else MUTED, MUTED])
     doc.table(["Area", "Result", "CCO note", "From Plumb's records", "Rule"], rows, [1.3, 1, 2, 2.2, 1.2], size=8,
               colors=colors)
     doc.h3("Summary of the review")
@@ -275,9 +299,9 @@ def build_binder_pdf(firm, f: dict, generated: str, verification: dict, data: di
     body.h2("Promoters, testimonials, endorsements and third-party ratings")
     body.table(["Name", "Type", "Client", "Paid", "12m $", "Agreement", "Rating date / period / provider", "Status"],
                [[p["name"], p["kind"].replace("_", " "), _yn(p["is_client"]), _yn(p["compensated"]),
-                 p["compensation_12m_usd"] or "", f'{_yn(p["written_agreement"])} {p["agreement_date"] or ""}',
+                 p["compensation_12m_usd"] or "", f'{agreement_cell(p)} {p["agreement_date"] or ""}'.strip(),
                  " / ".join(x for x in [p["rating_date"], p["rating_period"], p["rating_provider"]] if x),
-                 "archived" if p["archived"] else ("AGREEMENT MISSING" if p["needs_written_agreement"] else "active")]
+                 promoter_status(p)]
                 for p in data["promoters"]], [1.4, 1, 0.6, 0.5, 0.6, 1, 1.8, 1.1], size=7.5,
                empty="No promoters, testimonials or ratings recorded.")
 
@@ -365,7 +389,7 @@ def build_binder_pdf(firm, f: dict, generated: str, verification: dict, data: di
         rows, colors = [], []
         for q in reqs:
             page = f"p. {page_of[q.section]}" if q.section and q.section in page_of else ""
-            rows.append([q.n, q.title, q.asks, STATUS_LABEL[q.status], q.where, page])
+            rows.append([q.n, q.title, q.asks, q.label, q.where, page])
             colors.append([None, None, MUTED, STATUS_COLOR[q.status], None, None])
         d.table(["#", "Category", "Typically requested", "Status", "Where / what to add", "Page"], rows,
                 [0.3, 1.3, 2.2, 1, 2.2, 0.5], size=7.5, colors=colors)

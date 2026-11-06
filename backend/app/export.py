@@ -14,7 +14,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .binder import (
-    STATUS_LABEL,
+    agreement_cell,
     annual_pdf,
     build_binder_pdf,
     calendar_history,
@@ -33,6 +33,7 @@ from .services import (
     deadline_to_dict,
     firm_to_dict,
     policy_to_dict,
+    promoter_status,
     promoter_to_dict,
     review_to_dict,
     vendor_to_dict,
@@ -75,6 +76,8 @@ def _cell(v) -> str:
         return ""
     if isinstance(v, bool):
         return "yes" if v else "no"
+    if isinstance(v, (list, tuple)):
+        v = "; ".join(str(x) for x in v)
     s = str(v)
     if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
         s = "'" + s
@@ -170,7 +173,7 @@ def build_export(db: Session, firm: Firm) -> tuple[bytes, str]:
                              "rule_ids", "llm_used", "findings_json"], review_csv_rows),
         "promoters.csv": _csv(["id", "name", "kind", "is_client", "compensated", "compensation_description",
                                "compensation_12m_usd", "written_agreement", "agreement_date",
-                               "needs_written_agreement", "disclosure_text", "conflicts", "rating_provider",
+                               "needs_written_agreement", "gaps", "disclosure_text", "conflicts", "rating_provider",
                                "rating_date", "rating_period", "notes", "archived", "archived_at", "created_at",
                                "updated_at"], pr),
         "vendors.csv": _csv(["id", "name", "service", "touches_customer_info", "due_diligence_date",
@@ -245,9 +248,9 @@ def _index_html(firm: Firm, generated, verification: dict, rv, pr, vd, dl, data:
         ["Name", "Type", "Client", "Paid", "12m comp. ($)", "Written agreement", "Agreement date", "Rating provider",
          "Rating date", "Rating period", "Status"],
         [[p["name"], p["kind"].replace("_", " "), _yn(p["is_client"]), _yn(p["compensated"]),
-          p["compensation_12m_usd"], _yn(p["written_agreement"]), p["agreement_date"], p["rating_provider"],
+          p["compensation_12m_usd"], agreement_cell(p), p["agreement_date"], p["rating_provider"],
           p["rating_date"], p["rating_period"],
-          "archived" if p["archived"] else ("AGREEMENT MISSING" if p["needs_written_agreement"] else "active")]
+          promoter_status(p) + (": " + "; ".join(p["gaps"]) if p["gaps"] and not p["archived"] else "")]
          for p in pr], "No promoters, testimonials or ratings recorded.")
     vendors_tbl = _table(
         ["Vendor", "Service", "Customer info", "Due diligence", "72-hour notice evidence", "Contract on file",
@@ -264,7 +267,7 @@ def _index_html(firm: Firm, generated, verification: dict, rv, pr, vd, dl, data:
           d["completion_note"]] for d in dl], "No calendar items.")
     index_tbl = _table(
         ["#", "Category", "Typically requested", "Status", "Where / what to add"],
-        [[q.n, q.title, q.asks, STATUS_LABEL[q.status], q.where] for q in reqs], "")
+        [[q.n, q.title, q.asks, q.label, q.where] for q in reqs], "")
     policies_tbl = _table(
         ["Version", "Status", "Effective", "Signed by", "Adopted at", "Files", "SHA-256"],
         [[m["version"], m["status"], m["effective_date"], m["signed_name"], m["adopted_at"],
