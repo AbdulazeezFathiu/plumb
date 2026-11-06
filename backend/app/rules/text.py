@@ -858,7 +858,11 @@ _SHOUTOUT = re.compile(
     r"|\b(?:a|one of (?:my|our)|my|our) (?:amazing |wonderful |awesome |longtime |long-time )?clients? "
     r"(?:said|says|wrote|messaged|sent|dm'?d|texted|shared|told)\b"
     r"|\b(?:what|here's what) (?:my|our) clients? (?:said|says|think)\b"
-    r"|\b(?:reposting|sharing) (?:this |a )?(?:message|note|review|dm|text) from\b",
+    r"|\b(?:reposting|sharing) (?:this |a )?(?:message|note|review|dm|text) from\b"
+    # "clients like Jenna, who said ...", "our client Mike ... the kind words", "thanks to our client"
+    r"|\bclients? like [A-Z][a-z]+\b[^.!?\n]{0,40}\b(?:said|says|told us|wrote|shared|called)\b"
+    r"|\b(?:my|our) clients? [A-Z][a-z]+\b[^.!?\n]{0,60}\b(?:said|says|told us|wrote|shared|kind words|review|5[- ]star|five[- ]star)\b"
+    r"|\bthank(?:s| you)(?: so much)? to (?:my|our) (?:amazing |wonderful |awesome )?clients? [A-Z][a-z]+\b",
     re.I,
 )
 

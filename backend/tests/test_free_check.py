@@ -243,3 +243,23 @@ def test_projected_returns_negatives(text):
 def test_social_shoutout_not_flagged_on_website_channel_or_with_disclosures():
     assert rids("Client love from Jen.", "website") == []
     assert rids("Client love from Jen, a current client. No compensation was paid. No material conflicts.", "social") == []
+
+
+@pytest.mark.parametrize("text", [
+    "So grateful for clients like Jenna, who said working with us changed her retirement plans!",
+    "Huge thanks to our client Mike for the kind words: \"Best advice I ever got.\"",
+    "Thank you to our amazing client Priya for the five-star review!",
+])
+def test_social_shoutout_phrasings_flagged(text):
+    from app.rules.text import review_text
+    ids = {f.rule_id for f in review_text(text, "paste")}
+    assert {"TE-1", "TE-2", "TE-3"} <= ids
+
+
+@pytest.mark.parametrize("text", [
+    "Clients like Jenna and Tom often ask about Roth conversions. Here is how it works.",
+    "Our client Mike asked a great question about RMDs this week.",
+])
+def test_social_shoutout_phrasings_not_flagged(text):
+    from app.rules.text import review_text
+    assert not {f.rule_id for f in review_text(text, "paste")} & {"TE-1", "TE-2", "TE-3"}
