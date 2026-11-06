@@ -5,6 +5,7 @@
    each page's <head>) and in the browser to keep document.title right on
    client-side navigation. Prices here must match the pricing API defaults. */
 import { FAQ } from './components/Sections';
+import { CONSULTANT_POINTS } from './consultants';
 import { CONTACT_EMAIL } from './contact';
 import { GUIDES, guideBySlug } from './guides';
 import { QUESTIONNAIRE } from './securityFaq';
@@ -168,7 +169,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Pricing · Plumb: $249 a month or $1,990 a year',
       description:
-        'Plumb costs $249 a month, or $1,990 a year for the first 20 founding firms until 30 November 2026: price locked, setup with us in week one, an exam-ready binder in 14 days or your money back. 30 days money back on both plans.',
+        'Plumb costs $249 a month, or $1,990 a year for the first 20 founding firms until 30 November 2026: price locked, setup with us in week one, binder complete in 14 days or your money back. 30 days money back on both plans; monthly only after the offer closes.',
       path,
       ogType: 'website',
       jsonLd: graph(software, faqPage(FAQ, '/pricing'), crumbs([['Plumb', '/'], ['Pricing', '/pricing']])),
@@ -291,6 +292,13 @@ export function headFor(pathname: string): Head {
       crumbs([['Plumb', '/'], [name, path]]),
     ),
   });
+  if (path === '/consultants')
+    return page(
+      'For compliance consultants · a free read-only seat in each client’s record · Plumb',
+      'Outside compliance consultants get a free read-only seat in each client firm’s Plumb record. Clients pay Plumb directly, Plumb pays consultants nothing, and every consultant sign-in and download is logged for the firm owner.',
+      'Plumb for compliance consultants',
+      [faqPage(CONSULTANT_POINTS, '/consultants')],
+    );
   if (path === '/about')
     return page(
       'About Plumb · who runs it and how to reach a person',
@@ -380,7 +388,7 @@ export function headFor(pathname: string): Head {
 /** Every public, indexable route, in sitemap order. */
 export function publicRoutes(): string[] {
   return [
-    '/', '/product', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/call', '/new-ria-checklist', '/guides',
+    '/', '/product', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/consultants', '/call', '/new-ria-checklist', '/guides',
     ...GUIDES.map((g) => `/guides/${g.meta.slug}`), '/terms', '/privacy', '/dpa',
   ];
 }

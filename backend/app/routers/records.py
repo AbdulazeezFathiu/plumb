@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from .. import crs, review_adapter
 from ..config import get_settings
+from ..consultants import log_export_if_consultant
 from ..db import get_db, iso, utcnow
 from ..deps import Ctx, current_ctx, writable_ctx
 from ..evidence import append_event, canonical_json, event_to_dict, verify_chain
@@ -605,6 +606,7 @@ def verify(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
 @router.get("/export")
 def export(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
     data, filename = build_export(db, ctx.firm)
+    log_export_if_consultant(db, ctx, "export_zip")
     return Response(content=data, media_type="application/zip",
                     headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
 

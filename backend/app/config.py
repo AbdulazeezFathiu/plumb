@@ -58,8 +58,11 @@ class Settings(BaseSettings):
     # Run Alembic migrations + roster load at process start. Defaults to on outside production.
     AUTO_MIGRATE: bool | None = None
     MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
-    # People with access to one firm's record, owner included (pending invites count).
+    # People who can record in one firm's record, owner included (pending invites count).
+    # Read-only (consultant) seats do NOT count toward this cap.
     SEATS_PER_FIRM: int = 5
+    # Read-only consultant seats per firm, free and separate from SEATS_PER_FIRM (a sanity cap only).
+    READ_ONLY_SEATS_PER_FIRM: int = 5
     # TEST ONLY: comma list of `host` or `host:port` the SSRF guard lets through (e.g.
     # "127.0.0.1:8765" for the e2e fixture site). Ignored when ENV=production.
     NETGUARD_ALLOW_HOSTS: str = ""

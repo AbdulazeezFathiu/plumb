@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session as DBSession
 from .. import funnel
 from ..calendar import default_annual_review_date
 from ..config import get_settings
+from ..consultants import is_consultant
 from ..db import as_utc, get_db, iso, utcnow
 from ..deps import COOKIE_NAME, Ctx, client_ip, current_ctx, has_write_access
 from ..evidence import append_event
@@ -128,6 +129,9 @@ def login(body: LoginIn, request: Request, response: Response, db: DBSession = D
         raise HTTPException(401, "email or password is incorrect")
     db.execute(delete(Session).where(Session.user_id == user.id, Session.expires_at < utcnow()))
     _start_session(db, response, user.id)
+    if is_consultant(membership.role):
+        # A consultant opening the firm's record is logged in the firm's evidence chain for the owner.
+        append_event(db, membership.firm_id, "consultant.signed_in", {"actor": user.email})
     db.commit()
     return me_payload(user, db.get(Firm, membership.firm_id), membership.role)
 

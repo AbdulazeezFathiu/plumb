@@ -2,6 +2,7 @@
 delivery log, team seats, and printable PDFs (exam binder, manual, annual review report)."""
 from __future__ import annotations
 
+import json
 from datetime import date, timedelta
 from typing import Literal
 
@@ -16,8 +17,9 @@ from .. import policies as pol
 from ..binder import annual_pdf, manual_pdf
 from ..calendar import add_months
 from ..config import get_settings
+from ..consultants import READ_ONLY_ROLE, is_consultant, log_export_if_consultant
 from ..db import as_utc, get_db, iso, utcnow
-from ..deps import Ctx, current_ctx, owner_ctx, writable_ctx
+from ..deps import Ctx, current_ctx, owner_ctx, revoking_owner_ctx, writable_ctx
 from ..evidence import append_event, canonical_json
 from ..export import _slug, build_binder
 from ..mail import send_mail
@@ -25,6 +27,7 @@ from ..models import (
     AnnualReview,
     CrsDelivery,
     Deadline,
+    EvidenceEvent,
     Invite,
     Membership,
     PolicyManual,
@@ -55,6 +58,7 @@ def _pdf(data: bytes, filename: str) -> Response:
 @router.get("/export/pdf")
 def export_pdf(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
     data, filename = build_binder(db, ctx.firm)
+    log_export_if_consultant(db, ctx, "binder_pdf")
     return _pdf(data, filename)
 
 
@@ -272,6 +276,7 @@ def adopt_policy(mid: int, body: AdoptIn, ctx: Ctx = Depends(writable_ctx), db: 
 def policy_pdf(mid: int, ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
     m = _get_manual(db, ctx, mid)
     data = manual_pdf(ctx.firm, policy_to_dict(db, m), iso(utcnow()) or "")
+    log_export_if_consultant(db, ctx, "policies_pdf", {"policy_id": m.id, "version": m.version})
     return _pdf(data, f"policies-{_slug(ctx.firm.name)}-v{m.version}-{m.status}.pdf")
 
 
@@ -459,7 +464,9 @@ def complete_annual(rid: int, body: AnnualComplete, ctx: Ctx = Depends(writable_
 def annual_review_pdf(rid: int, ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
     r = _get_annual(db, ctx, rid)
     d = _annual_detail(db, ctx, r)
-    return _pdf(annual_pdf(ctx.firm, d, iso(utcnow()) or ""),
+    data = annual_pdf(ctx.firm, d, iso(utcnow()) or "")
+    log_export_if_consultant(db, ctx, "annual_review_pdf", {"annual_review_id": r.id})
+    return _pdf(data,
                 f"annual-review-{_slug(ctx.firm.name)}-{r.period_end.isoformat()}-{r.status}.pdf")
 
 
@@ -513,12 +520,42 @@ class AcceptIn(BaseModel):
 ROLE_LABEL = {"owner": "Owner", "member": "Can record", "viewer": "Read only"}
 
 
-def _seats_used(db: DBSession, firm_id: int) -> int:
-    members = db.execute(select(func.count()).select_from(Membership).where(Membership.firm_id == firm_id)).scalar_one()
-    pending = db.execute(select(func.count()).select_from(Invite).where(
+def _seat_counts(db: DBSession, firm_id: int) -> tuple[int, int]:
+    """(recording seats used, read-only seats used), members plus pending invites. Read-only
+    (consultant) seats are counted apart: they do not use the firm's SEATS_PER_FIRM."""
+    members = db.execute(select(Membership.role, func.count()).where(Membership.firm_id == firm_id)
+                         .group_by(Membership.role)).all()
+    pending = db.execute(select(Invite.role, func.count()).where(
         Invite.firm_id == firm_id, Invite.accepted_at.is_(None), Invite.revoked_at.is_(None),
-        Invite.expires_at > utcnow())).scalar_one()
-    return members + pending
+        Invite.expires_at > utcnow()).group_by(Invite.role)).all()
+    recording = read_only = 0
+    for role, n in [*members, *pending]:
+        if is_consultant(role):
+            read_only += n
+        else:
+            recording += n
+    return recording, read_only
+
+
+def _seats_used(db: DBSession, firm_id: int) -> int:
+    """Seats that count toward SEATS_PER_FIRM (owner and "can record" members and invites)."""
+    return _seat_counts(db, firm_id)[0]
+
+
+def _consultant_activity(db: DBSession, firm_id: int, limit: int = 20) -> list[dict]:
+    """The latest consultant access events from the evidence chain, for the owner's seat page."""
+    rows = db.execute(select(EvidenceEvent).where(
+        EvidenceEvent.firm_id == firm_id,
+        (EvidenceEvent.kind.like("consultant.%")) | (EvidenceEvent.kind.in_(("team.joined", "team.removed"))))
+        .order_by(EvidenceEvent.seq.desc()).limit(limit * 2)).scalars().all()
+    out = []
+    for e in rows:
+        p = json.loads(e.payload or "{}")
+        if e.kind.startswith("team.") and not is_consultant(p.get("role")):
+            continue
+        out.append({"seq": e.seq, "kind": e.kind, "at": e.created_at, "actor": p.get("actor"),
+                    "what": p.get("what"), "user_email": p.get("user_email")})
+    return out[:limit]
 
 
 def _invite_dict(i: Invite) -> dict:
@@ -534,12 +571,18 @@ def team(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
     rows = db.execute(select(Membership, User).join(User, User.id == Membership.user_id)
                       .where(Membership.firm_id == ctx.firm.id).order_by(Membership.id)).all()
     invites = db.execute(select(Invite).where(Invite.firm_id == ctx.firm.id).order_by(Invite.id.desc())).scalars().all()
+    recording, read_only = _seat_counts(db, ctx.firm.id)
+    s = get_settings()
     return {
         "members": [{"user_id": u.id, "email": u.email, "role": m.role, "joined_at": iso(m.created_at),
                      "you": u.id == ctx.user.id} for m, u in rows],
         "invites": [_invite_dict(i) for i in invites if not i.accepted_at and not i.revoked_at],
-        "seats": get_settings().SEATS_PER_FIRM, "seats_used": _seats_used(db, ctx.firm.id),
+        # Recording seats (owner included). Read-only consultant seats are free and counted apart.
+        "seats": s.SEATS_PER_FIRM, "seats_used": recording,
+        "read_only_seats": s.READ_ONLY_SEATS_PER_FIRM, "read_only_seats_used": read_only,
         "you_are_owner": ctx.role == "owner",
+        # What consultants did with the record (also in the evidence chain); the owner's view only.
+        "consultant_activity": _consultant_activity(db, ctx.firm.id) if ctx.role == "owner" else [],
     }
 
 
@@ -549,9 +592,15 @@ def invite(body: InviteIn, ctx: Ctx = Depends(owner_ctx), db: DBSession = Depend
     if db.execute(select(User).where(User.email == email)).scalar_one_or_none() is not None:
         raise HTTPException(409, "that email already has a Plumb account; each account belongs to one firm, so ask them "
                                  "to use a different address")
-    if _seats_used(db, ctx.firm.id) >= get_settings().SEATS_PER_FIRM:
-        raise HTTPException(409, f"all {get_settings().SEATS_PER_FIRM} seats are in use; revoke an invite or remove "
-                                 "someone first")
+    recording, read_only = _seat_counts(db, ctx.firm.id)
+    s = get_settings()
+    if body.role == READ_ONLY_ROLE:
+        if read_only >= s.READ_ONLY_SEATS_PER_FIRM:
+            raise HTTPException(409, f"all {s.READ_ONLY_SEATS_PER_FIRM} read-only seats are in use; revoke an invite or "
+                                     "remove someone first")
+    elif recording >= s.SEATS_PER_FIRM:
+        raise HTTPException(409, f"all {s.SEATS_PER_FIRM} seats are in use; revoke an invite or remove "
+                                 "someone first (read-only consultant seats are separate and free)")
     # A new invite to the same address replaces any pending one.
     db.execute(update(Invite).where(Invite.firm_id == ctx.firm.id, Invite.email == email, Invite.accepted_at.is_(None),
                                     Invite.revoked_at.is_(None)).values(revoked_at=utcnow())
@@ -578,7 +627,7 @@ def invite(body: InviteIn, ctx: Ctx = Depends(owner_ctx), db: DBSession = Depend
 
 
 @router.delete("/team/invites/{iid}")
-def revoke_invite(iid: int, ctx: Ctx = Depends(owner_ctx), db: DBSession = Depends(get_db)):
+def revoke_invite(iid: int, ctx: Ctx = Depends(revoking_owner_ctx), db: DBSession = Depends(get_db)):
     i = db.get(Invite, iid)
     if i is None or i.firm_id != ctx.firm.id:
         raise HTTPException(404, "invite not found")
@@ -591,7 +640,7 @@ def revoke_invite(iid: int, ctx: Ctx = Depends(owner_ctx), db: DBSession = Depen
 
 
 @router.delete("/team/members/{user_id}")
-def remove_member(user_id: int, ctx: Ctx = Depends(owner_ctx), db: DBSession = Depends(get_db)):
+def remove_member(user_id: int, ctx: Ctx = Depends(revoking_owner_ctx), db: DBSession = Depends(get_db)):
     m = db.execute(select(Membership).where(Membership.firm_id == ctx.firm.id, Membership.user_id == user_id)).scalar_one_or_none()
     if m is None:
         raise HTTPException(404, "not a member of this firm")
@@ -600,8 +649,10 @@ def remove_member(user_id: int, ctx: Ctx = Depends(owner_ctx), db: DBSession = D
     u = db.get(User, user_id)
     db.delete(m)
     db.execute(delete(Session).where(Session.user_id == user_id))
-    append_event(db, ctx.firm.id, "team.removed", {"actor": ctx.user.email, "user_email": u.email if u else None,
-                                                   "role": m.role})
+    # A consultant's removal is its own event, so the owner's access log shows when access ended.
+    kind = "consultant.access_revoked" if is_consultant(m.role) else "team.removed"
+    append_event(db, ctx.firm.id, kind, {"actor": ctx.user.email, "user_email": u.email if u else None,
+                                         "role": m.role})
     db.commit()
     return {"ok": True}
 

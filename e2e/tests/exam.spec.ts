@@ -1,4 +1,4 @@
-/* A new registrant gets exam ready: written policies from the questionnaire, adopted and signed;
+/* A new registrant completes the binder: written policies from the questionnaire, adopted and signed;
  * the annual review with facts from the record; a Form CRS delivery; a read-only seat for an
  * outside consultant; and the exam binder (PDF + ZIP) with its document request index.
  * Runs against the REAL stack; the plan is switched on directly in the e2e database. */
@@ -12,7 +12,7 @@ import { shot, sqlite, uniqueEmail, unzipTo } from './helpers';
 test.describe.configure({ mode: 'serial' });
 
 const email = uniqueEmail('exam');
-const PASSWORD = 'first-exam-ready-2026';
+const PASSWORD = 'first-binder-complete-2026';
 let ctx: BrowserContext;
 let page: Page;
 
@@ -159,7 +159,13 @@ test('team: an outside consultant gets a read-only seat', async ({ browser }) =>
   await other.close();
 
   await page.reload();
-  await expect(page.locator('table.data')).toContainText('Read only');
+  // The first table is the team; the second is the owner's consultant access log.
+  await expect(page.locator('table.data').first()).toContainText('Read only');
+  await expect(page.getByRole('heading', { name: 'Consultant access log' })).toBeVisible();
+  const log = page.locator('table.data').last();
+  await expect(log).toContainText(consultant);
+  await expect(log).toContainText('Downloaded the full export (ZIP)');
+  await shot(page, 'team-consultant-log');
 });
 
 test('exam binder: indexed PDF and ZIP of source records, chain verifies', async () => {

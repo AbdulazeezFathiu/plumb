@@ -4,6 +4,16 @@ import { Link } from 'react-router-dom';
 import { api, type Pricing } from '../api';
 import { CONTACT_EMAIL, mailto } from '../contact';
 import { track } from '../track';
+import {
+  AFTER_CLOSE,
+  BINDER_COMPLETE_DEFINITION,
+  BINDER_GUARANTEE,
+  BINDER_REFUND,
+  BINDER_SCOPE,
+  MONEY_BACK,
+  UPGRADE_PATH,
+  UPGRADE_SHORT,
+} from '../offer';
 import { Break } from './Break';
 import { CallLink } from './CallCta';
 import '../styles/home.css';
@@ -68,7 +78,7 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
         </p>
         {open && closes && (
           <p className="founding-deadline">
-            <b>Founding pricing: first {total} firms, closes {closes}.</b> Start monthly and upgrade within 60 days to keep it.
+            <b>Founding pricing: first {total} firms, closes {closes}.</b> {UPGRADE_SHORT}
           </p>
         )}
 
@@ -100,7 +110,7 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
               </Link>
               <p className="risk-line">{p.guarantee_days}-day money back · card via Stripe · cancel any time</p>
               {open && (
-                <p className="risk-line">Start monthly and upgrade within 60 days to keep founding pricing.</p>
+                <p className="risk-line">{UPGRADE_SHORT}</p>
               )}
               <div className="frame">
             <div className="sheet price-sheet">
@@ -138,7 +148,7 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
                   Done-with-you setup <b>in week one</b>
                 </li>
                 <li>
-                  Exam-ready binder <b>in 14 days or money back</b>
+                  Binder complete <b>in 14 days or money back</b>
                 </li>
                 <li>
                   Refer a firm <b>3 months added for both</b>
@@ -179,20 +189,14 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
                 vendor list.
               </li>
               <li>
-                <b>Exam-ready binder in 14 days or your money back.</b> Within 14 days of you finishing the setup questionnaire and
-                sending your materials, every Plumb-held category in your exam binder index is complete: marketing reviews and
-                the promoters register, the compliance calendar, the vendor register, a drafted policies manual, and an evidence
-                chain that verifies. If not, we refund your Founding payment in full. This is about the completeness of the
-                binder only. It is never a promise about an exam's outcome or any regulatory result.
+                <b>{BINDER_GUARANTEE}.</b> {BINDER_COMPLETE_DEFINITION} {BINDER_REFUND} {BINDER_SCOPE}
               </li>
               <li>
                 <b>Refer a firm, both get 3 months.</b> When a firm you refer subscribes, we add 3 months to both subscriptions.
                 Tell us by email; for now it is handled by hand.
               </li>
               <li>
-                <b>Start monthly, keep founding pricing.</b> Start on monthly before {closes || 'the offer closes'} and upgrade from
-                your billing page within 60 days of starting; the founding price and these terms still apply, even after the
-                offer has closed to new firms.
+                <b>Start monthly, keep founding pricing.</b> {UPGRADE_PATH}
               </li>
               <li>
                 <b>Optional, never required:</b> a 20-minute feedback call, and being listed as a founding firm, only if you
@@ -209,11 +213,11 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
         <div className="guarantee">
           <span className="n">{p.guarantee_days} days</span>
           <p>
-            <b>Money back on both plans.</b> If Plumb is not worth it in the first {p.guarantee_days} days, write to{' '}
-            <a href={mailto('Refund')}>{CONTACT_EMAIL}</a> and we refund your first payment in full to the card you paid with.
-            No form; once per firm. Canceling never locks you out: your records stay readable and exportable.
+            {MONEY_BACK} Write to <a href={mailto('Refund')}>{CONTACT_EMAIL}</a>; the refund goes to the card you paid with
+            and there is no form. Canceling never locks you out: your records stay readable and exportable.
           </p>
         </div>
+        <p className="pricing-ask">{AFTER_CLOSE}</p>
         <div className="call-cta">
           <p>
             <b>Questions before you pay? Talk to the founder.</b> A 15-minute call at a time that suits you, with a reply within
@@ -306,7 +310,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Do you store client data?',
-    a: 'Plumb is built to hold no client account data: no account numbers, Social Security numbers, holdings or client lists. It does hold your marketing, registers, calendar and decisions, and the promoters register can name the people behind testimonials you publish (often clients, by name or initials), so treat Plumb as a service provider and list it on your Reg S-P vendor inventory. The security page sets out what is stored, where, and the answers to the usual vendor due-diligence questions.',
+    a: 'Plumb is built to hold no client account data: no account numbers, Social Security numbers, holdings or client lists. It does hold your marketing, registers, calendar and decisions, and the promoters register can name the people behind testimonials you publish (often clients, by name or initials), so treat Plumb as a service provider and list it in your vendor inventory (good practice, and what examiners ask to see; Reg S-P itself requires written policies and procedures for overseeing service providers). The security page sets out what is stored, where, and the answers to the usual vendor due-diligence questions.',
   },
   {
     q: 'Can I export everything and leave?',
@@ -314,7 +318,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'What if it is not worth it?',
-    a: 'Write to hello@plumbcompliance.com within 30 days of your first payment and we refund that payment in full to the card you paid with. No form, on both plans, once per firm. Founding firms also have the 14-day exam-ready binder guarantee, set out in the Founding Firm terms. Your records stay readable and exportable after a refund.',
+    a: `${MONEY_BACK} Write to hello@plumbcompliance.com; the refund goes to the card you paid with, and there is no form. Founding firms also have the binder guarantee (${BINDER_GUARANTEE.toLowerCase()}), set out in the Founding Firm terms. Your records stay readable and exportable after a refund.`,
   },
   {
     q: 'Why is there no free trial?',
@@ -322,7 +326,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Is Plumb a service provider for Reg S-P purposes?',
-    a: 'Yes: list it on your vendor inventory. The promoters register and the marketing you review can contain customer information (for example a client named in a testimonial), so it is the right answer, and it is what an examiner would expect to see. The vendor due-diligence pack at plumbcompliance.com/vendor-review answers the usual questions (what is stored, where, who can see it, encryption, subprocessors, 72-hour breach notice, backups, export and continuity) and prints for your vendor records, and the Data Processing Addendum makes the commitments contractual.',
+    a: 'Yes. The promoters register and the marketing you review can contain customer information (for example a client named in a testimonial), so Plumb falls under the service provider oversight that Reg S-P requires your written policies and procedures to cover. List it in your vendor inventory too: the rule does not require an inventory, but keeping one is good practice and is what examiners ask to see. The vendor due-diligence pack at plumbcompliance.com/vendor-review answers the usual questions (what is stored, where, who can see it, encryption, subprocessors, 72-hour breach notice, backups, export and continuity) and prints for your vendor records, and the Data Processing Addendum makes the commitments contractual.',
   },
   {
     q: 'Can I ask questions before paying?',
@@ -338,7 +342,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'We work with a compliance consultant. Does Plumb replace them?',
-    a: 'No. Plumb does not give advice, run mock exams or sit through an exam with you. It keeps the everyday record between your consultant\'s visits. Give them a read-only seat: they see and export everything and change nothing, so the annual review starts with the evidence in order.',
+    a: 'No. Plumb does not give advice, run mock exams or sit through an exam with you. It keeps the everyday record between your consultant\'s visits. Give them a free read-only seat, which does not use one of your five seats: they see and export everything and change nothing, so the annual review starts with the evidence in order. Their sign-ins and downloads are logged for you, and Plumb pays consultants nothing. More at plumbcompliance.com/consultants.',
   },
   {
     q: 'If the free check finds nothing, is my website compliant?',
@@ -346,7 +350,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Who built it?',
-    a: 'Plumb is a product of The Meridian Intelligence, a small software company. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps records and cites rules rather than giving opinions. A named accountable founder is available to customers on request for vendor due diligence. Write to hello@plumbcompliance.com or book a 15-minute call at plumbcompliance.com/call.',
+    a: 'Plumb is a product of The Meridian Intelligence, a small software company. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps records and cites rules rather than giving opinions. A named, accountable founder is identified to customers during vendor due diligence on request. Write to hello@plumbcompliance.com or book a 15-minute call at plumbcompliance.com/call.',
   },
   {
     q: 'What are the contract terms?',

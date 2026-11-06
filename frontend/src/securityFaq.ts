@@ -8,7 +8,7 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Does the service receive, store or have access to customer information (nonpublic personal information about your clients)?',
-    a: 'It holds no client account data: there are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. It can hold some customer information: the promoters register names the people behind testimonials the firm publishes (often clients, by name or initials), and marketing submitted for review, such as a client letter or case study, may mention clients. So list Plumb as a service provider on your Reg S-P vendor inventory. Firms should not paste other client information into review notes; Plumb does not need it.',
+    a: 'It holds no client account data: there are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. It can hold some customer information: the promoters register names the people behind testimonials the firm publishes (often clients, by name or initials), and marketing submitted for review, such as a client letter or case study, may mention clients. So list Plumb as a service provider in your vendor inventory: keeping one is good practice and is what examiners ask to see, while Reg S-P itself requires written policies and procedures for overseeing service providers. Firms should not paste other client information into review notes; Plumb does not need it.',
   },
   {
     q: 'What data does it store?',

@@ -68,6 +68,7 @@ export function SiteFooter() {
           <div>
             <h2>Company</h2>
             <Link to="/about">About Plumb</Link>
+            <Link to="/consultants">For compliance consultants</Link>
             <Link to="/call">Book a 15-minute call</Link>
             <Link to="/vendor-review">Vendor review pack</Link>
             <Link to="/new-ria-checklist">New RIA exam checklist</Link>

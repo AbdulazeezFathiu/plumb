@@ -51,7 +51,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     items: [
       {
         q: 'Does the vendor receive, store or have access to customer information (nonpublic personal information about the firm\'s clients)?',
-        a: 'No client account data: there are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. Some customer information can be present: the promoters register names the people behind testimonials the firm publishes (often clients, by name or initials), and marketing submitted for review may mention clients. List Plumb as a service provider on the firm\'s Reg S-P inventory; the DPA\'s commitments cover everything a user enters.',
+        a: 'No client account data: there are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. Some customer information can be present: the promoters register names the people behind testimonials the firm publishes (often clients, by name or initials), and marketing submitted for review may mention clients. List Plumb as a service provider in the firm\'s vendor inventory (good practice and what examiners ask to see; Reg S-P itself requires written policies and procedures for overseeing service providers); the DPA\'s commitments cover everything a user enters.',
       },
       {
         q: 'What data is stored?',
@@ -161,7 +161,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'What happens if the vendor shuts down or is sold?',
-        a: 'At least 90 days\' notice by email, the service kept open for reading and export throughout, a full export sent to any firm that asks, and a refund of the unused part of any prepaid yearly plan. If Plumb is incorporated, sold or merged, the continuing company takes on the DPA and every firm is told (DPA section 10).',
+        a: 'At least 90 days\' notice by email, the service kept open for reading and export throughout, a full export sent to any firm that asks, and a refund of the unused part of any prepaid yearly plan. If Plumb\'s business is transferred to another company, that company takes on the DPA and every firm is told by email first (DPA section 10).',
       },
     ],
   },
@@ -175,7 +175,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'Who do we contact about security, incidents or this questionnaire?',
-        a: `The Meridian Intelligence, at ${LEGAL.email}. A named accountable founder is available on request for your vendor file, under NDA if needed. Incident reports, refund requests and anything about an account are handled by a person. If your own questionnaire asks something not covered here, send it and we will fill it in.`,
+        a: `The Meridian Intelligence, at ${LEGAL.email}. A named, accountable founder is identified to customers during vendor due diligence on request. Incident reports, refund requests and anything about an account are handled by a person. If your own questionnaire asks something not covered here, send it and we will fill it in.`,
       },
     ],
   },

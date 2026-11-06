@@ -7,7 +7,7 @@ export const meta: GuideMeta = {
   description:
     'Rule 204-2 marketing records for a solo adviser: copies of each advertisement, testimonial and rating files, performance backup, and the five-year clock.',
   published: '2026-10-30',
-  updated: '2026-10-30',
+  updated: '2026-11-06',
   answer:
     'Keep a copy of every advertisement you disseminate (Rule 204-2(a)(11)), the testimonial, endorsement and rating files in (a)(15), and everything needed to recreate any performance you show (a)(16). Keep them for five years from the end of the fiscal year in which you last used the material, the first two years in an appropriate office. Electronic storage is fine if it meets Rule 204-2(g).',
   sources: [
@@ -51,9 +51,10 @@ export default function Body() {
       <p>
         The marketing records live in{' '}
         <a href="https://www.ecfr.gov/current/title-17/chapter-II/part-275/section-275.204-2">Rule 204-2</a>,
-        which the SEC amended alongside the Marketing Rule in December 2020. Four paragraphs matter for a solo
-        adviser: (a)(11) copies of advertisements, (a)(15) testimonial, endorsement and rating files, (a)(16)
-        performance backup, and (a)(7) written communications about performance. The retention periods are in
+        which the SEC amended alongside the Marketing Rule in December 2020. Five paragraphs of 204-2(a) matter for a
+        solo adviser: (a)(11) copies of advertisements, (a)(15) testimonial, endorsement and rating files, (a)(16)
+        performance backup, (a)(7) written communications about performance, and (a)(19) the intended audience
+        for hypothetical performance. The retention periods are in
         paragraph (e) and the rules for electronic storage are in paragraph (g). The text below follows the
         current eCFR wording.
       </p>
@@ -137,7 +138,8 @@ export default function Body() {
       </table>
       <p>
         Written promoter agreements are required by the Marketing Rule itself (Rule 206(4)-1(b)(2)(ii)) unless
-        the promoter is unpaid or paid $1,000 or less over the preceding 12 months. Rule 204-2 does not have a separate marketing paragraph for them, but (a)(10)
+        the promoter is unpaid or paid $1,000 or less over the preceding 12 months ((b)(4)(i)), or is one of your own
+        partners, officers, directors or employees or another affiliate covered by (b)(4)(ii). Rule 204-2 does not have a separate marketing paragraph for them, but (a)(10)
         already requires "all written agreements" relating to the advisory business, so keep the signed agreement
         and every amendment. The risk alert on{' '}
         <Link to="/guides/testimonials-endorsements-risk-alert-2025">testimonials and endorsements</Link> shows

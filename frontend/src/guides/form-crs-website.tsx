@@ -7,7 +7,7 @@ export const meta: GuideMeta = {
   description:
     'Rule 204-5(b)(3) and Form CRS Instruction 10.A: who must post the relationship summary, where to put the link, and how updates, filing and delivery work.',
   published: '2026-10-30',
-  updated: '2026-10-30',
+  updated: '2026-11-06',
   answer:
     'Yes, if you are an SEC-registered adviser with at least one retail investor client and you have a public website. Rule 204-5(b)(3) requires you to post your current Form CRS prominently on the site, in a location and format that is easily accessible for retail investors. If you have no retail investors, you do not prepare Form CRS at all. State-registered advisers are outside the SEC rule.',
   sources: [
@@ -77,9 +77,8 @@ export default function Body() {
         instructions say you are not required to prepare or file a relationship summary.
       </p>
       <p>
-        State-registered advisers are not subject to SEC Rule 204-5. A small number of states have adopted their
-        own relationship summary requirement, so a state-registered firm should check its state securities
-        regulator's rules rather than assume it is exempt. A firm moving from state to SEC registration files
+        State-registered advisers are not subject to SEC Rule 204-5. A state-registered firm should check its state
+        securities regulator's rules for any disclosure requirements of its own. A firm moving from state to SEC registration files
         Form CRS with its SEC application.
       </p>
 

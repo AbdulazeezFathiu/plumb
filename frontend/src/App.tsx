@@ -14,6 +14,7 @@ const Product = lazyRoute(() => import('./pages/Product'), 'default');
 const Security = lazyRoute(() => import('./pages/Security'), 'default');
 const Demo = lazyRoute(() => import('./pages/Demo'), 'default');
 const About = lazyRoute(() => import('./pages/About'), 'default');
+const Consultants = lazyRoute(() => import('./pages/Consultants'), 'default');
 const Terms = lazyRoute(() => import('./pages/Legal'), 'Terms');
 const Privacy = lazyRoute(() => import('./pages/Legal'), 'Privacy');
 const Dpa = lazyRoute(() => import('./pages/Legal'), 'Dpa');
@@ -59,6 +60,7 @@ function routesFor(pathname: string): LazyRoute[] {
   if (p === '/security') return [Security];
   if (p === '/demo') return [Demo];
   if (p === '/about') return [About];
+  if (p === '/consultants') return [Consultants];
   if (p === '/terms') return [Terms];
   if (p === '/privacy') return [Privacy];
   if (p === '/dpa') return [Dpa];
@@ -84,7 +86,7 @@ export function preloadFor(pathname: string): Promise<unknown> {
 /** Build-time prerender: every chunk loaded, so renderToString never suspends. */
 export function preloadAll(): Promise<unknown> {
   return Promise.all(
-    [Landing, Check, Report, PricingPage, Product, Security, Demo, About, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
+    [Landing, Check, Report, PricingPage, Product, Security, Demo, About, Consultants, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
       r.preload(),
     ),
   );
@@ -227,6 +229,7 @@ export function AppRoutes() {
             <Route path="/security" element={<Security />} />
             <Route path="/demo" element={<Demo />} />
             <Route path="/about" element={<About />} />
+            <Route path="/consultants" element={<Consultants />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/dpa" element={<Dpa />} />
