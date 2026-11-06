@@ -296,7 +296,7 @@ export function headFor(pathname: string): Head {
   if (path === '/consultants')
     return page(
       'For compliance consultants · a free read-only seat in each client’s record · Plumb',
-      'Outside compliance consultants get a free read-only seat in each client firm’s Plumb record. Clients pay Plumb directly, Plumb pays consultants nothing, and every consultant sign-in and download is logged for the firm owner.',
+      'Compliance consultants get a free read-only seat in each client firm’s Plumb record. Clients pay Plumb directly; every consultant sign-in is logged.',
       'Plumb for compliance consultants',
       [faqPage(CONSULTANT_POINTS, '/consultants')],
     );
