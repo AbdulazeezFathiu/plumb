@@ -11,10 +11,10 @@ import { CONTACT_EMAIL } from './contact';
 
 export const LEGAL = {
   /** The contracting party as written in the legal pages. PLACEHOLDER until incorporation. */
-  entity: 'Plumb',
+  entity: 'Plumb, a product of The Meridian Intelligence',
   /** Shown under the entity name. Set to null once incorporated. */
   entityNote:
-    'Plumb is currently operated by its founder, Subomi Olagoke, pending incorporation as a US company. When the company is formed it takes over these terms and every customer is told by email; nothing in your plan or your records changes.' as
+    'Plumb is a product of The Meridian Intelligence and is run by its founder, Subomi Olagoke. At checkout the seller shows as The Meridian Intelligence, and card statements show PLUMBCOMPLIANCE.COM. If Plumb is later moved into its own US company, that company takes over these terms and every customer is told by email; nothing in your plan or your records changes.' as
       string | null,
   /** Registered or mailing address. PLACEHOLDER: null until there is a real one. */
   address: null as string | null,
