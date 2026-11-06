@@ -25,7 +25,7 @@
           "destination": "/spa.html"
         },
         {
-          "source": "/(app|choose-plan|r)/(.*)",
+          "source": "/(app|choose-plan|r|fingerprint)/(.*)",
           "destination": "/spa.html"
         }
       ]

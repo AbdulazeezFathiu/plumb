@@ -335,7 +335,7 @@ export function headFor(pathname: string): Head {
   if (path === '/call')
     return page(
       'Book a 15-minute call with the founder · Plumb',
-      'Ask whether Plumb fits your firm, walk through your website check, or go over vendor questions with the founder. Pick an open 15-minute slot; the calendar invitation arrives by email.',
+      'Ask whether Plumb fits your firm or go over your website check and vendor questions. Pick an open 15-minute slot; the invitation arrives by email.',
       'Book a call',
     );
   if (path === '/new-ria-checklist')
