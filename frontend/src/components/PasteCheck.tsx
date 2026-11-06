@@ -20,7 +20,8 @@ const CHANNELS: [TextChannel, string][] = [
 
 /** Placeholders the adviser must fill, highlighted so none is missed. */
 function withPlaceholders(text: string) {
-  return text.split(/(\[[^\]\n]*(?:\[[^\]\n]*\][^\]\n]*)*\])/g).map((part, i) =>
+  // one level of nesting: "[net of fees, year-to-date through [MM/DD/YYYY]]" is one placeholder
+  return text.split(/(\[(?:[^[\]\n]|\[[^[\]\n]*\])*\])/g).map((part, i) =>
     part.startsWith('[') && part.endsWith(']') ? (
       <mark key={i}>{part}</mark>
     ) : (
