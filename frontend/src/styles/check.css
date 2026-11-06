@@ -1,0 +1,66 @@
+/* The free check: grouped item cards, the read-coverage notice, and the paste-a-post mode. */
+
+.scan-item .item-notes { list-style: none; margin: 4px 0 14px; padding: 0; display: grid; gap: 14px; }
+.scan-item .item-notes li { padding: 12px 0 0; border-top: 1px solid var(--rule); }
+.scan-item .item-notes .note-title { margin: 0 0 6px; font-size: 15px; }
+.scan-item .item-notes .note-title .rule { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-left: 6px; }
+.scan-item .item-notes .fix { margin: 0 0 6px; }
+.scan-item .cite-line { margin: 0; font-family: var(--mono); font-size: 11px; color: var(--faint); }
+
+/* "We could not read most of this site": never presented as a clean result. */
+.coverage {
+  margin: 28px 0;
+  padding: 18px 20px;
+  border: 1px solid var(--alarm);
+  background: var(--alarm-wash);
+}
+.coverage h2 { font-size: 20px; margin: 0 0 8px; max-width: none; letter-spacing: -0.015em; }
+.site .coverage p { font-size: 15px; margin: 0 0 10px; }
+.coverage .actions { justify-content: flex-start; margin-top: 12px; }
+
+/* Mode switch on /check */
+.check-modes { display: flex; gap: 0; margin: 0 0 18px; border: 1px solid var(--hair); width: fit-content; max-width: 100%; }
+.check-modes button {
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 9px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--quiet);
+  cursor: pointer;
+}
+.check-modes button[aria-pressed='true'] { background: var(--ink); color: var(--paper); }
+
+.paste-check textarea {
+  width: 100%;
+  min-height: 160px;
+  resize: vertical;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.5;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+  color: var(--ink);
+}
+.paste-check .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.paste-check select,
+.check-form select {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+  color: var(--ink);
+}
+.paste-result { margin-top: 28px; }
+.paste-result h2 { font-size: 22px; margin: 0 0 10px; max-width: none; }
+.reg-field { margin-top: 16px; }
+.reg-field span { display: block; font-size: 13px; color: var(--quiet); margin-bottom: 6px; }
+
+@media (max-width: 700px) {
+  .check-modes button { padding: 9px 10px; font-size: 10.5px; }
+}

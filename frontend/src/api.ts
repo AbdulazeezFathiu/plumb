@@ -36,6 +36,79 @@ export interface Finding {
   llm_note?: string | null;
   /** RD-1 when we could not tell whether the firm is SEC-registered. */
   conditional?: boolean;
+  /** The exact trigger text inside the excerpt. */
+  match?: string | null;
+}
+
+/** One thing on the page (an award, a testimonial, a sentence) with every rule note about it. */
+export interface ScanItem {
+  severity: Severity;
+  title: string;
+  excerpt: string | null;
+  match?: string | null;
+  location: string | null;
+  rule_ids: string[];
+  conditional?: boolean;
+  source?: string;
+  findings: Finding[];
+}
+
+/** How much of the site the check could read. "limited" = too little to call the site clean. */
+export interface ScanCoverage {
+  level: 'ok' | 'limited' | 'none';
+  reason: 'javascript' | 'thin' | 'one_page' | 'pages_failed' | 'blocked' | 'unreadable' | null;
+  pages_ok: number;
+  pages_failed: number;
+  chars?: number | null;
+}
+
+export type Registration = 'sec' | 'state' | 'unsure';
+export type TextChannel = 'social' | 'website' | 'newsletter' | 'email' | 'other';
+
+export interface TextCheckResult {
+  channel: TextChannel;
+  chars: number;
+  checked_at: string;
+  findings: Finding[];
+  items: ScanItem[];
+  counts: Record<Severity, number>;
+}
+
+const SEV_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+
+/** Client-side fallback for results without server-side items (mock mode, very old reports). */
+export function groupFindings(findings: Finding[]): ScanItem[] {
+  const groups = new Map<string, Finding[]>();
+  for (const f of findings) {
+    const ex = (f.excerpt ?? '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 160);
+    const k = ex ? `i|${ex}|${(f.location ?? '').replace(/\/$/, '')}` : `r|${f.rule_id}|${f.location ?? ''}`;
+    groups.set(k, [...(groups.get(k) ?? []), f]);
+  }
+  const items: ScanItem[] = [];
+  for (const fs0 of groups.values()) {
+    const fs = [...fs0].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9) || a.rule_id.localeCompare(b.rule_id));
+    const fams = new Set(fs.map((f) => f.rule_id.split('-')[0]));
+    const one = fams.size === 1 ? [...fams][0] : '';
+    const title =
+      fs.length === 1
+        ? fs[0].title
+        : one === 'TR'
+          ? 'Award or rating shown without the required disclosures'
+          : one === 'TE'
+            ? 'Testimonial without the required disclosures'
+            : fs[0].title;
+    items.push({
+      severity: fs[0].severity,
+      title,
+      excerpt: fs[0].excerpt,
+      match: fs.find((f) => f.match)?.match ?? null,
+      location: fs[0].location,
+      rule_ids: fs.map((f) => f.rule_id),
+      conditional: fs.some((f) => f.conditional),
+      findings: fs,
+    });
+  }
+  return items.sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9) || a.rule_ids[0].localeCompare(b.rule_ids[0]));
 }
 
 export interface User {
@@ -65,9 +138,11 @@ export interface Firm {
   private_fund_aum_150m?: boolean;
   /** Rule 204A-1(d): the owner is the only access person. */
   sole_access_person?: boolean;
+  /** Optional AI pre-review of in-app reviews (on by default; off = rule checks only). */
+  ai_prereview?: boolean;
   /** When the owner last saved the profile (first-run checklist). */
   profile_updated_at?: string | null;
-  /** Annual compliance programme review date (Rule 206(4)-7), YYYY-MM-DD. */
+  /** Annual compliance program review date (Rule 206(4)-7), YYYY-MM-DD. */
   annual_review_date?: string | null;
   /** Custody surprise examination date, YYYY-MM-DD. */
   custody_exam_date?: string | null;
@@ -136,8 +211,16 @@ export interface ScanResult {
   form_crs_link?: string | null;
   /** What we know about registration: from the SEC roster or the site's own words. Form CRS applies only to SEC-registered firms. */
   registration?: 'sec' | 'state' | null;
-  registration_source?: 'roster' | 'site' | null;
+  registration_source?: 'roster' | 'site' | 'declared' | null;
+  /** What the visitor chose on the check form, if anything. */
+  registration_declared?: 'sec' | 'state' | null;
   scanned_at?: string | null;
+  adv_link?: string | null;
+  thin_content?: boolean;
+  js_rendered?: boolean;
+  /** Findings grouped by the item they are about (server-side; counts use these). */
+  items?: ScanItem[];
+  coverage?: ScanCoverage;
 }
 
 export interface Review {
@@ -262,7 +345,7 @@ export interface VerifyResult {
   mismatches?: VerifyMismatch[];
 }
 
-/* ---------------------------------------------------- compliance programme */
+/* ---------------------------------------------------- compliance program */
 
 export type Service = 'portfolio_management' | 'financial_planning' | 'pension_consulting' | 'adviser_selection' | 'wrap_fee';
 export type MarketingChannel = 'website' | 'social' | 'newsletter' | 'email' | 'seminars' | 'video' | 'print';
@@ -705,7 +788,10 @@ export const api = {
   // public
   pricing: () => request<Pricing>('GET', '/api/pricing', undefined, { quiet: true }),
   callRequest: (b: CallRequestIn) => request<{ ok: boolean }>('POST', '/api/call-request', b, { quiet: true }),
-  scan: (url: string) => request<{ id: string }>('POST', '/api/scan', { url }),
+  scan: (url: string, registration?: Registration | null) =>
+    request<{ id: string }>('POST', '/api/scan', registration ? { url, registration } : { url }),
+  checkText: (text: string, channel: TextChannel) =>
+    request<TextCheckResult>('POST', '/api/scan/text', { text, channel }, { quiet: true }),
   getScan: (id: string) => request<Json>('GET', `/api/scan/${enc(id)}`, undefined, { quiet: true }).then(toScan),
   emailReport: (id: string, email: string) =>
     request<{ ok: boolean; sent?: boolean }>('POST', `/api/scan/${enc(id)}/email`, { email }, { quiet: true }),
@@ -822,6 +908,9 @@ export const api = {
 
   // billing
   checkout: (plan: 'monthly' | 'founding') => request<{ url: string }>('POST', '/api/billing/checkout', { plan }),
+  upgradeStatus: () =>
+    request<{ eligible: boolean; reason: string | null; deadline: string | null }>('GET', '/api/billing/upgrade-founding', undefined, { quiet: true }),
+  upgradeFounding: () => request<{ ok: boolean }>('POST', '/api/billing/upgrade-founding'),
   portal: () => request<{ url: string }>('POST', '/api/billing/portal', {}),
 };
 

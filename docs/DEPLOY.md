@@ -2,6 +2,16 @@
 
 Live at https://plumbcompliance.com. This is the procedure for each deploy.
 
+**Migration `0006`** (6 Nov 2026): `firms.ai_prereview` (boolean, default true), the per-firm switch for the optional AI
+pre-review of in-app reviews; additive, applied by AUTO_MIGRATE.
+
+**Admin funnel** (6 Nov 2026): `GET /api/admin/funnel?days=N` with `Authorization: Bearer $ADMIN_FUNNEL_TOKEN` returns
+the counts from `scripts/funnel.py` (no personal data; smoke+/livecheck+ firms and TEST call requests excluded). The token
+is a Production env var on Vercel; the operator's copy lives outside the repo. Unset = endpoint off (404).
+
+**Sample exam binder**: `frontend/public/sample-binder.pdf` (served at /sample-binder.pdf) is rebuilt for a fictional
+firm with `cd backend && uv run python scripts/sample_binder.py`; rerun it when the binder layout or copy changes.
+
 **Migration `0004`** (6 Nov 2026): `call_requests` table for the Book-a-call form; additive, applied by AUTO_MIGRATE.
 
 **Legal entity:** the contracting party, address and governing law on /terms, /privacy, /dpa, /vendor-review and /about live in `frontend/src/legal.ts` (placeholders until incorporation).
@@ -67,6 +77,7 @@ sqlite; the e2e suite has also been run green against Postgres 16 (`E2E_DATABASE
    | `LLM_REVIEWS_PER_FIRM_MONTH` | `200` | Per-firm monthly LLM cap. |
    | `ENABLE_LLM_PUBLIC_SCAN` | `false` | Keep false: the free check stays free to run. |
    | `PUBLIC_SCAN_DAILY_CAP` | `300` | Global free-check cap per UTC day. |
+   | `ADMIN_FUNNEL_TOKEN` | 64 random hex chars | Bearer token for `GET /api/admin/funnel`. Never commit it. |
    | `SCAN_RATE_PER_HOUR` | `5` | Per-IP free-check limit. |
 
    Set automatically on Vercel, do not set by hand: `VERCEL` (makes scans run inline and trusts

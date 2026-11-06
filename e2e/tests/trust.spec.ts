@@ -7,7 +7,7 @@ test('legal, about and vendor pages render and are linked from the footer', asyn
     ['/privacy', 'Privacy Policy'],
     ['/dpa', 'Data Processing Addendum'],
     ['/vendor-review', 'ready for your vendor file'],
-    ['/about', 'Subomi Olagoke'],
+    ['/about', 'keeps the record'],
     ['/new-ria-checklist', 'newly registered advisers'],
   ] as const) {
     await page.goto(path);
@@ -15,7 +15,7 @@ test('legal, about and vendor pages render and are linked from the footer', asyn
   }
   await expect(page.getByText('72 hours').first()).toBeVisible();
   await page.goto('/');
-  for (const name of ['Terms of Service', 'Privacy Policy', 'Data Processing Addendum', 'About the founder', 'Book a 15-minute call']) {
+  for (const name of ['Terms of Service', 'Privacy Policy', 'Data Processing Addendum', 'About Plumb', 'Book a 15-minute call']) {
     await expect(page.locator('footer').getByRole('link', { name })).toBeVisible();
   }
 });

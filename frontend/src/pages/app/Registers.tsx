@@ -183,7 +183,7 @@ export function Promoters() {
               <div className="form-grid">
                 <label className="field">
                   <span>What was paid</span>
-                  <input value={editing.compensation_desc ?? ''} onChange={(e) => set('compensation_desc', e.target.value)} placeholder="Referral fee, gift card, licence fee" />
+                  <input value={editing.compensation_desc ?? ''} onChange={(e) => set('compensation_desc', e.target.value)} placeholder="Referral fee, gift card, license fee" />
                 </label>
                 <label className="field">
                   <span>Paid in last 12 months, USD</span>

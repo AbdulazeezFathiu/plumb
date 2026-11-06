@@ -1,4 +1,4 @@
-"""Annual compliance programme review (Rule 206(4)-7(b)).
+"""Annual compliance program review (Rule 206(4)-7(b)).
 
 A fixed checklist (keys are stable) the CCO answers item by item: "ok" (reviewed, no issue),
 "issue" (found something: a note saying what and what is being done is required) or "na" (does not

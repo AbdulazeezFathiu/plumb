@@ -10,6 +10,7 @@ const Landing = lazyRoute(() => import('./pages/Landing'), 'default');
 const Check = lazyRoute(() => import('./pages/Check'), 'default');
 const Report = lazyRoute(() => import('./pages/Report'), 'default');
 const PricingPage = lazyRoute(() => import('./pages/Pricing'), 'default');
+const Product = lazyRoute(() => import('./pages/Product'), 'default');
 const Security = lazyRoute(() => import('./pages/Security'), 'default');
 const Demo = lazyRoute(() => import('./pages/Demo'), 'default');
 const About = lazyRoute(() => import('./pages/About'), 'default');
@@ -54,6 +55,7 @@ function routesFor(pathname: string): LazyRoute[] {
   if (p === '/check') return [Check];
   if (p.startsWith('/r/')) return [Report];
   if (p === '/pricing') return [PricingPage];
+  if (p === '/product') return [Product];
   if (p === '/security') return [Security];
   if (p === '/demo') return [Demo];
   if (p === '/about') return [About];
@@ -82,7 +84,7 @@ export function preloadFor(pathname: string): Promise<unknown> {
 /** Build-time prerender: every chunk loaded, so renderToString never suspends. */
 export function preloadAll(): Promise<unknown> {
   return Promise.all(
-    [Landing, Check, Report, PricingPage, Security, Demo, About, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
+    [Landing, Check, Report, PricingPage, Product, Security, Demo, About, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
       r.preload(),
     ),
   );
@@ -221,6 +223,7 @@ export function AppRoutes() {
             <Route path="/check" element={<Check />} />
             <Route path="/r/:id" element={<Report />} />
             <Route path="/pricing" element={<PricingPage />} />
+            <Route path="/product" element={<Product />} />
             <Route path="/security" element={<Security />} />
             <Route path="/demo" element={<Demo />} />
             <Route path="/about" element={<About />} />

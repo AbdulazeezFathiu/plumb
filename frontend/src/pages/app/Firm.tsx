@@ -282,7 +282,7 @@ export function Evidence() {
       <PageHead
         eyebrow="Record · append only"
         title="Evidence chain"
-        lede="Every event that changed the record, in order. Each event's hash covers the one before it, so editing or back-dating anything breaks every link after it."
+        lede="Every event that changed the record, in order. Each event's hash covers the one before it, so an edit or back-dating made later no longer matches a fingerprint copied before it. Your exports keep that copy."
       >
         <button className="button small" onClick={runVerify} disabled={verifying}>
           {verifying ? 'Verifying' : 'Verify the chain'}
@@ -407,7 +407,7 @@ export function ExportPage() {
       <PageHead
         eyebrow="Firm · Rule 204-2"
         title="Exam binder"
-        lede="One click, for when the examination letter arrives: an indexed, dated PDF plus a ZIP of every source record. Available on every plan and after cancelling."
+        lede="One click, for when the examination letter arrives: an indexed, dated PDF plus a ZIP of every source record. Available on every plan and after canceling."
       />
       <div className="export-grid">
         <div className="frame">
@@ -446,7 +446,7 @@ export function ExportPage() {
             The PDF opens with an index mapped to the categories in a typical SEC initial document request, with the page for each. The CSVs open in Excel.
             The chain file lets anyone recompute every hash independently, so the verification result does not have to be taken on trust, including ours.
           </p>
-          <p className="muted">Plumb holds no client data, so the binder contains none. The index says what to gather from elsewhere.</p>
+          <p className="muted">Plumb holds no client account data, so the binder contains none. The index says what to gather from elsewhere.</p>
         </div>
       </div>
 
@@ -462,6 +462,46 @@ export function ExportPage() {
 }
 
 /* =============================================================== billing */
+
+/* Start monthly, upgrade within 60 days and keep founding pricing (server enforces the rules). */
+function FoundingUpgrade({ founding, onDone }: { founding: number; onDone: () => unknown }) {
+  const [st, setSt] = useState<{ eligible: boolean; reason: string | null; deadline: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    api.upgradeStatus().then(setSt).catch(() => setSt(null));
+  }, []);
+  if (!st || (!st.eligible && !msg)) return null;
+  const up = async () => {
+    if (!window.confirm(`Switch to Founding at $${founding.toLocaleString()} a year? Stripe charges the year today, less a credit for the unused part of this month.`)) return;
+    setBusy(true);
+    try {
+      await api.upgradeFounding();
+      track('checkout_started', { plan: 'founding' });
+      setMsg('Done. Stripe is confirming the change; your plan shows Founding within a minute, and we will email you to start your setup.');
+      setTimeout(() => onDone(), 4000);
+    } catch (e) {
+      setMsg((e as ApiError).detail);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="notice" style={{ marginTop: 18 }}>
+      {msg ? (
+        msg
+      ) : (
+        <>
+          <b>Keep founding pricing.</b> Upgrade to Founding (${founding.toLocaleString()} a year, price locked, setup with us in week
+          one, the 14-day binder guarantee) until {st.deadline ? fmtDate(st.deadline) : 'your 60 days are up'}.{' '}
+          <button className="button small" type="button" onClick={up} disabled={busy} style={{ marginLeft: 6 }}>
+            {busy ? 'Upgrading' : 'Upgrade to Founding'}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
 
 export function Billing() {
   const { me, refresh } = useSession();
@@ -538,6 +578,7 @@ export function Billing() {
             <p className="muted small" style={{ marginTop: 14 }}>
               Billing is handled by Stripe. If you cancel, your records stay readable and exportable.
             </p>
+            {firm.plan === 'monthly' && <FoundingUpgrade founding={pricing.founding_usd_per_year} onDone={refresh} />}
           </div>
         </div>
       ) : (
@@ -579,12 +620,12 @@ export function Billing() {
             </div>
           </div>
           <p className="guarantee-line">
-            If Plumb is not worth it in the first {pricing.guarantee_days} days, write to {CONTACT_EMAIL} and we refund the full amount, no
-            conditions. Payment is by card through Stripe; Plumb never sees your card number.
+            If Plumb is not worth it in the first {pricing.guarantee_days} days, write to {CONTACT_EMAIL} and we refund your first payment in full
+            (once per firm). Founding firms also have the 14-day binder guarantee in the <a href="/terms#founding">Founding Firm terms</a>. Payment is by card through Stripe; Plumb never sees your card number.
           </p>
           <ul className="plan-after">
             <li>After paying you land on your dashboard with the compliance calendar already built from your firm profile.</li>
-            <li>Founding is billed once a year at the same price for as long as you stay; monthly can be cancelled any time.</li>
+            <li>Founding is billed once a year at the same price for as long as you stay; monthly can be canceled any time.</li>
             <li>Whatever you choose, your records stay readable and exportable, even after you cancel.</li>
           </ul>
         </>
@@ -749,6 +790,13 @@ export function Settings() {
           <label className="check">
             <input type="checkbox" checked={f.iar_ce_state} onChange={(e) => set('iar_ce_state', e.target.checked)} />
             <span>IARs in a state with CE<small>12 credits by 31 December</small></span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={f.ai_prereview !== false} onChange={(e) => set('ai_prereview', e.target.checked)} />
+            <span>
+              AI pre-review of marketing text
+              <small>Adds a labeled AI read (Anthropic) to the rule checks on new reviews. Anthropic does not train on API inputs. Off: rule checks only.</small>
+            </span>
           </label>
         </div>
 

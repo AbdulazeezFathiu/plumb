@@ -1,7 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, ApiError, fmtDateTime, type Finding, type ScanResult, type Severity } from '../api';
+import { api, ApiError, fmtDateTime, groupFindings, type Finding, type ScanCoverage, type ScanResult, type Severity } from '../api';
 import { CallLink } from '../components/CallCta';
+import { PasteCheck } from '../components/PasteCheck';
+import { countItems, ItemCard } from '../components/ScanItems';
 import { Wordmark } from '../components/Mark';
 import { DISCLAIMER, Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { usePricing } from '../components/Sections';
@@ -31,7 +33,7 @@ export function FindingCard({ f, withPlumb = false }: { f: Finding; withPlumb?: 
     <article className={`finding ${f.severity}`}>
       <header>
         <span className={`sev ${f.severity}`}>{f.severity}</span>
-        <span className="rule">{f.rule_id}</span>
+        <span className="rule" title="Plumb's own check number, not SEC numbering">Plumb check {f.rule_id}</span>
         {f.source === 'llm' && (
           <span className="tag" title="Raised by the language-model pass, not by a deterministic rule">
             model-assisted
@@ -138,18 +140,76 @@ const EXAM_ASKS: { what: string; detail: string; cite: string; plumb?: boolean }
   { what: 'Books and records,', detail: 'kept for the required period and produced promptly.', cite: 'Rule 204-2', plumb: true },
 ];
 
-function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host: string; attention: number }) {
+/* The same idea for a state-registered firm: the state securities regulator examines it, under state
+   rules (many based on NASAA model rules). General information; each state differs. */
+const EXAM_ASKS_STATE: { what: string; detail: string; cite: string; plumb?: boolean }[] = [
+  { what: 'Advertising review records.', detail: 'Each advertisement, who reviewed it, when, and the version used.', cite: "Your state's advertising and books-and-records rules (often based on NASAA model rules)", plumb: true },
+  { what: 'Testimonial, endorsement and rating files.', detail: 'With the disclosures your state requires.', cite: 'State advertising rules', plumb: true },
+  { what: 'Written policies and procedures,', detail: 'and evidence that you follow and review them.', cite: 'State rules; NASAA model rules' },
+  { what: 'Code of ethics and personal trading records,', detail: 'where your state requires them.', cite: 'State rules' },
+  { what: 'Form ADV Parts 1 and 2,', detail: 'current, filed on time through IARD and delivered to clients. Form CRS is for SEC-registered firms and usually does not apply.', cite: 'State rules; IARD' },
+  { what: 'Privacy and safeguarding of client information,', detail: 'including the vendors that hold it.', cite: 'FTC Safeguards Rule and state privacy rules (Reg S-P covers SEC-registered firms)', plumb: true },
+  { what: 'Compliance calendar,', detail: 'showing filings, renewals and continuing education done on time.', cite: 'State rules; IARD renewal; IAR CE', plumb: true },
+  { what: 'Books and records,', detail: 'kept for the period your state requires and produced promptly.', cite: 'State books-and-records rules', plumb: true },
+];
+
+const COVERAGE_TEXT: Record<string, string> = {
+  javascript: 'The site builds its pages with JavaScript in the browser, so the checker received almost no text from them.',
+  thin: 'The pages we reached had very little readable text.',
+  one_page: 'We could read only one short page.',
+  pages_failed: 'Most of the pages we tried did not load for the checker.',
+  blocked: 'The site blocked the checker.',
+  unreadable: 'No page on the site could be read.',
+};
+
+function CoverageNotice({ cov, host }: { cov: ScanCoverage; host: string }) {
+  return (
+    <div className="coverage" role="alert">
+      <h2>We could not read enough of {host} to judge it.</h2>
+      <p>
+        {COVERAGE_TEXT[cov.reason ?? ''] ?? 'The checker could not read most of the site.'} So this is not a clean result: the
+        checks could not see most of your marketing. Read {cov.pages_ok} page{cov.pages_ok === 1 ? '' : 's'}
+        {cov.pages_failed ? `, ${cov.pages_failed} failed` : ''}.
+      </p>
+      <p>
+        Paste the text of your home page, about page or a social post below and the same checks run on it. Or write to{' '}
+        <a href={mailto(`Website check for ${host}`)}>{CONTACT_EMAIL}</a> and we will check the site by hand.
+      </p>
+      <PasteCheck initialChannel="website" />
+    </div>
+  );
+}
+
+function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: string; host: string; attention: number; limited: boolean }) {
   const p = usePricing();
-  const signup = `/signup?plan=founding&from=report&scan=${encodeURIComponent(id)}`;
+  const signup = `/signup?plan=monthly&from=report&scan=${encodeURIComponent(id)}`;
   const reportLink = typeof window !== 'undefined' ? window.location.href : `/r/${id}`;
   const ask = mailto(`Question about the website check for ${host}`, `Report: ${reportLink}\n\n`);
-  const cta = (name: string) => () => track('report_cta', { cta: name, scan: id, findings: r.findings.length });
+  const cta = (name: string) => () => track('report_cta', { cta: name, scan: id, findings: (r.items ?? groupFindings(r.findings)).length });
   const crs = r.findings.find((f) => f.rule_id === 'RD-1');
+  const state = r.registration === 'state';
+  const asks = state ? EXAM_ASKS_STATE : EXAM_ASKS;
+  const nItems = (r.items ?? groupFindings(r.findings)).length;
 
   return (
     <div className="next-step no-print">
       <span className="eyebrow">{attention > 0 ? 'What to do next' : 'Your website, and the rest of the record'}</span>
-      {attention > 0 ? (
+      {limited && attention === 0 ? (
+        <>
+          <h2>Your website is one part. Here is what an examiner will ask for beyond it.</h2>
+          <ul className="exam-list">
+            {asks.map((x) => (
+              <li key={x.what}>
+                <span className="box" aria-hidden="true" />
+                <span>
+                  <b>{x.what}</b> {x.detail} <span className="cite">{x.cite}</span>
+                  {x.plumb && <span className="kept">Plumb keeps this</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : attention > 0 ? (
         <>
           <h2>
             {attention} item{attention === 1 ? '' : 's'} an examiner would likely ask about.
@@ -175,17 +235,17 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
       ) : (
         <>
           <h2>
-            {r.findings.length === 0
-              ? 'Your site passed the public checks. Here is what an examiner will still ask a new RIA for.'
-              : 'Nothing serious on the public checks. Here is what an examiner will still ask a new RIA for.'}
+            {nItems === 0
+              ? `Nothing flagged on the pages we read. Here is what ${state ? 'a state examiner' : 'an examiner'} will still ask for.`
+              : `Nothing serious on the public checks. Here is what ${state ? 'a state examiner' : 'an examiner'} will still ask for.`}
           </h2>
           <p className="quiet">
-            These checks found {r.findings.length === 0 ? 'none of the common website problems' : 'only best-practice notes'}{' '}
+            These checks found {nItems === 0 ? 'none of the common website problems' : 'only best-practice notes'}{' '}
             on the pages they read. That is not the same as compliant, and the website is the part an examiner sees first, not
             the part they spend the exam on. In a first exam they usually ask for documents and records like these:
           </p>
           <ul className="exam-list">
-            {EXAM_ASKS.map((x) => (
+            {asks.map((x) => (
               <li key={x.what}>
                 <span className="box" aria-hidden="true" />
                 <span>
@@ -195,6 +255,12 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
               </li>
             ))}
           </ul>
+          {state && (
+            <p className="quiet">
+              Your firm looks state-registered, so the SEC-only items (Form CRS, the federal Marketing Rule and Reg S-P texts) are
+              left out. Check your own state's rules, or ask your compliance consultant.
+            </p>
+          )}
           <p className="quiet">
             The full list, printable, with sources: <Link to="/new-ria-checklist" onClick={cta('checklist')}>what examiners ask new RIAs for</Link>.
             Not sure where your firm stands on any of these?{' '}
@@ -204,19 +270,30 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
       )}
       <div className="actions" style={{ justifyContent: 'flex-start' }}>
         <Link className="button" to={signup} onClick={cta('signup')}>
-          Keep the record in Plumb
+          Start monthly, ${p.monthly_usd}/mo, cancel anytime
         </Link>
-        {attention > 0 ? (
-          <Link className="button outline" to="/demo?from=report" onClick={cta('demo')}>
-            See a sample record
-          </Link>
-        ) : (
-          <CallLink where="report-clean-cta" />
-        )}
+        <CallLink where="report-results" className="button outline">
+          Book 15 minutes to go over your results
+        </CallLink>
       </div>
       <p className="note next-terms">
-        ${p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 20} firms, or $
-        {p.monthly_usd} a month. Paid at signup, {p.guarantee_days} days money back, export everything any time.
+        {p.guarantee_days}-day money back on your first payment. Founding annual (${p.founding_usd_per_year.toLocaleString('en-US')}
+        a year, first {p.founding_total ?? 20} firms) is on the <Link to="/pricing">pricing page</Link>, and you can upgrade to it
+        within 60 days of starting monthly.
+      </p>
+      <p className="note">
+        Next:{' '}
+        <Link to="/check?mode=text" onClick={cta('social')}>
+          check a social post
+        </Link>{' '}
+        ·{' '}
+        <Link to="/demo?from=report" onClick={cta('demo')}>
+          see a sample record
+        </Link>{' '}
+        ·{' '}
+        <a href="/sample-binder.pdf" target="_blank" rel="noopener" onClick={cta('binder')}>
+          see a sample exam binder
+        </a>
       </p>
       <p className="ask">
         A question about a finding? Write to <a href={ask} onClick={cta('ask')}>{CONTACT_EMAIL}</a>, usually answered the same day.
@@ -254,14 +331,16 @@ export default function Report() {
   }, [id]);
 
   const finished = r && (r.status ? r.status === 'done' : !!r.scanned_at);
-  const counts = { high: 0, medium: 0, low: 0 } as Record<Severity, number>;
-  r?.findings.forEach((f) => (counts[f.severity] = (counts[f.severity] ?? 0) + 1));
+  const items = r ? r.items ?? groupFindings(r.findings) : [];
+  const counts = countItems(items);
+  const cov = r?.coverage;
+  const limited = !!(finished && cov && cov.level !== 'ok');
   const host = r?.url.replace(/^https?:\/\//, '').replace(/\/$/, '') ?? '';
   const attention = counts.high + counts.medium;
 
   useEffect(() => {
     if (finished && r)
-      track('report_viewed', { scan: id, findings: r.findings.length, high: counts.high, medium: counts.medium, low: counts.low, crs: !!r.form_crs_link }, true);
+      track('report_viewed', { scan: id, findings: items.length, high: counts.high, medium: counts.medium, low: counts.low, crs: !!r.form_crs_link }, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished, id]);
 
@@ -315,7 +394,7 @@ export default function Report() {
                   Checked <b>{r.scanned_at ? fmtDateTime(r.scanned_at) : 'in progress'}</b>
                 </li>
                 <li>
-                  Pages read <b>{r.pages.length}</b>
+                  Pages read <b className={limited ? 'missing' : ''}>{cov ? cov.pages_ok : r.pages.length}{limited ? ' (not enough to judge)' : ''}</b>
                 </li>
                 <li>
                   Form CRS link{' '}
@@ -326,7 +405,7 @@ export default function Report() {
                       </a>
                     ) : finished ? (
                       r.registration === 'state' ? (
-                        'not needed (the site says state-registered)'
+                        r.registration_source === 'declared' ? 'not needed (you said state-registered)' : 'not needed (the site says state-registered)'
                       ) : r.registration === 'sec' ? (
                         'not found'
                       ) : (
@@ -358,8 +437,13 @@ export default function Report() {
                 </>
               )}
 
+              {finished && limited && cov && <CoverageNotice cov={cov} host={host} />}
+
               {finished && (
                 <>
+                  {limited && items.length > 0 && (
+                    <p className="quiet">From the little we could read, these items:</p>
+                  )}
                   <div className="tally">
                     {ORDER.map((s) => (
                       <div key={s} className={`tally-cell ${s}`}>
@@ -369,17 +453,17 @@ export default function Report() {
                     ))}
                   </div>
 
-                  <NextStep r={r} id={id} host={host} attention={attention} />
+                  <NextStep r={r} id={id} host={host} attention={attention} limited={limited} />
 
                   {ORDER.filter((s) => counts[s] > 0).map((s) => (
                     <div className="finding-group" key={s}>
                       <h2 className="group-title">
                         {GROUP_TITLE[s]} <span>{counts[s]}</span>
                       </h2>
-                      {r.findings
-                        .filter((f) => f.severity === s)
-                        .map((f, i) => (
-                          <FindingCard f={f} key={f.rule_id + i} withPlumb={s !== 'low'} />
+                      {items
+                        .filter((it) => it.severity === s)
+                        .map((it, i) => (
+                          <ItemCard it={it} key={it.rule_ids.join('-') + i} withPlumb={s !== 'low'} />
                         ))}
                     </div>
                   ))}
@@ -405,19 +489,28 @@ export default function Report() {
                           : 'A clean website is half the job. The record behind it is the other half.'}
                       </h3>
                       <p className="quiet">
-                        Plumb keeps the review of each page, your decision and the date, in a log that proves it was not edited
-                        later, plus the registers, the calendar and an exam binder you can export at any time.
+                        Plumb keeps the review of each page and post, your decision and the date, in a log that shows if anything
+                        was edited later, plus the registers, the calendar and an exam binder you can export at any time.
                       </p>
                     </div>
                     <div className="actions" style={{ justifyContent: 'flex-start' }}>
                       <Link
                         className="button"
-                        to={`/signup?plan=founding&from=report&scan=${encodeURIComponent(id)}`}
+                        to={`/signup?plan=monthly&from=report&scan=${encodeURIComponent(id)}`}
                         onClick={() => track('report_cta', { cta: 'signup_bottom', scan: id })}
                       >
-                        Keep the record in Plumb
+                        Start monthly, cancel anytime
                       </Link>
-                      <Link className="button outline" to="/security" onClick={() => track('report_cta', { cta: 'security', scan: id })}>
+                      <CallLink where="report-bottom" className="button outline">
+                        Book 15 minutes to go over your results
+                      </CallLink>
+                      <Link className="button link" to="/check?mode=text" onClick={() => track('report_cta', { cta: 'social_bottom', scan: id })}>
+                        Check a social post
+                      </Link>
+                      <a className="button link" href="/sample-binder.pdf" target="_blank" rel="noopener">
+                        See a sample exam binder
+                      </a>
+                      <Link className="button link" to="/security" onClick={() => track('report_cta', { cta: 'security', scan: id })}>
                         How your data is handled
                       </Link>
                       <button className="button link" type="button" onClick={() => { track('report_cta', { cta: 'print', scan: id }); window.print(); }}>

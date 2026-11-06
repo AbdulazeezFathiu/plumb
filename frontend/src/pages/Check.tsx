@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '../api';
+import { api, ApiError, type Registration } from '../api';
+import { PasteCheck } from '../components/PasteCheck';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { track } from '../track';
+import '../styles/check.css';
 
 const POLL_MS = 1500;
 const GIVE_UP_MS = 150_000;
@@ -11,6 +13,8 @@ export default function Check() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const [url, setUrl] = useState(params.get('url') ?? '');
+  const [mode, setMode] = useState<'site' | 'text'>(params.get('mode') === 'text' ? 'text' : 'site');
+  const [registration, setRegistration] = useState<Registration>('unsure');
   const [phase, setPhase] = useState<'idle' | 'starting' | 'running' | 'error'>('idle');
   const [problem, setProblem] = useState('');
   const [log, setLog] = useState<string[]>([]);
@@ -31,7 +35,7 @@ export default function Check() {
     setPhase('starting');
     let id: string;
     try {
-      ({ id } = await api.scan(target));
+      ({ id } = await api.scan(target, registration === 'unsure' ? null : registration));
     } catch (e) {
       const err = e as ApiError;
       setPhase('error');
@@ -117,13 +121,30 @@ export default function Check() {
       <SiteHeader />
       <section className="marked check-page">
         <div className="wrap narrow">
-          <span className="eyebrow">Free website check</span>
-          <h1>Check your website against the December 2025 risk alert.</h1>
+          <span className="eyebrow">Free check</span>
+          <h1>Check your marketing against the December 2025 risk alert.</h1>
           <p className="lede">
-            Plumb reads up to eight pages of your site and looks for testimonials, third-party ratings, performance figures and
-            the Form CRS link, then says what an examiner would likely ask about, with the rule each point comes from.
+            Give a website address and Plumb reads up to eight pages, or paste a LinkedIn or Instagram post, a client shout-out
+            or any page text. It looks for testimonials, third-party ratings and awards, performance figures and projected
+            returns, then says what an examiner would likely ask about, with the rule each point comes from.
           </p>
 
+          <div className="check-modes" role="group" aria-label="What to check">
+            <button type="button" aria-pressed={mode === 'site'} onClick={() => setMode('site')} disabled={busy}>
+              A website
+            </button>
+            <button type="button" aria-pressed={mode === 'text'} onClick={() => setMode('text')} disabled={busy}>
+              A social post or text
+            </button>
+          </div>
+
+          {mode === 'text' ? (
+            <div className="frame">
+              <div className="sheet check-form">
+                <PasteCheck autoFocus={params.get('mode') === 'text'} />
+              </div>
+            </div>
+          ) : (
           <div className="frame">
             <form className="sheet check-form" onSubmit={submit}>
               <label className="field" style={{ marginBottom: 0 }}>
@@ -139,6 +160,14 @@ export default function Check() {
                   autoFocus={!url}
                   required
                 />
+              </label>
+              <label className="field reg-field">
+                <span>Your firm is registered with</span>
+                <select value={registration} onChange={(e) => setRegistration(e.target.value as Registration)} disabled={busy}>
+                  <option value="unsure">Not sure, or let Plumb look it up</option>
+                  <option value="sec">The SEC</option>
+                  <option value="state">A state securities regulator</option>
+                </select>
               </label>
               <div className="check-actions">
                 <button className="button" type="submit" disabled={busy}>
@@ -174,19 +203,23 @@ export default function Check() {
               )}
             </form>
           </div>
+          )}
 
           <ul className="ledger check-facts">
             <li>
-              Pages read <b>up to 8</b>
+              Website pages read <b>up to 8</b>
             </li>
             <li>
-              Checked against <b>Rule 206(4)-1 · Risk Alert 16 Dec 2025 · Form CRS</b>
+              Checked against <b>Rule 206(4)-1 · Risk Alert 16 Dec 2025 · Form CRS for SEC-registered firms</b>
             </li>
             <li>
               Result <b>a report at its own link</b>
             </li>
           </ul>
-          <p className="src">Automated checks, not legal advice. No issues found does not mean compliant.</p>
+          <p className="src">
+            Automated rule checks, no AI, not legal advice. No issues found does not mean compliant. If we cannot read enough of
+            a site, the report says so.
+          </p>
         </div>
       </section>
       <SiteFooter />

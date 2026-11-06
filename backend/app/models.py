@@ -16,6 +16,7 @@ from sqlalchemy import (
     UniqueConstraint,
     event,
     false as sa_false,
+    true as sa_true,
     inspect,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -62,6 +63,9 @@ class Firm(Base):
     sole_access_person: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Last time the owner saved the firm profile (drives the first-run checklist).
     profile_updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Optional AI pre-review of in-app marketing reviews (Anthropic). On by default; the owner can
+    # switch it off, and then only the deterministic rule checks run.
+    ai_prereview: Mapped[bool] = mapped_column(Boolean, default=True, server_default=sa_true())
     annual_review_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     custody_exam_date: Mapped[date | None] = mapped_column(Date, nullable=True)
 
@@ -367,7 +371,7 @@ class PolicyManual(Base):
 
 
 class AnnualReview(Base):
-    """Annual review of the compliance programme (Rule 206(4)-7(b); records kept under
+    """Annual review of the compliance program (Rule 206(4)-7(b); records kept under
     Rule 204-2(a)(17)(ii)). Frozen once completed and signed."""
 
     __tablename__ = "annual_reviews"

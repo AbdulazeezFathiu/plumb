@@ -609,7 +609,7 @@ _PERF_WORD = re.compile(
     r"year[- ]to[- ]date|since inception|cumulative|compound(?:ed)? annual|cagr|alpha|up \d)",
     re.I,
 )
-_OWN_SUBJECT = re.compile(r"\b(?:our|my|we|we've|the firm'?s?|composite|clients'?)\b", re.I)
+_OWN_SUBJECT = re.compile(r"\b(?:our|my|we|we've|the firm'?s?|composite|clients'?|client's)\b", re.I)
 _PERF_EXCLUDE = re.compile(
     r"\b(?:the )?(?:s&p(?: 500)?|dow(?: jones)?|nasdaq|market|stocks?|index|equities|bonds)\s+(?:has|have|had|returned|gained|grew|averaged|lost|fell|rose)|historically|"
     r"on average|average (?:annual )?return of|inflation|interest rates?|savings (?:rate|account)|treasur|"
@@ -617,7 +617,7 @@ _PERF_EXCLUDE = re.compile(
     r"hypothetical example|for (?:example|illustrat)|illustrat\w*|e\.g\.|such as|if you|would (?:grow|be)|"
     r"\bfees? (?:of|are|is|range)|%\s+(?:\w+\s+){0,2}fees?\b|performance fee|incentive fee|of (?:assets|aum)|"
     r"\bof (?:our |all )?(?:clients|households|investors|people|americans|advisors|retirees)|"
-    r"according to|theory|studies|study|research (?:shows|suggests)|survey",
+    r"according to|theory|studies|study|research (?:shows|suggests)|survey|\bprojected\b|\bprojections?\b",
     re.I,
 )
 _HAS_NET = re.compile(
@@ -756,6 +756,136 @@ def _pf(c: _Ctx) -> list[Finding]:
 
 
 # --------------------------------------------------------------------------------------------
+# GP-5 "As seen in" media claims
+# --------------------------------------------------------------------------------------------
+
+_MEDIA_OUTLETS = (
+    r"forbes|cnbc|barron'?s|kiplinger|marketwatch|yahoo(?:!)? finance|business insider|bloomberg|reuters|"
+    r"wall street journal|\bwsj\b|new york times|\bnyt\b|usa today|washington post|cnn|fox business|"
+    r"money magazine|investopedia|nerdwallet|investmentnews|thinkadvisor|financial advisor magazine|"
+    r"morningstar|\bnpr\b|u\.?s\.? news|time magazine|the street|thestreet|smartasset|bankrate|"
+    r"financial planning magazine|wealthmanagement\.com|abc news|nbc|cbs|good morning america|today show|"
+    r"entrepreneur|inc\.? magazine|fortune|the motley fool|gobankingrates|huffpost|huffington post"
+)
+_AS_SEEN = re.compile(r"\bas (?:seen|featured|heard|quoted) (?:in|on)\b", re.I)
+_FEATURED = re.compile(r"\b(?:featured|seen|quoted) (?:in|on|by)\b", re.I)
+_OUTLET = re.compile(_MEDIA_OUTLETS, re.I)
+_MEDIA_DISCLOSED = re.compile(
+    r"\bpaid (?:advertis\w*|placement|content|feature|promotion)|\bsponsored\b|\badvertorial\b|"
+    r"\bno (?:fee|payment|compensation) (?:was )?(?:paid|provided|given)\b|\bnot (?:a )?paid\b",
+    re.I,
+)
+
+
+def _gp5(c: _Ctx) -> list[Finding]:
+    t = c.text
+    hit = None
+    for m in _AS_SEEN.finditer(t):
+        if not _negated_before(t, m.start(), 40):
+            hit = m
+            break
+    if hit is None:
+        # "Featured in Forbes" (without "as") only counts when a known outlet is named right after it
+        # or the line is a short logo-strip heading, so ordinary prose ("featured in our newsletter")
+        # stays silent
+        for m in _FEATURED.finditer(t):
+            line_s = t.rfind("\n", 0, m.start()) + 1
+            line_e = t.find("\n", m.end())
+            line = t[line_s:line_e if line_e != -1 else len(t)]
+            nxt = t[m.end():m.end() + 160]
+            if _negated_before(t, m.start(), 40) or re.search(r"\b(?:our|my|this|the) (?:newsletter|blog|podcast|webinar|video|guide)", nxt[:40], re.I):
+                continue
+            if _OUTLET.search(nxt[:60]) or (len(line) <= 40 and _OUTLET.search(nxt)):
+                hit = m
+                break
+    if hit is None:
+        return []
+    region = t[max(0, hit.start() - 200):hit.end() + 600]
+    if _MEDIA_DISCLOSED.search(region):
+        return []
+    return [make_finding("GP-5", _excerpt(t, hit.start(), hit.end()), _loc(c, hit.start()), match=hit.group(0))]
+
+
+# --------------------------------------------------------------------------------------------
+# PF-6 projected or assumed returns (review item)
+# --------------------------------------------------------------------------------------------
+
+_PROJECTED = re.compile(
+    r"\bassum(?:e|es|ed|ing)\s+(?:an?\s+|the\s+)?(?:\w+\s+){0,3}?\d{1,2}(?:\.\d{1,2})?\s?%\s+(?:\w+\s+){0,3}?"
+    r"(?:(?:rate of\s+)?returns?|growth|annual(?:ly|i[sz]ed)?\s+returns?)"
+    r"|\bprojected\s+(?:annual\s+|average\s+)?(?:returns?|growth|performance|portfolio value)"
+    r"|\b(?:returns?|portfolio|investments?|savings)\s+(?:is|are)\s+projected\s+to\b"
+    r"|\bprojected\s+to\s+(?:grow|earn|return|reach|be worth)\b"
+    r"|\b\d{1,2}(?:\.\d{1,2})?\s?%\s+(?:average\s+)?annual(?:i[sz]ed)?\s+returns?\b",
+    re.I,
+)
+_PROJ_CONTEXT = re.compile(
+    r"case stud|hypothetical|could (?:reach|grow|have|retire|accumulate)|would (?:reach|grow|have|be worth)|"
+    r"projected|projection|assum|illustrat|scenario|by age \d|in \d+ years|goal",
+    re.I,
+)
+_PROJ_SKIP = re.compile(
+    r"past performance|does not (?:guarantee|represent|reflect)|not (?:a )?guarantee|no guarantee|"
+    r"not indicative|for (?:illustrative|educational) purposes only|actual results (?:will|may) (?:vary|differ)",
+    re.I,
+)
+
+
+def _pf6(c: _Ctx) -> list[Finding]:
+    t = c.text
+    for m in _PROJECTED.finditer(t):
+        a, b = _sentence_bounds(t, m.start(), m.end())
+        sent = t[a:b]
+        if _negated_before(t, m.start(), 40) or _PROJ_SKIP.search(sent) or sent.rstrip().endswith("?"):
+            continue
+        # the general "the market has averaged 10% annual returns" history line is not a projection
+        if _PERF_EXCLUDE.search(sent) and not re.search(r"assum|project|case stud|hypothetical|could|would", sent, re.I):
+            continue
+        if not _PROJ_CONTEXT.search(t[max(0, a - 300):b + 100]):
+            continue
+        return [make_finding("PF-6", _excerpt(t, m.start(), m.end()), _loc(c, m.start()), match=m.group(0))]
+    return []
+
+
+# --------------------------------------------------------------------------------------------
+# Social: client shout-outs and reposted praise (TE-1..3 on short posts)
+# --------------------------------------------------------------------------------------------
+
+_SHOUTOUT = re.compile(
+    r"\bclient (?:shout[- ]?outs?|love|reviews?|testimonials?|feedback|spotlight|stories|story|wins?|appreciation|messages?)\b"
+    r"|\bshout[- ]?outs? (?:from|to) (?:a |one of (?:my|our) |my |our )?(?:amazing |wonderful |awesome )?clients?\b"
+    r"|\bkind words from\b"
+    r"|\b(?:a|one of (?:my|our)|my|our) (?:amazing |wonderful |awesome |longtime |long-time )?clients? "
+    r"(?:said|says|wrote|messaged|sent|dm'?d|texted|shared|told)\b"
+    r"|\b(?:what|here's what) (?:my|our) clients? (?:said|says|think)\b"
+    r"|\b(?:reposting|sharing) (?:this |a )?(?:message|note|review|dm|text) from\b",
+    re.I,
+)
+
+
+def _te_social(c: _Ctx) -> list[Finding]:
+    t = c.text
+    m = _SHOUTOUT.search(t)
+    if not m or _REVIEW_POLICY.search(_sentence(t, m.start(), m.end())):
+        return []
+    ex = _excerpt(t, m.start(), m.end())
+    loc = _loc(c, m.start())
+    out: list[Finding] = []
+    current = re.search(r"\b(?:current|former|existing|non)[- ]?clients?\b|\bnot (?:a |our |current )?clients?\b", t, re.I)
+    if not current:
+        out.append(make_finding(
+            "TE-1", ex, loc, match=m.group(0), severity="medium",
+            title="Client shout-out without a clear client-status statement",
+            note="Reposting a client's praise makes it your testimonial. Say in the post itself whether the person is a current client.",
+        ))
+    if not _COMPENSATION.search(t):
+        out.append(make_finding("TE-2", ex, loc, match=m.group(0)))
+    if not _CONFLICT.search(t):
+        out.append(make_finding("TE-3", ex, loc, match=m.group(0)))
+    return out
+
+
+# --------------------------------------------------------------------------------------------
 # entry point
 # --------------------------------------------------------------------------------------------
 
@@ -803,7 +933,13 @@ def review_text(
         findings += _gp1(c)
         findings += _gp3(c)
         findings += _pf(c)
-    findings += _te(c, context)
+        if not any(f.rule_id == "PF-3" for f in findings):
+            findings += _pf6(c)
+        findings += _gp5(c)
+    te = _te(c, context)
+    if c.channel in ("social", "paste") and not any(f.rule_id in ("TE-1", "TE-2", "TE-3") for f in te):
+        te += _te_social(c)
+    findings += te
     findings += _tr(c)
     findings = sort_findings(_dedupe(findings))
 

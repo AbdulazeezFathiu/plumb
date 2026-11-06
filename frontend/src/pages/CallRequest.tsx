@@ -5,7 +5,6 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, type ApiError } from '../api';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { CONTACT_EMAIL } from '../contact';
-import { LEGAL } from '../legal';
 import { track } from '../track';
 import '../styles/convert.css';
 
@@ -80,7 +79,7 @@ export default function CallRequest() {
             <>
               <h1>Thank you. You will hear back within one business day.</h1>
               <p className="lede" role="status">
-                {LEGAL.founder}, Plumb's founder, will reply to {f.email} to confirm a time from the ones you gave, or suggest
+                We will reply to {f.email} to confirm a time from the ones you gave, or suggest
                 one. If it is urgent, write to <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
               </p>
               <div className="actions" style={{ justifyContent: 'flex-start' }}>
@@ -96,7 +95,7 @@ export default function CallRequest() {
             <>
               <h1>Talk to the founder before you decide.</h1>
               <p className="lede">
-                Fifteen minutes by phone or video with {LEGAL.founder}, who built Plumb. Ask whether it fits your firm, walk through
+                Fifteen minutes by phone or video with the founder. Ask whether it fits your firm, walk through
                 your website check, or go over the vendor questions. No sales script, and no obligation. Tell us when suits you and
                 we reply within one business day to confirm.
               </p>

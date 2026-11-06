@@ -64,7 +64,7 @@ export function Terms() {
       <h2>1. Who these terms are between</h2>
       <p>
         These terms are an agreement between {LEGAL.entity} ("Plumb", "we", "us") and the investment adviser firm that creates an
-        account ("you", "the firm"). The person who signs up confirms they are authorised to accept these terms for the firm. By
+        account ("you", "the firm"). The person who signs up confirms they are authorized to accept these terms for the firm. By
         creating an account or paying, the firm accepts these terms, the <Link to="/privacy">Privacy Policy</Link> and the{' '}
         <Link to="/dpa">Data Processing Addendum</Link>, which forms part of these terms.
       </p>
@@ -114,8 +114,8 @@ export function Terms() {
           <Link to="/pricing">pricing page</Link> in US dollars and exclude any taxes that apply.
         </li>
         <li>
-          Plans renew automatically at the end of each period until cancelled. You can cancel any time from the billing page in
-          the app or by writing to {mail}. Cancelling stops the next renewal; the plan stays active to the end of the period
+          Plans renew automatically at the end of each period until canceled. You can cancel any time from the billing page in
+          the app or by writing to {mail}. Canceling stops the next renewal; the plan stays active to the end of the period
           already paid for.
         </li>
         <li>
@@ -127,15 +127,71 @@ export function Terms() {
         </li>
       </ul>
 
+      <h2 id="founding">4A. Founding Firm terms</h2>
+      <p>
+        These apply to firms on the Founding plan, open to the first 20 firms until 30 November 2026. A firm that starts on the
+        monthly plan before then may upgrade to the Founding plan from the billing page within 60 days of its first monthly
+        payment, even after 30 November 2026, while a founding place is free. On upgrade, Stripe charges the Founding price
+        less a credit for the unused part of the current month, and these terms apply from that day, including the 14-day
+        binder guarantee.
+      </p>
+      <ul>
+        <li>
+          <b>Price lock.</b> The Founding price ($1,990 a year) stays the same for as long as the subscription stays active
+          without a break, as in section 4. The list price for the same service paid monthly is $2,988 a year.
+        </li>
+        <li>
+          <b>Setup in week one.</b> Payment is online at checkout; no call is needed first. Within one business day of payment
+          we email the firm to schedule its setup call. With the material the
+          firm sends, Plumb logs the firm's website and up to 25 social posts or advertisements as review records for the
+          firm's CCO to decide, drafts the policies and procedures manual from the firm's questionnaire answers for the CCO
+          to edit and adopt, and loads the firm's compliance calendar and vendor list. Every compliance decision remains the
+          firm's.
+        </li>
+        <li>
+          <b>Exam-ready binder in 14 days, or a full refund.</b> "Exam-ready" means only this: within 14 days of the firm
+          finishing the setup questionnaire and sending its materials, each Plumb-held category of the exam binder index
+          holds the firm's records. Those categories are: advertising and marketing (the review records and the promoters
+          and ratings register for the material sent), written policies and procedures (a drafted manual), regulatory filings
+          and deadlines (the compliance calendar), service providers (the vendors the firm names), and the integrity of the
+          record (an evidence chain that verifies). If any of them does not, the firm may ask for a full refund of its
+          Founding payment within 30 days after the 14-day period ends.
+          <ul>
+            <li>
+              Not included: categories the index marks "Keep with your records" (for example client files, trading records,
+              email archives and financial records), the annual review and Form CRS delivery log (which depend on the firm's
+              own schedule and clients), and whether the CCO adopts the manual or approves any review.
+            </li>
+            <li>
+              The 14 days pause while we are waiting on the firm for materials or answers we have asked for in writing.
+            </li>
+            <li>
+              This guarantee is about the completeness of the binder only. It is not a promise about the outcome of any
+              examination, any deficiency letter or any other regulatory result, which depend on the firm's own practices.
+            </li>
+            <li>It applies once per firm, and a refund under it ends the subscription, as in section 5.</li>
+          </ul>
+        </li>
+        <li>
+          <b>Referral months.</b> When a firm that a Founding firm refers starts a paid subscription and tells us who referred
+          it, we add 3 months to both subscriptions at no charge. For now this is arranged by email to {mail}.
+        </li>
+        <li>
+          <b>Optional.</b> A Founding firm may agree to a 20-minute feedback call and to being named as a founding firm. Both
+          are opt-in, never a condition of the plan, and can be withdrawn by email.
+        </li>
+      </ul>
+
       <h2>5. 30-day money-back guarantee and refunds</h2>
       <ul>
         <li>
-          <b>30 days, full refund, no conditions.</b> If you ask within 30 days of your first payment, we refund that payment in
-          full to the card you paid with. Write to {mail}; there is no form. This applies to both plans, once per firm.
+          <b>30 days, full refund.</b> If you ask within 30 days of your first payment, we refund that payment in full to the
+          card you paid with. Write to {mail}; there is no form. This applies to both plans, once per firm. Founding firms
+          also have the binder guarantee in section 4A.
         </li>
         <li>
           After the first 30 days, payments are not refundable and periods are not prorated, except where the law requires
-          otherwise or where these terms or the DPA say so (for example, if we shut the service down, section 11).
+          otherwise or where these terms or the DPA say so (for example, section 4A, or if we shut the service down, section 11).
         </li>
         <li>
           A refund ends the subscription. Your records stay readable and exportable afterwards, as in section 7.
@@ -199,7 +255,7 @@ export function Terms() {
 
       <h2>13. Ending the agreement</h2>
       <p>
-        You can end this agreement by cancelling your plan and asking us to delete your account. We can end it for a serious
+        You can end this agreement by canceling your plan and asking us to delete your account. We can end it for a serious
         breach of these terms that is not fixed within 14 days of our notice, or as in section 11. Sections 2, 6, 7, 10, 12, 14
         and the DPA's retention, deletion and production terms survive the end of the agreement.
       </p>
@@ -260,7 +316,7 @@ export function Privacy() {
           calendar. This is the firm's data, handled under the DPA.
         </li>
         <li>
-          <b>Free website check:</b> the website address you enter and the report produced from that site's public pages. An
+          <b>Free check:</b> the website address or the text you paste, and the report produced from it. An
           email address only if you ask us to email you the report link.
         </li>
         <li>
@@ -314,7 +370,7 @@ export function Privacy() {
 
       <h2>7. How long we keep it</h2>
       <ul>
-        <li>Firm records: as set out in the DPA (kept after cancellation until you ask us to delete them, within the limits there).</li>
+        <li>Firm records: kept readable and exportable for at least five years after the subscription ends, unless the firm asks in writing for earlier deletion; if Plumb shuts down, the notice and final export in the DPA apply (DPA sections 9 and 10).</li>
         <li>Free check reports: kept so their links keep working; ask us and we delete a report.</li>
         <li>Call requests and email: up to 3 years after our last contact, then deleted.</li>
         <li>Rate limit entries: about 2 days. Usage counts: kept in aggregate form.</li>
@@ -325,7 +381,7 @@ export function Privacy() {
       <p>
         Write to {mail} to see the personal information we hold about you, to correct it, to delete it, or to object to
         how we use it. We answer within 30 days. Depending on where you live (for example California), you may have further
-        rights; we honour them, and we will not treat you differently for using them.
+        rights; we honor them, and we will not treat you differently for using them.
       </p>
 
       <h2>9. Security</h2>
@@ -381,7 +437,7 @@ export function Dpa() {
           information about the firm's customers.
         </li>
         <li>
-          <b>Security incident:</b> unauthorised access to, or use of, firm data held in a system Plumb maintains.
+          <b>Security incident:</b> unauthorized access to, or use of, firm data held in a system Plumb maintains.
         </li>
       </ul>
 
@@ -462,7 +518,7 @@ export function Dpa() {
 
       <h2 id="production">8. Records produced on request, including after cancellation</h2>
       <p>
-        If the firm asks in writing, including after it has cancelled, Plumb will produce the firm's records as a full export
+        If the firm asks in writing, including after it has canceled, Plumb will produce the firm's records as a full export
         within 5 business days, and within 2 business days when the firm says a regulator has asked for them. This holds for as
         long as Plumb holds the records under section 9.
       </p>
@@ -472,7 +528,8 @@ export function Dpa() {
         <li>
           After cancellation, Plumb keeps the firm's records readable and exportable for at least five years from the end of the
           subscription, so the firm can meet its own books and records retention period under Rule 204-2, unless the firm asks
-          for earlier deletion.
+          in writing for earlier deletion. If Plumb shuts down within that time, section 10 applies instead: notice, access for
+          export and a full export sent on request. That is why the firm should also keep its own exports.
         </li>
         <li>
           On written request, Plumb deletes the firm's records within 30 days, after confirming that the firm has a final export,

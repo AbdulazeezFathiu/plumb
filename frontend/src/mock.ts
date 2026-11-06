@@ -114,7 +114,7 @@ const RULES: { re: RegExp; f: Omit<Finding, 'excerpt' | 'location'> }[] = [
       severity: 'high',
       title: 'Rating shown without its date',
       detail: 'State the date the rating was given and the period of time it is based on, next to the rating itself.',
-      citation: 'Rule 206(4)-1(b)(3)(ii); Risk Alert 16 Dec 2025',
+      citation: 'Rule 206(4)-1(c)(2)(i); Risk Alert 16 Dec 2025',
     },
   },
   {
@@ -124,7 +124,7 @@ const RULES: { re: RegExp; f: Omit<Finding, 'excerpt' | 'location'> }[] = [
       severity: 'medium',
       title: 'Rating without the identity of who created it',
       detail: 'Name the third party that created and tabulated the rating, and whether you paid to obtain or use it.',
-      citation: 'Rule 206(4)-1(b)(3)(ii)(C); Risk Alert 16 Dec 2025',
+      citation: 'Rule 206(4)-1(c)(2)(ii); Risk Alert 16 Dec 2025',
     },
   },
   {
@@ -322,8 +322,8 @@ function generateCalendar(): CalendarItem[] {
   const year = new Date().getUTCFullYear();
   const items: Omit<CalendarItem, 'id'>[] = [
     { title: 'Marketing review log, quarterly self-review', due_date: day(9), source: 'Rule 206(4)-7; Rule 204-2(a)(11)', approximate: false },
-    { title: 'IARD renewal, preliminary statement posted', due_date: `${year}-11-14`, source: 'FINRA IARD renewal programme (dates published annually)', approximate: true },
-    { title: 'IARD renewal payment due', due_date: `${year}-12-15`, source: 'FINRA IARD renewal programme (dates published annually)', approximate: true },
+    { title: 'IARD renewal, preliminary statement available', due_date: '2026-11-09', source: 'FINRA 2027 Renewal Program (Regulatory Notice 26-22)', approximate: false },
+    { title: 'IARD renewal, preliminary statement payment due', due_date: '2026-12-07', source: 'FINRA 2027 Renewal Program (Regulatory Notice 26-22)', approximate: false },
     { title: 'IAR continuing education, 12 credits', due_date: `${year}-12-31`, source: 'NASAA IAR CE Model Rule', approximate: false },
     { title: 'Code of ethics, Q4 transaction reports', due_date: `${year + 1}-01-30`, source: 'Rule 204A-1(b)(2)', approximate: false },
     { title: 'Code of ethics, annual holdings reports', due_date: `${year + 1}-02-14`, source: 'Rule 204A-1(b)(1)', approximate: false },
@@ -333,7 +333,7 @@ function generateCalendar(): CalendarItem[] {
     { title: 'Code of ethics, Q1 transaction reports', due_date: `${year + 1}-04-30`, source: 'Rule 204A-1(b)(2)', approximate: false },
     { title: 'Business continuity plan test', due_date: `${year + 1}-06-15`, source: 'Rule 206(4)-7 (adopting release)', approximate: false },
     { title: 'Reg S-P incident response and vendor oversight review', due_date: `${year + 1}-06-03`, source: 'Regulation S-P, Rule 248.30(a)', approximate: false },
-    { title: 'Annual compliance programme review', due_date: `${year + 1}-09-15`, source: 'Rule 206(4)-7(b)', approximate: false },
+    { title: 'Annual compliance program review', due_date: `${year + 1}-09-15`, source: 'Rule 206(4)-7(b)', approximate: false },
     { title: 'Form CRS, re-file within 30 days of a material change', due_date: day(0), source: 'Rule 204-5(b)(2)', approximate: false, standing: true },
   ];
   return items.map((i) => ({ ...i, id: id(), completed_at: null, completion_note: null }));
@@ -430,17 +430,17 @@ function fakeScan(url: string): ScanResult {
       severity: 'high',
       title: 'Rating shown without its date',
       detail: 'The Five Star Wealth Manager badge has no date. State when it was awarded and the period it covers, beside the badge.',
-      citation: 'Rule 206(4)-1(b)(3)(ii)(A); Risk Alert 16 Dec 2025',
-      excerpt: 'Five Star Wealth Manager. Recognised for excellence in client service.',
+      citation: 'Rule 206(4)-1(c)(2)(i); Risk Alert 16 Dec 2025',
+      excerpt: 'Five Star Wealth Manager. Recognized for excellence in client service.',
       location: `${base}/about`,
     },
     {
       rule_id: 'TR-4',
       severity: 'medium',
       title: 'No disclosure of fees paid for the rating',
-      detail: 'Say whether the firm paid to be considered for the rating or to use its logo. Most award programmes charge a licensing fee.',
-      citation: 'Rule 206(4)-1(b)(3)(ii)(D)',
-      excerpt: 'Five Star Wealth Manager. Recognised for excellence in client service.',
+      detail: 'Say whether the firm paid to be considered for the rating or to use its logo. Most award programs charge a licensing fee.',
+      citation: 'Rule 206(4)-1(c)(2)(iii)',
+      excerpt: 'Five Star Wealth Manager. Recognized for excellence in client service.',
       location: `${base}/about`,
       source: 'llm',
     },

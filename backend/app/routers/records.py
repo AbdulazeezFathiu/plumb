@@ -20,7 +20,7 @@ from ..deps import Ctx, current_ctx, writable_ctx
 from ..evidence import append_event, canonical_json, event_to_dict, verify_chain
 from ..export import build_export
 from ..extract import ExtractionError, extract, html_to_text
-from ..models import Deadline, EvidenceEvent, Promoter, Review, Vendor
+from ..models import Deadline, EvidenceEvent, Firm, Promoter, Review, Vendor
 from ..netguard import UnsafeURLError, check_url
 from ..security import sha256_text
 from ..services import (
@@ -59,6 +59,7 @@ class FirmPatch(BaseModel):
     iar_ce_state: bool | None = None
     private_fund_aum_150m: bool | None = None
     sole_access_person: bool | None = None
+    ai_prereview: bool | None = None
     annual_review_date: date | None = None
     custody_exam_date: date | None = None
 
@@ -132,6 +133,8 @@ class DecisionIn(BaseModel):
 def _llm_allowed(db: DBSession, firm_id: int) -> bool:
     s = get_settings()
     if not s.ANTHROPIC_API_KEY:
+        return False
+    if db.get(Firm, firm_id).ai_prereview is False:
         return False
     now = utcnow()
     month_start = datetime(now.year, now.month, 1, tzinfo=now.tzinfo)

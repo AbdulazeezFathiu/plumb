@@ -29,7 +29,7 @@ The SEC's Division of Examinations says it will keep prioritizing advisers that 
 - [ ] Dated record of brochure and brochure supplement deliveries, including the annual brochure or summary of material changes (within 120 days of fiscal year end, if there were material changes)
 - [ ] If you have retail clients: Form CRS delivered before or at signing, posted prominently on your website, and a dated delivery record
 - [ ] Form CRS amended within 30 days when it becomes materially inaccurate, and changes communicated to existing retail clients within 60 days
-- [ ] State notice filings in place where required, and the IARD renewal paid (for 2027 renewals, the Preliminary Statement is due December 7, 2026)
+- [ ] State notice filings in place where required, and the IARD renewal paid (for 2027 renewals, Preliminary Statements are available November 9, 2026 and payment is due December 7, 2026)
 
 ## 4. Marketing (Rule 206(4)-1) [3, 6, 10, 11]
 
@@ -86,7 +86,7 @@ The 2024 amendments now apply to all SEC-registered advisers: smaller advisers (
 6. Advisers Act Rule 204-2 (books and records), 17 CFR 275.204-2, including (a)(7), (a)(11), (a)(12) to (a)(17), (a)(25) and (e)(1). https://www.ecfr.gov/current/title-17/section-275.204-2
 7. Advisers Act Rules 204-1 (Form ADV amendments) and 204-3 (brochure delivery), 17 CFR 275.204-1 and 275.204-3; Form ADV General Instructions (Form CRS amendments). https://www.ecfr.gov/current/title-17/section-275.204-1
 8. Advisers Act Rule 204-5 (delivery of Form CRS), 17 CFR 275.204-5. https://www.ecfr.gov/current/title-17/section-275.204-5
-9. FINRA Regulatory Notice 26-22, 2027 renewals (Preliminary Statement payment deadline Dec. 7, 2026). https://www.finra.org/rules-guidance/notices/26-22
+9. FINRA Regulatory Notice 26-22, 2027 renewals (Preliminary Statements available Nov. 9, payment deadline Dec. 7, 2026). https://www.finra.org/rules-guidance/notices/26-22
 10. Advisers Act Rule 206(4)-1 (marketing), 17 CFR 275.206(4)-1; SEC Risk Alert, Initial Observations Regarding Advisers Act Marketing Rule Compliance (Apr. 17, 2024).
 11. SEC Risk Alert, Additional Observations Regarding Advisers' Compliance with the Advisers Act Marketing Rule (Dec. 16, 2025). https://www.sec.gov/files/exams-riskalert-mrkt-rule-2512-508.pdf
 12. Advisers Act Rule 204A-1 (codes of ethics), 17 CFR 275.204A-1. https://www.ecfr.gov/current/title-17/section-275.204A-1

@@ -41,7 +41,7 @@ export const meta: GuideMeta = {
     },
     {
       q: 'Is a refer-a-friend gift card an endorsement?',
-      a: 'A client who refers someone in exchange for compensation is giving a testimonial under the rule, and the risk alert cites refer-a-friend programmes where advisers did not recognise this. The (b)(1) disclosures and reasonable basis requirement still apply even at de minimis amounts.',
+      a: 'A client who refers someone in exchange for compensation is giving a testimonial under the rule, and the risk alert cites refer-a-friend programs where advisers did not recognize this. The (b)(1) disclosures and reasonable basis requirement still apply even at de minimis amounts.',
     },
   ],
   related: [
@@ -72,9 +72,9 @@ export default function Body() {
         trade names.
       </p>
       <p>
-        <strong>Arrangements not recognised as endorsements.</strong> Staff saw lead-generation firms, social media
-        influencers, adviser referral networks and client refer-a-friend programmes paying de minimis amounts, in some
-        cases without the adviser recognising that the arrangement created a testimonial or endorsement. Some advisers
+        <strong>Arrangements not recognized as endorsements.</strong> Staff saw lead-generation firms, social media
+        influencers, adviser referral networks and client refer-a-friend programs paying de minimis amounts, in some
+        cases without the adviser recognizing that the arrangement created a testimonial or endorsement. Some advisers
         had not updated their written policies; others updated them but did not implement them.
       </p>
       <p>
@@ -133,7 +133,7 @@ export default function Body() {
         You may not compensate a promoter you know, or with reasonable care should know, is an "ineligible person" when
         the testimonial is disseminated. (e)(4) covers disqualifying events in the prior ten years, including state and
         self-regulatory orders. A <a href={FAQ}>15 January 2026 staff FAQ</a> gives no-action relief where the only
-        problem is a self-regulatory organisation order that did not bar or suspend the person, the person is complying
+        problem is a self-regulatory organization order that did not bar or suspend the person, the person is complying
         with it, and each advertisement for ten years discloses the order with a copy or link.
       </p>
 
@@ -141,7 +141,7 @@ export default function Body() {
       <p>
         The adopting release applies "adoption and entanglement" (<a href={FR}>86 FR 13028 and 13029</a>). Letting anyone post on
         your page, without editing, does not by itself make comments yours. But if you take affirmative steps to
-        involve yourself in preparing comments, endorse them, or delete negative ones or prioritise positive ones, they
+        involve yourself in preparing comments, endorse them, or delete negative ones or prioritize positive ones, they
         are attributed to you. Editing only under a neutral, documented policy (profanity, spam, unlawful content) does
         not. A widget that shows your five-star reviews on your website is a selection by you, so treat each review as
         a testimonial or endorsement and disclose client status, compensation and conflicts next to it.

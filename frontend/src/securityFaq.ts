@@ -8,15 +8,15 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Does the service receive, store or have access to customer information (nonpublic personal information about your clients)?',
-    a: 'It is designed not to. There are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. The one place a person is named is the promoters register, for testimonials and endorsements the firm already publishes. Firms should not paste client information into review notes, and Plumb does not need it.',
+    a: 'It holds no client account data: there are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. It can hold some customer information: the promoters register names the people behind testimonials the firm publishes (often clients, by name or initials), and marketing submitted for review, such as a client letter or case study, may mention clients. So list Plumb as a service provider on your Reg S-P vendor inventory. Firms should not paste other client information into review notes; Plumb does not need it.',
   },
   {
     q: 'What data does it store?',
-    a: 'Account email and a password hash; firm profile (name, CRD, website, fiscal year end and the calendar inputs you choose); marketing content you submit for review (text only: uploaded files are read for their text and the file itself is not kept); review decisions and notes; promoters, ratings and vendor registers; calendar items and completion notes; the evidence chain of record-changing events.',
+    a: 'Account email and a password hash; firm profile (name, CRD, website, fiscal year end and the calendar inputs you choose); marketing content you submit for review (text only: uploaded files are read for their text and the file itself is not kept, so keep the original advertisement as it was shown in your own records too); review decisions and notes; promoters, ratings and vendor registers; calendar items and completion notes; the evidence chain of record-changing events.',
   },
   {
     q: 'Where is it hosted, and which subprocessors are used?',
-    a: 'Everything runs in the United States, US East. Application: Vercel. Database: Postgres from Neon. Payments: Stripe (Plumb never sees or stores card numbers). Transactional email such as password resets: Resend. Optional AI-assisted pre-review of marketing text: Anthropic; under Anthropic commercial terms, API inputs are not used to train models. Support mail: Apple iCloud Mail; call requests are also copied to the founder\'s Gmail. The full list, with what each holds, is at plumbcompliance.com/dpa#subprocessors.',
+    a: 'Everything runs in the United States, US East. Application: Vercel. Database: Postgres from Neon. Payments: Stripe (Plumb never sees or stores card numbers). Transactional email such as password resets: Resend. Optional AI pre-review of marketing text (on by default for in-app reviews, switchable off per firm; never used by the free website check) and reading text from uploaded screenshots: Anthropic; under Anthropic commercial terms, API inputs are not used to train models. Support mail: Apple iCloud Mail; call requests are also copied to the founder\'s Gmail. The full list, with what each holds, is at plumbcompliance.com/dpa#subprocessors.',
   },
   {
     q: 'Is data encrypted?',
@@ -36,15 +36,15 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Can records be altered or back-dated?',
-    a: 'Review decisions are immutable once made; a change is a new version linked to the old. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result.',
+    a: 'Review decisions cannot be edited in the app once made; a change is a new version linked to the old. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result. The chain shows a later edit to anyone holding a copy of the latest fingerprint from before the edit, including an edit by Plumb\'s operator, who has database access. That is why the firm should keep its exports: they hold that copy outside Plumb. A daily fingerprint emailed to the firm is planned.',
   },
   {
     q: 'Can we get our data out?',
-    a: 'Yes, at any time and including after cancelling: one ZIP with a printable index, CSVs of every register, the review log with the content reviewed, and the evidence chain with its verification result. Reads and exports are never blocked by billing status.',
+    a: 'Yes, at any time and including after canceling: one ZIP with a printable index, CSVs of every register, the review log with the content reviewed, and the evidence chain with its verification result. Reads and exports are never blocked by billing status.',
   },
   {
     q: 'What happens to data when we leave?',
-    a: 'Your records stay readable and exportable after you cancel. On written request we delete your firm\'s records, after confirming you have a final export. Remember your own retention duties under Rule 204-2 (generally five years) before asking for deletion.',
+    a: 'Your records stay readable and exportable for at least five years after the subscription ends, unless you ask in writing for earlier deletion; we then delete them within 30 days, after confirming you have a final export. If Plumb shuts down in that time, you get at least 90 days\' notice and a full export instead, so keep your own exports too. Check your own retention duties under Rule 204-2 (generally five years) before asking for deletion.',
   },
   {
     q: 'Do you have SOC 2 or similar certification?',

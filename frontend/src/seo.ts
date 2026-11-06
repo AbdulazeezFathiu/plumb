@@ -7,14 +7,13 @@
 import { FAQ } from './components/Sections';
 import { CONTACT_EMAIL } from './contact';
 import { GUIDES, guideBySlug } from './guides';
-import { LEGAL } from './legal';
 import { QUESTIONNAIRE } from './securityFaq';
 import { VENDOR_SECTIONS } from './vendorReview';
 
 export const SITE = {
   name: 'Plumb',
   origin: 'https://plumbcompliance.com',
-  tagline: 'The compliance record for small investment advisers',
+  tagline: 'Marketing review and exam records for small investment advisers',
   description:
     'Plumb keeps the compliance record an examiner asks for, for the one to five person SEC or state registered investment adviser where the owner is also the CCO: a Marketing Rule review log, a tamper-evident evidence chain, promoters and ratings register, compliance calendar, Reg S-P vendor register and an exam binder export.',
   monthlyUsd: 249,
@@ -52,7 +51,6 @@ const organization = {
   image: `${SITE.origin}/og.png`,
   description: SITE.description,
   email: CONTACT_EMAIL,
-  founder: { '@type': 'Person', name: LEGAL.founder, jobTitle: 'Founder', url: `${SITE.origin}/about` },
   foundingDate: '2026-10',
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, availableLanguage: 'en' },
 };
@@ -160,17 +158,17 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Plumb · the compliance record for small investment advisers',
       description:
-        'Compliance record keeping for 1 to 5 person RIAs: Marketing Rule review log, tamper-evident evidence chain, registers, calendar, exam binder. $1,990/yr founding.',
+        'For 1 to 5 person RIAs: check your website, LinkedIn and Instagram posts, client shout-outs and awards before they go out, and keep a dated record you can hand an examiner.',
       path,
       ogType: 'website',
-      jsonLd: graph(software, faqPage(FAQ, '/')),
+      jsonLd: graph(software),
     };
   }
   if (path === '/pricing') {
     return {
       title: 'Pricing · Plumb: $249 a month or $1,990 a year',
       description:
-        'Plumb costs $249 a month, or $1,990 a year prepaid for the first 20 firms until 30 November 2026 (price locked). Everything included, 30 days money back, free website check, or book a 15-minute call.',
+        'Plumb costs $249 a month, or $1,990 a year for the first 20 founding firms until 30 November 2026: price locked, setup with us in week one, an exam-ready binder in 14 days or your money back. 30 days money back on both plans.',
       path,
       ogType: 'website',
       jsonLd: graph(software, faqPage(FAQ, '/pricing'), crumbs([['Plumb', '/'], ['Pricing', '/pricing']])),
@@ -204,7 +202,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Security and data handling · Plumb: vendor due-diligence answers',
       description:
-        'What Plumb stores (no client data), where it is hosted, encryption, access, 72-hour breach notice, backups and how you export and leave. Ready-made answers for your Reg S-P vendor file.',
+        'What Plumb stores (no client account data), where it is hosted, encryption, access, 72-hour breach notice, backups and how you export and leave. Ready-made answers for your Reg S-P vendor file.',
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -219,6 +217,19 @@ export function headFor(pathname: string): Head {
         },
         faqPage(QUESTIONNAIRE, '/security'),
         crumbs([['Plumb', '/'], ['Security', '/security']]),
+      ),
+    };
+  }
+  if (path === '/product') {
+    return {
+      title: 'The product · Plumb: marketing review and exam records for small RIAs',
+      description:
+        'Everything in Plumb: marketing review log for website and social posts, promoters and ratings register, calendar, vendor register, policies starter, annual review, indexed exam binder, consultant seats and an optional AI pre-review.',
+      path,
+      ogType: 'website',
+      jsonLd: graph(
+        software,
+        crumbs([['Plumb', '/'], ['Product', '/product']]),
       ),
     };
   }
@@ -282,10 +293,10 @@ export function headFor(pathname: string): Head {
   });
   if (path === '/about')
     return page(
-      'About Plumb · built by Subomi Olagoke, founder',
-      'Plumb is built by Subomi Olagoke, a software builder who made it for one to five person RIAs after studying the SEC Marketing Rule risk alert and new-registrant exam findings. Talk to the founder directly.',
+      'About Plumb · who runs it and how to reach a person',
+      'Plumb is a product of The Meridian Intelligence, a small software company, built for one to five person RIAs. Records and cited rules, not advice. Book a call or write to a person.',
       'About Plumb',
-      [{ '@type': 'Person', name: LEGAL.founder, jobTitle: 'Founder', worksFor: { '@id': ORG_ID }, email: CONTACT_EMAIL }],
+      [],
     );
   if (path === '/terms')
     return page(
@@ -369,7 +380,7 @@ export function headFor(pathname: string): Head {
 /** Every public, indexable route, in sitemap order. */
 export function publicRoutes(): string[] {
   return [
-    '/', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/call', '/new-ria-checklist', '/guides',
+    '/', '/product', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/call', '/new-ria-checklist', '/guides',
     ...GUIDES.map((g) => `/guides/${g.meta.slug}`), '/terms', '/privacy', '/dpa',
   ];
 }

@@ -28,7 +28,7 @@ export const meta: GuideMeta = {
   faq: [
     {
       q: 'Do I have to disclose a fee if I paid nothing to be considered?',
-      a: 'Only if you paid something in connection with obtaining or using the rating. Fees for logo or reprint licences, a magazine profile, plaques or promotional packages are paid in connection with using it, and the December 2025 risk alert lists such payments among those advisers failed to disclose.',
+      a: 'Only if you paid something in connection with obtaining or using the rating. Fees for logo or reprint licenses, a magazine profile, plaques or promotional packages are paid in connection with using it, and the December 2025 risk alert lists such payments among those advisers failed to disclose.',
     },
     {
       q: 'Can I write "Five Star Wealth Manager 2019 to 2025"?',
@@ -120,7 +120,7 @@ export default function Body() {
         Its published <a href={FSP}>program summary and research methodology</a> (marked "Updated September 2021")
         states that wealth managers "do not pay a fee to be included in the research process or to be named a Five Star
         Wealth Manager," that winners may elect to pay a fee for a photo and profile in the magazine section, and that
-        "for additional fees" it provides tools for publicising the award. It describes nomination by peers and firms
+        "for additional fees" it provides tools for publicizing the award. It describes nomination by peers and firms
         or pre-qualification, a regulatory review, and ten eligibility and evaluation criteria including client
         retention, assets administered and households served. The document predates the rule's 2022 compliance date
         and frames itself against older staff guidance, so treat it as one input to your (c)(1) file, not a substitute.

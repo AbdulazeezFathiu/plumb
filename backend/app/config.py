@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     # Shown in emails as the human contact; must be a monitored mailbox.
     CONTACT_EMAIL: str = "hello@plumbcompliance.com"
     # Who is alerted when someone asks for a call (comma separated). Each request is also stored.
+    # Bearer token for GET /api/admin/funnel (read-only counts). Unset = endpoint off (404).
+    ADMIN_FUNNEL_TOKEN: str = ""
     CALL_ALERT_EMAILS: str = "hello@plumbcompliance.com,solagoke21@gmail.com"
 
     ANTHROPIC_API_KEY: str = ""
@@ -61,6 +63,15 @@ class Settings(BaseSettings):
     # TEST ONLY: comma list of `host` or `host:port` the SSRF guard lets through (e.g.
     # "127.0.0.1:8765" for the e2e fixture site). Ignored when ENV=production.
     NETGUARD_ALLOW_HOSTS: str = ""
+
+    @property
+    def founding_closes_at(self):
+        """The moment founding pricing closes to new firms (end of FOUNDING_CLOSES, US Eastern), or None."""
+        if not self.FOUNDING_CLOSES:
+            return None
+        from datetime import date, datetime, time, timedelta, timezone
+
+        return datetime.combine(date.fromisoformat(self.FOUNDING_CLOSES) + timedelta(days=1), time(5), tzinfo=timezone.utc)
 
     @property
     def founding_open(self) -> bool:

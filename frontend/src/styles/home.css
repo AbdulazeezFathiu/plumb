@@ -1,0 +1,148 @@
+/* Landing and /product: the job links, where-it-fits blocks, AI note, the record section, the
+   sticky phone CTA and the shorter phone layout. Same paper/ink language as site.css. */
+
+.site .hero-note a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ------------------------------------------------------------- job links */
+.job-links {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 56px;
+  border-top: 1px solid var(--hair);
+  border-left: 1px solid var(--hair);
+}
+.job-links a {
+  display: block;
+  padding: 18px 20px 20px;
+  border-right: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--paper);
+  transition: background 0.15s ease;
+}
+.job-links a:hover { background: var(--wash); }
+.job-links b { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.01em; margin-top: 4px; }
+.job-links b::after { content: ' →'; color: var(--faint); }
+.job-links .label,
+.fit .label,
+.ai-note .label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* ------------------------------------------------------------ where it fits */
+.fits { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 1px solid var(--hair); border-left: 1px solid var(--hair); }
+.fit { padding: 22px 22px 24px; border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); background: var(--paper); }
+.fit h3 { font-size: 18px; margin: 6px 0 10px; }
+.site .fit p { font-size: 15px; color: var(--quiet); margin: 0; }
+
+/* ----------------------------------------------------------------- AI note */
+.ai-note { margin-top: 26px; padding: 16px 18px; border: 1px solid var(--hair); background: var(--paper); }
+.site .ai-note p { font-size: 14.5px; color: var(--quiet); margin: 6px 0 0; }
+.ai-note a { color: var(--ink); }
+
+/* ------------------------------------------------------------- the record */
+details.how { margin: 6px 0 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+details.how summary {
+  cursor: pointer;
+  padding: 12px 0;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.site details.how p { font-size: 14.5px; margin: 0 0 14px; }
+details.how code { font-family: var(--mono); font-size: 12.5px; }
+.chainlog .row.broken .h { color: var(--alarm); text-decoration: line-through; }
+.chainlog .row.broken .date { color: var(--ink); }
+.chainlog .foot .bad { color: var(--alarm); }
+.chainlog .foot .bad::before { content: '● '; }
+.site .chain-try { margin: 12px 0 0; max-width: none; }
+.chain-try .button.link { padding-left: 0; }
+.phone-only { display: none; }
+
+.founder.short { margin-top: 36px; }
+.founder.short p { margin: 6px 0 0; }
+
+/* ------------------------------------------------------------ sticky phone CTA */
+.sticky-cta { display: none; }
+
+@media (max-width: 900px) {
+  .fits, .job-links { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 700px) {
+  /* A shorter page on phones: no full-height hero, tighter sections, the chain lives on /demo. */
+  .home .first { min-height: 0; }
+  .home .hero { padding-top: 44px; padding-bottom: 48px; }
+  .home section { padding: 60px 0; }
+  .home section.dark,
+  .home section.grey,
+  .home section.slate { padding-top: 76px; padding-bottom: 76px; }
+  .home .alert-list { margin-top: 32px; gap: 26px; }
+  .home .flow { gap: 24px; }
+  .home .beat p { margin-bottom: 6px; }
+  .home .beat .figure-line { margin-top: 4px; }
+  .home .lede { margin-bottom: 24px !important; }
+  .job-links { margin-top: 32px; }
+  .record-chain { display: none; }
+  .phone-only { display: block; }
+  .fit { padding: 18px 16px 20px; }
+  .trust-item p { font-size: 14px; }
+
+  .sticky-cta {
+    display: flex;
+    gap: 10px;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    background: var(--paper);
+    border-top: 1px solid var(--hair);
+    transform: translateY(110%);
+    transition: transform 0.2s ease;
+  }
+  .sticky-cta.on { transform: translateY(0); }
+  .sticky-cta .button { flex: 1; text-align: center; justify-content: center; }
+  .home .site-footer { padding-bottom: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticky-cta { transition: none; }
+}
+
+/* ---------------------------------------------------- Founding Firm offer (pricing) */
+.founding-offer { margin: 40px 0 0; padding: 22px 22px 18px; border: 1px solid var(--hair); background: var(--paper); color: var(--ink); }
+.founding-offer .ledger li { display: block; font-size: 15px; line-height: 1.55; padding: 10px 0; }
+.founding-offer .ledger li b { font-weight: 600; }
+.site .founding-offer .note { margin: 12px 0 0; }
+.founding-offer a { color: var(--ink); }
+.notice.next-steps { margin-top: 10px; }
+
+/* Contrast on the slate pricing band: small text uses the quieter tone, links the ink tone. */
+.slate .note,
+.slate .eyebrow { color: var(--quiet); }
+.slate .note a,
+.slate .pricing-ask a { color: var(--ink); }
+
+/* Phones: keep the homepage to a handful of screens. The detail stays on desktop, /product and /security. */
+@media (max-width: 700px) {
+  .home .alert-list .beat p:not(.figure-line) { display: none; }
+  .home .fit p { display: none; }
+  .home .fit { padding: 14px 16px; }
+  .home .fit h3 { margin-bottom: 0; }
+  .home .trust-item p { display: none; }
+  .home .trust-item { padding: 14px 16px; }
+  .home .trust-item h3 { margin-bottom: 0; }
+  .home details.how { display: none; }
+  .home .job-links a:nth-child(3) { display: none; }
+  .home #alert .lede { display: none; }
+}
+.slate .button.link { background: none; color: var(--ink); }
+.slate .button.link::before { display: none; }

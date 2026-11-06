@@ -5,6 +5,8 @@ import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DBSession
@@ -18,6 +20,7 @@ from ..mail import send_mail
 from ..models import CallRequest, Firm, FunnelEvent, ReportRequest, Scan
 from ..netguard import UnsafeURLError, check_url
 from ..ratelimit import hit
+from ..rules.report import group_findings, item_counts, read_coverage
 from ..security import ip_hash
 
 log = logging.getLogger("plumb.public")
@@ -59,9 +62,21 @@ def firms_search(q: str = Query("", max_length=100), db: DBSession = Depends(get
 
 class ScanIn(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
+    # What the visitor told us on the form; the SEC roster still wins when it lists the site.
+    registration: Literal["sec", "state", "unsure"] | None = None
 
 
-async def run_scan(scan_id: str) -> None:
+def present(result: dict | None) -> dict | None:
+    """Add the read-only views the report needs: findings grouped by item, and how much was read."""
+    if not isinstance(result, dict):
+        return result
+    out = dict(result)
+    out["items"] = group_findings(out.get("findings"))
+    out["coverage"] = read_coverage(out)
+    return out
+
+
+async def run_scan(scan_id: str, declared: str | None = None) -> None:
     """Execute a public scan and store its result. Never raises."""
     s = get_settings()
     db = SessionLocal()
@@ -75,8 +90,10 @@ async def run_scan(scan_id: str) -> None:
                 timeout=SCAN_TIMEOUT_S,
             )
             if isinstance(result, dict):
-                reg, src = crs.known_registration(db, result, scan.url)
+                reg, src = crs.known_registration(db, result, scan.url, declared)
                 result = crs.apply_registration(result, reg, src)
+                result["registration_declared"] = declared
+                result = crs.annotate_firm_name(db, result, scan.url)
             scan.result = result
             scan.status = "done"
             unread = result.get("error") if isinstance(result, dict) else None
@@ -87,10 +104,10 @@ async def run_scan(scan_id: str) -> None:
                 # would show the firm a clean report for pages nobody read.
                 scan.status, scan.error = "error", f"we could not read that site: {unread}"
             res = result if isinstance(result, dict) else {}
-            fs = res.get("findings") or []
+            items = group_findings(res.get("findings"))
             funnel.record(db, "scan_finished", props={
-                "scan": scan_id, "findings": len(fs), "crs": bool(res.get("form_crs_link")),
-                "high": sum(1 for f in fs if f.get("severity") == "high"),
+                "scan": scan_id, "findings": len(items), "crs": bool(res.get("form_crs_link")),
+                "high": item_counts(items)["high"], "coverage": read_coverage(res)["level"],
             })
         except asyncio.TimeoutError:
             scan.status, scan.error = "error", "the site took too long to respond"
@@ -129,10 +146,11 @@ async def start_scan(body: ScanIn, request: Request, background: BackgroundTasks
     db.add(scan)
     funnel.record(db, "scan_created", props={"scan": scan.id})
     db.commit()
+    declared = body.registration if body.registration in ("sec", "state") else None
     if s.scan_mode == "inline":
-        await run_scan(scan.id)
+        await run_scan(scan.id, declared)
     else:
-        background.add_task(run_scan, scan.id)
+        background.add_task(run_scan, scan.id, declared)
     return {"id": scan.id}
 
 
@@ -150,7 +168,46 @@ def get_scan(scan_id: str, db: DBSession = Depends(get_db)):
         result = crs.apply_registration(result, reg, src)
     return {
         "id": scan.id, "url": scan.url, "status": scan.status, "created_at": iso(scan.created_at),
-        "finished_at": iso(scan.finished_at), "result": result, "error": scan.error,
+        "finished_at": iso(scan.finished_at), "result": present(result), "error": scan.error,
+    }
+
+
+# ------------------------------------------------------------ paste-text check
+
+TEXT_CHECK_MAX = 20_000
+TEXT_CHECK_PER_HOUR = 30
+
+
+class TextCheckIn(BaseModel):
+    text: str = Field(min_length=1, max_length=TEXT_CHECK_MAX)
+    # "social" turns on the client shout-out checks; anything else reads it like website copy
+    channel: Literal["social", "website", "newsletter", "email", "other"] = "social"
+
+
+@router.post("/scan/text")
+def check_text(body: TextCheckIn, request: Request, db: DBSession = Depends(get_db)):
+    """The free check on pasted copy (a LinkedIn or Instagram caption, a page the crawler could not
+    read). Same deterministic rules as the website check, never the language model, nothing stored
+    except a rate-limit tick and a funnel count."""
+    text = body.text.strip()
+    if len(text) < 20:
+        raise HTTPException(422, "paste at least a sentence or two of the post or page")
+    who = ip_hash(client_ip(request))
+    if not hit(db, "scan-text", who, TEXT_CHECK_PER_HOUR, timedelta(hours=1)):
+        raise HTTPException(429, f"limit of {TEXT_CHECK_PER_HOUR} text checks an hour reached, try again later")
+    channel = "paste" if body.channel == "social" else body.channel
+    try:
+        findings = review_adapter.review_text(text, channel, {"location": "pasted text"}, use_llm=False)
+    except review_adapter.ReviewEngineUnavailable:
+        raise HTTPException(503, "the checker is unavailable, try again shortly")
+    # site-level findings (Form CRS link, ADV link) cannot apply to a single pasted post
+    findings = [f for f in findings if f.get("rule_id") not in ("RD-1", "RD-2")]
+    items = group_findings(findings)
+    funnel.record(db, "text_checked", props={"channel": body.channel, "findings": len(items), "chars": len(text)})
+    db.commit()
+    return {
+        "channel": body.channel, "chars": len(text), "checked_at": iso(utcnow()),
+        "findings": findings, "items": items, "counts": item_counts(items),
     }
 
 
@@ -176,8 +233,11 @@ def email_report(scan_id: str, body: ReportEmailIn, request: Request, db: DBSess
     link = f"{s.APP_BASE_URL.rstrip('/')}/r/{scan.id}"
     host = scan.url.split("://", 1)[-1].rstrip("/")
     result = scan.result or {}
-    n = sum(1 for f in (result.get("findings") or []) if f.get("severity") in ("high", "medium"))
-    summary = (f"{n} item{'s' if n != 1 else ''} worth a look" if n else "no issues found by these checks")
+    n = sum(1 for it in group_findings(result.get("findings")) if it["severity"] in ("high", "medium"))
+    limited = read_coverage(result)["level"] != "ok"
+    summary = (f"{n} item{'s' if n != 1 else ''} worth a look" if n
+               else "we could not read enough of the site to judge it" if limited
+               else "no issues found by these checks")
     text = "\n".join([
         f"Here is the link to the Plumb website check for {host} ({summary}):",
         "",
@@ -190,7 +250,8 @@ def email_report(scan_id: str, body: ReportEmailIn, request: Request, db: DBSess
         "",
         f"If you have a question about a finding, write to {s.CONTACT_EMAIL}. Anything about an account or a refund is handled by a person.",
         "",
-        "Plumb, compliance record-keeping for small investment advisers",
+        "The Plumb team",
+        "Plumb, a product of The Meridian Intelligence: marketing review and exam records for small investment advisers",
         "",
         "You are getting this one message because someone asked for this report to be sent to this address",
         "on plumbcompliance.com. You are not on a mailing list.",

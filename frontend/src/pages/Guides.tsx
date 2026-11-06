@@ -83,7 +83,7 @@ export function GuidePage() {
                 · Updated <time dateTime={meta.updated}>{longDate(meta.updated)}</time>
               </>
             )}{' '}
-            · By the Plumb team
+            · By Plumb
           </p>
           <div className="answer">
             <span className="eyebrow">Short answer</span>

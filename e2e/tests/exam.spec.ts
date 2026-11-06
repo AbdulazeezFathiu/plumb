@@ -101,7 +101,7 @@ test('annual review: facts from the record, an issue noted, signed into a report
   const privacy = page.locator('li.check-item', { hasText: 'Privacy and Reg S-P' });
   await privacy.getByRole('radio', { name: 'Issue found' }).click();
   await privacy.getByPlaceholder(/What did you find/).fill('Wealthbox 72-hour notice evidence missing; attestation requested.');
-  await page.getByLabel('Summary of the review').fill('First review since registration. The programme works apart from one vendor gap.');
+  await page.getByLabel('Summary of the review').fill('First review since registration. The program works apart from one vendor gap.');
   await page.getByLabel('Actions and recommendations').fill('Get the Wealthbox attestation by 31 December.');
   await expect(page.locator('.progress-line')).toContainText(`${n} of ${n} areas answered · 1 with an issue`);
   await expect(page.locator('.progress-line')).toContainText('Saved');

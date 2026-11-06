@@ -9,9 +9,9 @@ export const VENDOR_SUMMARY: [string, string][] = [
   ['Vendor', `${LEGAL.entity} (plumbcompliance.com)`],
   ['Legal status', LEGAL.entityNote ?? LEGAL.entity],
   ['Address', LEGAL.address ?? 'None published yet. Correspondence by email.'],
-  ['Contact', `${LEGAL.founder}, founder · ${LEGAL.email}`],
+  ['Contact', `The Meridian Intelligence · ${LEGAL.email} (a named accountable person is available on request)`],
   ['Service', 'Compliance record-keeping software for small investment advisers (software as a service)'],
-  ['Customer information held', 'None by design (see section B)'],
+  ['Customer information held', 'No client account data; may name people behind published testimonials (see section B)'],
   ['Data location', 'United States, US East (Vercel iad1 and Neon on AWS us-east-1)'],
   ['Breach notice to the firm', 'Within 72 hours of becoming aware, as a contractual term (DPA section 5)'],
   ['Certifications', 'None. No SOC 2 report, no ISO 27001 certificate'],
@@ -51,11 +51,11 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     items: [
       {
         q: 'Does the vendor receive, store or have access to customer information (nonpublic personal information about the firm\'s clients)?',
-        a: 'It is designed not to. There are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. The one place a person is named is the promoters register, for testimonials and endorsements the firm already publishes. The DPA\'s commitments still cover anything a user enters, so the firm can treat Plumb as a service provider either way.',
+        a: 'No client account data: there are no fields for account numbers, Social Security numbers, holdings, balances, client lists or trading data, and Plumb does not connect to custodians, CRMs or email. Some customer information can be present: the promoters register names the people behind testimonials the firm publishes (often clients, by name or initials), and marketing submitted for review may mention clients. List Plumb as a service provider on the firm\'s Reg S-P inventory; the DPA\'s commitments cover everything a user enters.',
       },
       {
         q: 'What data is stored?',
-        a: 'Users\' email addresses and password hashes; the firm profile (name, CRD, website, fiscal year end, calendar settings); marketing text submitted for review (uploaded files are read for their text and the file is not kept); review decisions and notes; promoters, ratings and vendor registers; calendar items and completion notes; and the evidence chain of record-changing events.',
+        a: 'Users\' email addresses and password hashes; the firm profile (name, CRD, website, fiscal year end, calendar settings); marketing text submitted for review (uploaded files are read for their text and the file is not kept, so the firm should keep the original advertisement as shown in its own records); review decisions and notes; promoters, ratings and vendor registers; calendar items and completion notes; and the evidence chain of record-changing events.',
       },
       {
         q: 'Where is data stored and processed?',
@@ -85,11 +85,11 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'Can records be altered or back-dated?',
-        a: 'Review decisions are immutable once made; a change is a new version linked to the old one. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result.',
+        a: 'Review decisions cannot be edited in the app once made; a change is a new version linked to the old one. Every record-changing event is appended to a per-firm hash chain (each entry carries the SHA-256 of the one before), and the exam binder export re-verifies the whole chain and prints the result. The chain shows a later edit to anyone who holds a copy of the latest fingerprint from before it, including an edit by Plumb\'s operator, who has database access; on its own it proves internal consistency. The firm\'s exports keep that copy outside Plumb, and a daily fingerprint emailed to the firm is planned.',
       },
       {
         q: 'Is client data used to train AI models?',
-        a: 'No. Plumb holds no client data by design, and firm content is not used to train models. The optional AI pre-review of marketing text uses Anthropic\'s API under commercial terms, under which API inputs are not used to train models.',
+        a: 'No. Plumb holds no client account data by design, and firm content is not used to train models. The optional AI pre-review of marketing text (on by default for in-app reviews, switchable off in the firm settings, never used by the free website check) and the reading of uploaded screenshots use Anthropic\'s API under commercial terms, under which API inputs are not used to train models.',
       },
       {
         q: 'Do you hold SOC 2, ISO 27001 or similar?',
@@ -117,7 +117,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     items: [
       {
         q: 'Will the vendor notify the firm of a breach, and how fast?',
-        a: 'Yes. Plumb notifies the account owner by email as soon as possible and no later than 72 hours after becoming aware of unauthorised access to firm data, with what is known, and follows up as more is learned. This is a contractual term in the DPA (section 5), so it can stand as the written evidence of 72-hour notice in the firm\'s Reg S-P service provider records.',
+        a: 'Yes. Plumb notifies the account owner by email as soon as possible and no later than 72 hours after becoming aware of unauthorized access to firm data, with what is known, and follows up as more is learned. This is a contractual term in the DPA (section 5), so it can stand as the written evidence of 72-hour notice in the firm\'s Reg S-P service provider records.',
       },
       {
         q: 'Will the vendor help with the firm\'s own notice to customers?',
@@ -135,7 +135,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     items: [
       {
         q: 'How is data backed up?',
-        a: 'The database provider (Neon) keeps a point-in-time restore history, which on Plumb\'s current database plan covers a short window. Plumb does not yet keep a separate offsite backup. The firm\'s own protection is the full export: it can be downloaded at any time and kept in the firm\'s records, and we recommend doing so each quarter.',
+        a: 'The database provider (Neon) keeps a point-in-time restore history, which on Plumb\'s current database plan covers a short window. Plumb does not yet keep a separate offsite backup. The firm\'s own protection is the full export: it can be downloaded at any time and kept in the firm\'s records, and we recommend doing so each quarter. Treat that export as the firm\'s separate duplicate copy for Rule 204-2(g): it is the firm\'s control, not Plumb\'s.',
       },
       {
         q: 'Can we get all our data out?',
@@ -147,7 +147,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'What happens to our data when we leave?',
-        a: 'Records stay readable and exportable for at least five years after the subscription ends, to match the usual Rule 204-2 retention period, unless the firm asks for earlier deletion. On written request Plumb deletes them within 30 days, after confirming the firm has a final export, and confirms the deletion in writing (DPA section 9).',
+        a: 'Records stay readable and exportable for at least five years after the subscription ends, to match the usual Rule 204-2 retention period, unless the firm asks in writing for earlier deletion. Plumb then deletes them within 30 days, after confirming the firm has a final export, and confirms the deletion in writing (DPA section 9). If Plumb shuts down within that time, the continuity terms apply instead (DPA section 10), which is why the firm should keep its own exports.',
       },
     ],
   },
@@ -157,7 +157,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     items: [
       {
         q: 'Does the service depend on a key person?',
-        a: 'Yes. Plumb is operated by its founder alone today. The protections that do not depend on that person: the self-serve full export at any time, open export formats, and a published evidence chain method that can be checked without Plumb. Keeping a recent export in your own records closes most of the gap.',
+        a: 'Yes. Plumb is a small company with one founder, who operates it today. The protections that do not depend on that person: the self-serve full export at any time, open export formats, and a published evidence chain method that can be checked without Plumb. Keeping a recent export in your own records closes most of the gap.',
       },
       {
         q: 'What happens if the vendor shuts down or is sold?',
@@ -175,7 +175,7 @@ export const VENDOR_SECTIONS: VendorSection[] = [
       },
       {
         q: 'Who do we contact about security, incidents or this questionnaire?',
-        a: `${LEGAL.founder}, founder, at ${LEGAL.email}. Incident reports, refund requests and anything about an account are handled by a person. If your own questionnaire asks something not covered here, send it and we will fill it in.`,
+        a: `The Meridian Intelligence, at ${LEGAL.email}. A named accountable founder is available on request for your vendor file, under NDA if needed. Incident reports, refund requests and anything about an account are handled by a person. If your own questionnaire asks something not covered here, send it and we will fill it in.`,
       },
     ],
   },

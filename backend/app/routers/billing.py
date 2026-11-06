@@ -2,7 +2,7 @@
 never into the compliance evidence chain."""
 import json
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 import stripe
@@ -69,6 +69,92 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(current_ctx), db: DBSession = 
     funnel.record(db, "checkout_created", firm_id=firm.id, props={"plan": body.plan})
     db.commit()
     return {"url": session["url"]}
+
+
+# --- monthly -> founding upgrade ------------------------------------------------------------
+
+UPGRADE_WINDOW_DAYS = 60
+
+
+def monthly_started_at(db: DBSession, firm: Firm) -> datetime | None:
+    """When the firm's monthly plan was first paid (the first completed monthly checkout)."""
+    rows = db.execute(
+        select(BillingEvent).where(BillingEvent.firm_id == firm.id, BillingEvent.type == "checkout.session.completed")
+        .order_by(BillingEvent.created_at)
+    ).scalars().all()
+    for r in rows:
+        if (r.detail or {}).get("plan") == "monthly":
+            t = r.created_at
+            return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+    return None
+
+
+def upgrade_eligibility(db: DBSession, firm: Firm, now: datetime | None = None) -> dict:
+    """A monthly subscriber may move to founding annual within 60 days of starting monthly, even
+    after founding pricing has closed to new firms, provided the monthly plan started before it
+    closed and a founding place is still free."""
+    s = get_settings()
+    now = now or datetime.now(timezone.utc)
+    out: dict = {"eligible": False, "reason": None, "deadline": None}
+    if firm.plan != "monthly" or firm.plan_status not in ("active", "trialing"):
+        out["reason"] = "only an active monthly plan can be upgraded"
+        return out
+    if not firm.stripe_subscription_id:
+        out["reason"] = "no subscription on file"
+        return out
+    started = monthly_started_at(db, firm)
+    if started is None:
+        out["reason"] = "no record of when the monthly plan started"
+        return out
+    deadline = started + timedelta(days=UPGRADE_WINDOW_DAYS)
+    out["deadline"] = deadline.isoformat()
+    closes = s.founding_closes_at
+    if closes is not None and started >= closes:
+        out["reason"] = "the monthly plan started after founding pricing closed"
+        return out
+    if now > deadline:
+        out["reason"] = f"the {UPGRADE_WINDOW_DAYS}-day upgrade window has passed"
+        return out
+    if founding_taken(db) >= s.FOUNDING_SEATS_LIMIT:
+        out["reason"] = "founding places are taken"
+        return out
+    out["eligible"] = True
+    return out
+
+
+@router.get("/billing/upgrade-founding")
+def upgrade_status(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
+    return upgrade_eligibility(db, ctx.firm)
+
+
+@router.post("/billing/upgrade-founding")
+def upgrade_founding(ctx: Ctx = Depends(current_ctx), db: DBSession = Depends(get_db)):
+    """Switch the monthly subscription to the founding annual price. Stripe charges the year now,
+    less a credit for the unused part of the current month (proration), and the webhook moves the
+    firm to plan "founding"."""
+    s = _require_stripe()
+    if ctx.role != "owner":
+        raise HTTPException(403, "only the account owner can change the plan")
+    firm = ctx.firm
+    el = upgrade_eligibility(db, firm)
+    if not el["eligible"]:
+        raise HTTPException(409, el["reason"] or "not eligible")
+    try:
+        sub = stripe.Subscription.retrieve(firm.stripe_subscription_id, api_key=s.STRIPE_SECRET_KEY)
+        item = sub["items"]["data"][0]
+        stripe.Subscription.modify(
+            firm.stripe_subscription_id, api_key=s.STRIPE_SECRET_KEY,
+            items=[{"id": item["id"], "price": s.STRIPE_PRICE_FOUNDING}],
+            proration_behavior="always_invoice",
+            metadata={"firm_id": str(firm.id), "plan": "founding", "upgraded_from": "monthly"},
+        )
+    except stripe.StripeError as e:
+        log.error("founding upgrade failed: %s", e)
+        raise HTTPException(502, "could not change the plan, please try again")
+    db.add(BillingEvent(firm_id=firm.id, type="upgrade.founding", detail={"by": ctx.user.email, "deadline": el["deadline"]}))
+    funnel.record(db, "checkout_created", firm_id=firm.id, props={"plan": "founding", "from": "upgrade"})
+    db.commit()
+    return {"ok": True}
 
 
 @router.post("/billing/portal")

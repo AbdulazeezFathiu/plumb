@@ -163,7 +163,7 @@ def forgot(body: ForgotIn, request: Request, db: DBSession = Depends(get_db)):
         send_mail(user.email, "Reset your Plumb password",
                   f"Someone asked to reset the password for {user.email} on Plumb.\n\n"
                   f"Use this link within one hour:\n{link}\n\n"
-                  "If this was not you, ignore this email; your password is unchanged.")
+                  "If this was not you, ignore this email; your password is unchanged.\n\nThe Plumb team")
     return {"ok": True}
 
 

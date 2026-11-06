@@ -367,7 +367,7 @@ def generate_manual(firm_name: str, answers: dict, as_of: date) -> str:
         w("- Best execution: the CCO reviews the custodian and broker arrangements at least annually for "
           "execution quality, costs and services, and documents the conclusion.")
         w("- Aggregation and allocation: orders for several clients are allocated fairly, at the average "
-          "price, under a pre-set allocation; no client is favoured.")
+          "price, under a pre-set allocation; no client is favored.")
         w("- Trade errors: errors are corrected so that the client is made whole at the firm's expense; each "
           "error is logged with its cause and fix.")
         w("- Principal and cross trades: the firm does not trade as principal with clients. Any exception "

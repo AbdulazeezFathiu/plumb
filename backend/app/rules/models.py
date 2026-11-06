@@ -42,6 +42,9 @@ class ScanResult:
     llm_used: bool = False
     # What the site's own text says about registration: "sec", "state" or None (unclear).
     registration_hint: str | None = None
+    # How much the check could actually read (so a near-empty read is never shown as a clean report):
+    text_chars: int = 0  # readable characters across all pages read
+    js_rendered: bool = False  # the homepage looks like a JavaScript-built page with little server-side text
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

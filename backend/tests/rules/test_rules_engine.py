@@ -20,6 +20,8 @@ FX = Path(__file__).parent / "fixtures"
 SPEC_IDS = {
     "GP-1", "GP-2", "GP-3", "GP-4", "TE-1", "TE-2", "TE-3", "TE-4", "TE-5",
     "TR-1", "TR-2", "TR-3", "TR-4", "PF-1", "PF-2", "PF-3", "PF-4", "PF-5", "RD-1", "RD-2",
+    # added after the Nov 2026 user tests: media "as seen in" claims, projected returns
+    "GP-5", "PF-6",
 }
 
 
@@ -256,7 +258,7 @@ def test_location_defaults_to_paragraph():
     "The SEC has not approved or endorsed this firm.",
     "Registration with the SEC does not imply that the SEC has endorsed or approved our qualifications.",
     "Smith Capital Management, RIA is a fee-only firm.",
-    "As featured in Forbes, Barron's and The Wall Street Journal.",
+    "As featured in Forbes, Barron's and The Wall Street Journal. Paid placement.",
     "We do not use testimonials or client reviews on this website.",
     "Historically, the S&P 500 has returned about 10% per year.",
     "Our advisory fee is 1% of assets under management.",

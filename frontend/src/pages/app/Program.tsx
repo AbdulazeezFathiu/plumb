@@ -1,4 +1,4 @@
-/* The compliance programme: written policies and procedures, the annual review, the Form CRS
+/* The compliance program: written policies and procedures, the annual review, the Form CRS
    delivery log and team seats. Everything here lands in the exam binder. */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';

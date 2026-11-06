@@ -14,22 +14,29 @@ export const LEGAL = {
   entity: 'Plumb, a product of The Meridian Intelligence',
   /** Shown under the entity name. Set to null once incorporated. */
   entityNote:
-    'Plumb is a product of The Meridian Intelligence and is run by its founder, Subomi Olagoke. At checkout the seller shows as The Meridian Intelligence, and card statements show PLUMBCOMPLIANCE.COM. If Plumb is later moved into its own US company, that company takes over these terms and every customer is told by email; nothing in your plan or your records changes.' as
+    'Plumb is a product of The Meridian Intelligence, a small software company. At checkout the seller shows as The Meridian Intelligence, and card statements show PLUMBCOMPLIANCE.COM. If Plumb later moves into a separate company, that company takes over these terms and every customer is told by email; nothing in your plan or your records changes.' as
       string | null,
   /** Registered or mailing address. PLACEHOLDER: null until there is a real one. */
   address: null as string | null,
   /** PLACEHOLDER: confirm with counsel at incorporation. */
   governingLaw: 'the State of Delaware, United States',
-  founder: 'Subomi Olagoke',
   email: CONTACT_EMAIL,
   /** Effective date of the current Terms, Privacy Policy and DPA (YYYY-MM-DD). */
   effective: '2026-11-06',
   effectiveLong: '6 November 2026',
 };
 
-/** The founder's own short story, on /about and the landing page. Keep it true: no invented credentials. */
-export const FOUNDER_STORY =
-  'I am a software builder. I built Plumb for the one to five person registered investment adviser after reading the SEC Division of Examinations risk alert on the Marketing Rule (16 December 2025) and what examiners keep finding at newly registered advisers. Most of the findings are not about bad intent. They are about missing records: the review nobody wrote down, the testimonial with no disclosure, the vendor with no note of due diligence. Large firms have compliance teams and expensive systems for this. The owner who is also the CCO has a spreadsheet and a calendar reminder. Plumb is meant to be the record that person can hand an examiner, kept straight, with any later edit showing. I am an engineer, not a lawyer or a compliance consultant, so Plumb keeps records and cites the rules; it does not give advice, and your CCO makes every decision.';
+/** The company line on /about. Company only, by the owner's choice: no personal names anywhere public.
+    Keep it true: no invented staff, credentials or history. */
+export const ABOUT_TEXT =
+  'Plumb is a product of The Meridian Intelligence, a small software company building record-keeping tools for small investment advisers. We are engineers, not lawyers or compliance consultants: Plumb keeps records and cites the rules, and your CCO makes every decision.';
+
+/** For careful buyers: the accountable person is named privately, not on the site. */
+export const ACCOUNTABLE_LINE =
+  'A named, accountable founder is available to customers on request for vendor due diligence, under NDA if you need one.';
+
+/** The short company line used on the landing page. */
+export const COMPANY_LINE = 'Plumb is a product of The Meridian Intelligence, a small software company.';
 
 /** One line naming the contracting party, for footers and page heads. */
 export function partyLine(): string {

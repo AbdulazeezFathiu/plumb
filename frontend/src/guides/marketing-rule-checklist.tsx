@@ -137,7 +137,7 @@ export default function Body() {
           <tr>
             <td>(c)(1)</td>
             <td>
-              Reasonable basis to believe any rating survey makes favourable and unfavourable answers equally easy and
+              Reasonable basis to believe any rating survey makes favorable and unfavorable answers equally easy and
               is not designed to produce a predetermined result.
             </td>
           </tr>
@@ -257,7 +257,7 @@ export default function Body() {
 
       <h2>How should a small firm run this?</h2>
       <p>
-        The 2024 alert criticised policies that were only general descriptions, did not cover websites and social
+        The 2024 alert criticized policies that were only general descriptions, did not cover websites and social
         media, or were not implemented. A workable routine for a one-to-five person firm: pre-review every new ad
         against the table, record the decision and the exact version approved, keep substantiation with it, and
         review the whole set quarterly. Plumb's marketing review log stores each decision with a hash of the content

@@ -103,7 +103,7 @@ export default function Body() {
         Brochure, or a summary of material changes with an offer of the brochure, to each client: 30 April,
         under <a href="https://www.ecfr.gov/current/title-17/chapter-II/part-275/section-275.204-3">Rule 204-3(b)(2)</a>.
         Code of ethics transaction reports: 30 January, 30 April, 30 July and 30 October. Dates published
-        annually by someone else, mainly FINRA's IARD renewal programme, change each year and must be
+        annually by someone else, mainly FINRA's IARD renewal program, change each year and must be
         checked. This page is general information, not legal advice.
       </p>
 
@@ -125,7 +125,7 @@ export default function Body() {
         <li>
           <strong>Regulation S-P.</strong> The 2024 amendments (
           <a href="https://www.sec.gov/files/rules/final/2024/34-100155.pdf">Release 34-100155</a>) applied to
-          smaller entities from 3 June 2026, so a new registrant needs an incident response programme and
+          smaller entities from 3 June 2026, so a new registrant needs an incident response program and
           service provider oversight from day one. See{' '}
           <Link to="/guides/reg-s-p-vendor-oversight">Reg S-P vendor oversight</Link>.
         </li>

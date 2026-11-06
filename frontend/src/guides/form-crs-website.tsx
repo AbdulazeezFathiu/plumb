@@ -31,7 +31,7 @@ export const meta: GuideMeta = {
   faq: [
     {
       q: 'Is a link to my filing on adviserinfo.sec.gov enough?',
-      a: 'The rule asks you to post the current Form CRS prominently on your own public website. A clearly labelled link on your site that opens the current document is the common approach. Relying only on a general link to your IAPD profile makes the summary harder to find, which works against the easily accessible standard.',
+      a: 'The rule asks you to post the current Form CRS prominently on your own public website. A clearly labeled link on your site that opens the current document is the common approach. Relying only on a general link to your IAPD profile makes the summary harder to find, which works against the easily accessible standard.',
     },
     {
       q: 'Do I need Form CRS if all my clients are businesses or institutions?',

@@ -208,3 +208,75 @@ def test_late_incomplete_subscription_event_does_not_lock_out_paid_firm(client, 
         post_event("customer.subscription.created", {**sub, "id": "sub_new", "customer": "cus_new", "status": "incomplete",
                                                      "metadata": {"firm_id": str(me3["firm"]["id"]), "plan": "monthly"}})
         assert other.get("/api/auth/me").json()["plan_status"] == "incomplete"
+
+
+# --- monthly -> founding upgrade (start monthly, keep founding pricing within 60 days) ------
+
+def _monthly_firm(client):
+    me = signup(client)
+    fid = me["firm"]["id"]
+    post_event("checkout.session.completed", {
+        "object": "checkout.session", "id": f"cs_{fid}", "client_reference_id": str(fid), "customer": f"cus_{fid}",
+        "subscription": f"sub_{fid}", "payment_status": "paid", "metadata": {"firm_id": str(fid), "plan": "monthly"}})
+    return fid
+
+
+def test_upgrade_to_founding_within_window(client, stripe_on, monkeypatch):
+    fid = _monthly_firm(client)
+    st = client.get("/api/billing/upgrade-founding").json()
+    assert st["eligible"] is True and st["deadline"]
+    calls = {}
+    monkeypatch.setattr(stripe.Subscription, "retrieve", lambda sid, **kw: {"items": {"data": [{"id": "si_1"}]}})
+
+    def fake_modify(sid, **kw):
+        calls.update(sid=sid, **kw)
+        return {"id": sid}
+
+    monkeypatch.setattr(stripe.Subscription, "modify", fake_modify)
+    r = client.post("/api/billing/upgrade-founding")
+    assert r.status_code == 200, r.text
+    assert calls["sid"] == f"sub_{fid}" and calls["items"] == [{"id": "si_1", "price": "price_founding"}]
+    assert calls["proration_behavior"] == "always_invoice"
+    # Stripe then reports the new price and the firm becomes founding.
+    post_event("customer.subscription.updated", {
+        "object": "subscription", "id": f"sub_{fid}", "customer": f"cus_{fid}", "status": "active", "metadata": {},
+        "items": {"data": [{"price": {"id": "price_founding"}, "current_period_end": int(time.time()) + 365 * 86400}]}})
+    assert client.get("/api/auth/me").json()["plan"] == "founding"
+
+
+def test_upgrade_allowed_after_close_if_monthly_started_before(client, stripe_on, settings_env, db):
+    from datetime import datetime, timedelta, timezone
+    from app.routers.billing import upgrade_eligibility
+
+    s = settings_env(FOUNDING_CLOSES="2026-11-30")
+    closes = s.founding_closes_at
+    fid = _monthly_firm(client)
+    ev = db.execute(select(BillingEvent).where(BillingEvent.firm_id == fid,
+                                               BillingEvent.type == "checkout.session.completed")).scalars().first()
+    ev.created_at = closes - timedelta(days=10)
+    db.commit()
+    firm = db.get(Firm, fid)
+    db.refresh(firm)
+    assert upgrade_eligibility(db, firm, now=closes + timedelta(days=5))["eligible"] is True
+    # ... but not after the 60 days
+    late = upgrade_eligibility(db, firm, now=closes + timedelta(days=51))
+    assert late["eligible"] is False and "60-day" in late["reason"]
+    # Starting monthly after the close does not qualify
+    ev.created_at = closes + timedelta(days=1)
+    db.commit()
+    assert upgrade_eligibility(db, firm, now=closes + timedelta(days=2))["eligible"] is False
+    # New founding checkouts stay closed after the deadline
+    assert not settings_env(FOUNDING_CLOSES="2020-01-31").founding_open
+
+
+def test_upgrade_refused_without_monthly_plan(client, stripe_on):
+    signup(client)
+    assert client.get("/api/billing/upgrade-founding").json()["eligible"] is False
+    assert client.post("/api/billing/upgrade-founding").status_code == 409
+
+
+def test_upgrade_refused_when_places_taken(client, stripe_on, settings_env):
+    _monthly_firm(client)
+    settings_env(FOUNDING_SEATS_LIMIT=0)
+    st = client.get("/api/billing/upgrade-founding").json()
+    assert st["eligible"] is False and "taken" in st["reason"]

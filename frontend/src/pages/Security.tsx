@@ -65,7 +65,7 @@ export default function Security() {
                   Card numbers <b>never seen, Stripe handles payment</b>
                 </li>
                 <li>
-                  Export <b>any time, including after cancelling</b>
+                  Export <b>any time, including after canceling</b>
                 </li>
                 <li>
                   Breach notice <b>within 72 hours of becoming aware</b>

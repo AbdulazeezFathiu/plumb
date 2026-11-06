@@ -39,7 +39,7 @@ export const meta: GuideMeta = {
     },
     {
       q: 'Can I keep everything in cloud storage?',
-      a: 'Yes, if you meet Rule 204-2(g): records indexed for easy retrieval, a separate duplicate copy, procedures that protect them from loss, alteration or destruction, access limited to authorised people, and the ability to give examiners a true copy promptly.',
+      a: 'Yes, if you meet Rule 204-2(g): records indexed for easy retrieval, a separate duplicate copy, procedures that protect them from loss, alteration or destruction, access limited to authorized people, and the ability to give examiners a true copy promptly.',
     },
   ],
   related: ['marketing-rule-checklist', 'testimonials-endorsements-risk-alert-2025', 'form-crs-website'],
@@ -164,7 +164,7 @@ export default function Body() {
         Yes, under Rule 204-2(g), provided you: arrange and index records so any one can be found and retrieved;
         promptly give examiners a legible, true and complete copy, a printout, and the means to view and print;
         keep a separate duplicate copy for the full retention period; and maintain procedures that safeguard the
-        records from loss, alteration or destruction and limit access to authorised people. A shared drive with
+        records from loss, alteration or destruction and limit access to authorized people. A shared drive with
         no backup and no index usually fails the duplicate and retrieval conditions.
       </p>
 

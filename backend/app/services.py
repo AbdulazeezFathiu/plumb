@@ -26,6 +26,7 @@ def firm_to_dict(f: Firm) -> dict:
         "has_retail_clients": f.has_retail_clients, "files_13f": f.files_13f,
         "has_private_funds": f.has_private_funds, "has_custody": f.has_custody, "iar_ce_state": f.iar_ce_state,
         "private_fund_aum_150m": bool(f.private_fund_aum_150m), "sole_access_person": bool(f.sole_access_person),
+        "ai_prereview": f.ai_prereview is not False,
         "profile_updated_at": iso(f.profile_updated_at),
         "annual_review_date": f.annual_review_date.isoformat() if f.annual_review_date else None,
         "custody_exam_date": f.custody_exam_date.isoformat() if f.custody_exam_date else None,

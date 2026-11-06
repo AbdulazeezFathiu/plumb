@@ -118,7 +118,7 @@ _RULES: list[Rule] = [
         "your testimonials. The risk alert cites firms that imported client reviews without the "
         "client/non-client disclosure, and firms that gave gift cards for reviews.",
         "Next to the review feed, disclose whether reviewers are current clients, whether anything "
-        "was given for reviews, and any conflicts; do not hand-pick only favourable reviews.",
+        "was given for reviews, and any conflicts; do not hand-pick only favorable reviews.",
         "Testimonials and endorsements",
     ),
     # ---- Third-party ratings, Rule 206(4)-1(c) ----
@@ -145,15 +145,15 @@ _RULES: list[Rule] = [
         f"{MR}(c)(2)(ii); {RA_2025}",
         "The advertisement must clearly identify the third party that created and tabulated the "
         "rating. The risk alert cites award logos that did not identify the provider.",
-        "Name the organisation that created the rating next to the award, in text and not only in a logo.",
+        "Name the organization that created the rating next to the award, in text and not only in a logo.",
         "Third-party ratings",
     ),
     Rule(
         "TR-4", "high", "Award or rating with no statement about fees paid",
         f"{MR}(c)(2)(iii); {RA_2025}",
         "If the firm paid anything in connection with obtaining or using a rating (nomination or "
-        "application fees, logo or reprint licences, advertising or profile upgrades), that must be "
-        "disclosed clearly and prominently. Many award programmes charge for using the logo.",
+        "application fees, logo or reprint licenses, advertising or profile upgrades), that must be "
+        "disclosed clearly and prominently. Many award programs charge for using the logo.",
         "State next to the award whether a fee was paid to be considered for it or to use or "
         "promote it, for example \"A fee was paid to use this award in marketing.\" Also keep your "
         "due diligence on how the rating's survey was designed.",
@@ -208,6 +208,30 @@ _RULES: list[Rule] = [
         "Remove any wording that links the SEC to your performance figures.",
         "Performance",
     ),
+    Rule(
+        "PF-6", "medium", "Projected or assumed returns: check whether this is hypothetical performance",
+        f"{MR}(d)(6), (e)(8); Adopting Release IA-5653 s.II.E.7",
+        "The rule's definition of hypothetical performance covers projected returns of a portfolio, so a "
+        "case study or illustration that projects an outcome or assumes a rate of return may fall under "
+        "it. Whether it does depends on how it is presented; an examiner will want to see that someone "
+        "reviewed it.",
+        "Have the CCO decide whether this is hypothetical performance. If it is, keep it off public pages "
+        "or meet the (d)(6) conditions. If it is a generic planning illustration, label it clearly as "
+        "hypothetical, state the assumptions, and say that actual results will differ.",
+        "Performance",
+    ),
+    # ---- Media mentions ----
+    Rule(
+        "GP-5", "medium", "\"As seen in\" media claim to substantiate",
+        f"{MR}(a)(1)-(3); {RA_2024}",
+        "An \"As seen in\" or \"Featured in\" line with media names or logos implies independent "
+        "recognition. The April 2024 risk alert cites \"seen on\" claims where the appearance was in fact "
+        "a paid advertisement or placement. A media mention is not a third-party rating, but it is still "
+        "a statement the firm must be able to substantiate.",
+        "Keep a copy of each article or appearance in your file. If any placement was paid or sponsored, "
+        "say so next to the logo or remove it, and drop outlets you cannot document.",
+        "General prohibitions",
+    ),
     # ---- Retail disclosures ----
     Rule(
         "RD-1", "medium", "No Form CRS link found on the website",
@@ -215,7 +239,7 @@ _RULES: list[Rule] = [
         "An SEC-registered adviser with retail investors must post its current Form CRS "
         "(client relationship summary) prominently on its public website, in a location and format "
         "easily accessible to retail investors. We did not find a link to it on the pages we checked.",
-        "Add a clearly labelled \"Form CRS\" (Client Relationship Summary) link to your homepage "
+        "Add a clearly labeled \"Form CRS\" (Client Relationship Summary) link to your homepage "
         "footer or main menu, pointing at your current filing.",
         "Retail disclosures",
     ),

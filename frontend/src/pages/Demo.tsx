@@ -1,5 +1,5 @@
 /* A read-only sample record: what Plumb keeps for a small firm, before anyone pays.
-   The firm is made up and labelled as such. The layout mirrors the real app and the real exam
+   The firm is made up and labeled as such. The layout mirrors the real app and the real exam
    binder (backend/app/export.py), so what people see here is what they get. */
 import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -23,8 +23,8 @@ const REVIEW = {
   content:
     '"Rated a Five Star Wealth Manager." ... "Our clients say: Sarah and her team made retirement planning simple. (J. P.)" ... Form CRS: footer link.',
   findings: [
-    { rule: 'TR-1, TR-2', sev: 'high', text: 'Rating shown without the date given or the period it covers.' },
-    { rule: 'TE-1', sev: 'high', text: 'Testimonial does not say, next to the quote, whether J. P. is a current client.' },
+    { rule: 'Plumb checks TR-1, TR-2 · Rule 206(4)-1(c)(2)(i)', sev: 'high', text: 'Rating shown without the date given or the period it covers.' },
+    { rule: 'Plumb check TE-1 · Rule 206(4)-1(b)(1)(i)', sev: 'high', text: 'Testimonial does not say, next to the quote, whether J. P. is a current client.' },
   ],
   notes:
     'Added "awarded Sept 2026, based on Jan 2025 to Jun 2026 data, Five Star Professional; a fee was paid to use the award" under the rating. Added "J. P. is a current client and was not paid" beside the quote. Ratings register entry #3 and testimonial #2 updated the same day.',
@@ -33,12 +33,13 @@ const REVIEW = {
 const PROMOTERS = [
   { name: 'Five Star Wealth Manager award', kind: 'Third-party rating', paid: 'Fee to use, $1,290', agreement: 'n/a', disclosure: 'Date, period, provider, fee shown' },
   { name: 'J. P. (client)', kind: 'Testimonial', paid: 'No', agreement: 'n/a', disclosure: 'Client, not paid, no conflicts' },
-  { name: 'Coastal CPA Group', kind: 'Endorsement, paid referral', paid: '$2,400 in 12 months', agreement: '14 Oct 2026', disclosure: 'Not a client, paid, conflicts stated' },
+  { name: 'Coastal CPA Group', kind: 'Endorsement, paid referral', paid: '$2,400 in 12 months, all after the agreement', agreement: '12 Jan 2026 · ineligibility check 12 Jan 2026, rechecked 14 Oct 2026', disclosure: 'Not a client, paid, conflicts stated' },
 ];
 
 const CALENDAR = [
-  { due: '15 Sep 2026', item: 'Annual compliance programme review', src: 'Rule 206(4)-7', state: 'Done: "Report v2 in shared drive /Compliance/2026"' },
-  { due: '15 Nov 2026', item: 'IARD renewal: preliminary statement', src: 'FINRA IARD (approximate date)', state: 'Open' },
+  { due: '15 Sep 2026', item: 'Annual compliance program review', src: 'Rule 206(4)-7', state: 'Done: "Report v2 in shared drive /Compliance/2026"' },
+  { due: '9 Nov 2026', item: 'IARD renewal: preliminary statement available', src: 'FINRA 2027 Renewal Program (Regulatory Notice 26-22)', state: 'Open' },
+  { due: '7 Dec 2026', item: 'IARD renewal: preliminary statement payment due', src: 'FINRA 2027 Renewal Program (Regulatory Notice 26-22)', state: 'Open' },
   { due: '30 Nov 2026', item: 'Quarterly marketing log self-review', src: 'Rule 206(4)-1 · Plumb', state: 'Open' },
   { due: '31 Dec 2026', item: 'IAR continuing education, 12 credits', src: 'NASAA IAR CE', state: 'Open' },
   { due: '30 Jan 2027', item: 'Code of ethics quarterly transaction reports', src: 'Rule 204A-1', state: 'Open' },
@@ -49,7 +50,7 @@ const VENDORS = [
   { name: 'Custodian', svc: 'Custody, client accounts', dd: '12 Jun 2026', clause: 'Vendor terms', next: 'Jun 2027' },
   { name: 'CRM provider', svc: 'Client contact records', dd: '20 Jun 2026', clause: 'Contract addendum', next: 'Jun 2027' },
   { name: 'Email archiving', svc: 'Rule 204-2 email retention', dd: '20 Jun 2026', clause: 'None yet: attestation requested', next: 'Dec 2026' },
-  { name: 'Plumb', svc: 'Compliance records, no client account data', dd: '01 Oct 2026', clause: 'Vendor terms (security page)', next: 'Oct 2027' },
+  { name: 'Plumb', svc: 'Compliance records; promoters register names testimonial clients', dd: '01 Oct 2026', clause: 'Contract (DPA section 5)', next: 'Oct 2027' },
 ];
 
 const BINDER = [
@@ -240,12 +241,14 @@ export default function Demo() {
             <div className="split">
               <div>
                 <p className="quiet">
-                  Change or back-date any row and every hash after it stops matching. The hashes on the right are computed in your
-                  browser from the rows, the same way Plumb computes them.
+                  Each row's hash is sha256 of the previous hash plus the row, so it covers every row before it. The hashes on the
+                  right are computed from the rows with that formula (they are in the page itself, not drawn) and checked against a
+                  saved copy of the fingerprints. Back-date a row and see which ones stop matching. In Plumb, your exports hold
+                  that saved copy outside Plumb, so an edit made later, by anyone, shows.
                 </p>
               </div>
               <div>
-                <ChainLog />
+                <ChainLog interactive />
               </div>
             </div>
           </div>
@@ -253,10 +256,14 @@ export default function Demo() {
           {/* ------------------------------------------------------ binder */}
           <div className="demo-block" id="binder">
             <span className="eyebrow">06 / Exam binder</span>
-            <h2>One ZIP when the letter arrives.</h2>
+            <h2>One binder when the letter arrives.</h2>
+            <p className="quiet" style={{ maxWidth: '62ch' }}>
+              <a href="/sample-binder.pdf" target="_blank" rel="noopener">Open the full sample exam binder (PDF)</a>, made by
+              Plumb for a fictional two-person firm.
+            </p>
             <p className="quiet" style={{ maxWidth: '62ch' }}>
               The printable index.html opens with the chain verification result. The folder also carries a short Python script
-              that re-verifies the chain without Plumb, so an examiner does not have to take our word for it.
+              that re-verifies the chain without Plumb, so the firm can check its exported record independently.
             </p>
             <div className="frame">
               <div className="sheet binder-index">
@@ -282,14 +289,18 @@ export default function Demo() {
               <span className="eyebrow">Your firm's record</span>
               <h3>Start keeping this for your firm today.</h3>
               <p className="quiet">
-                ${p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 20} firms, or ${p.monthly_usd} a
-                month. Paid at signup, {p.guarantee_days} days money back, export everything any time.
+                ${p.monthly_usd} a month, cancel anytime, {p.guarantee_days} days money back; or $
+                {p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 20} founding firms. Export
+                everything any time.
               </p>
             </div>
             <div className="actions" style={{ justifyContent: 'flex-start' }}>
-              <Link className="button" to="/signup?plan=founding&from=demo" onClick={cta('signup')}>
-                Start with Founding
+              <Link className="button" to="/signup?plan=monthly&from=demo" onClick={cta('signup')}>
+                Start monthly, ${p.monthly_usd}/mo, cancel anytime
               </Link>
+              <a className="button outline" href="/sample-binder.pdf" target="_blank" rel="noopener" onClick={cta('binder')}>
+                See a sample exam binder
+              </a>
               <Link className="button outline" to="/check" onClick={cta('check')}>
                 Check your website free
               </Link>

@@ -43,8 +43,8 @@ def document_requests(firm, ctx: dict) -> list[Request]:
     def add(title, asks, section, status, where):
         r.append(Request(len(r) + 1, title, asks, section, status, where))
 
-    add("Form ADV, Form CRS and firm organisation",
-        "Current Form ADV Parts 1, 2A and 2B and amendments filed in the period; Form CRS; organisation chart and staff list.",
+    add("Form ADV, Form CRS and firm organization",
+        "Current Form ADV Parts 1, 2A and 2B and amendments filed in the period; Form CRS; organization chart and staff list.",
         "profile", "partial",
         "Firm profile and ADV filing deadlines in this binder. Download the filed forms from IARD and add your staff list.")
     add("Written compliance policies and procedures",
@@ -54,7 +54,7 @@ def document_requests(firm, ctx: dict) -> list[Request]:
          if adopted else ("A draft exists but has not been adopted. Adopt it in Plumb." if ctx["draft_manual"]
                           else "None in Plumb. Generate and adopt a manual in Plumb, or add your own.")))
     add("Annual compliance review",
-        "Documentation of the most recent annual review of the compliance programme (Rule 206(4)-7(b); Rule 204-2(a)(17)(ii)).",
+        "Documentation of the most recent annual review of the compliance program (Rule 206(4)-7(b); Rule 204-2(a)(17)(ii)).",
         "annual", "held" if ctx["completed_reviews"] else "gap",
         (f"{ctx['completed_reviews']} completed review report{'s' if ctx['completed_reviews'] != 1 else ''}."
          if ctx["completed_reviews"] else "No completed annual review in Plumb yet."))
@@ -91,7 +91,7 @@ def document_requests(firm, ctx: dict) -> list[Request]:
         "policies" if adopted or ctx["draft_manual"] else "calendar", "partial",
         "Covered in the policies and the yearly continuity test in the calendar. Keep test notes and incident logs.")
     add("Clients, agreements and fees", "Client list with AUM, advisory agreements, fee calculations and invoices.",
-        None, "keep", "Plumb holds no client data. Keep with your records (CRM, custodian, billing system).")
+        None, "keep", "Plumb holds no client account data. Keep with your records (CRM, custodian, billing system).")
     add("Trading and portfolio management", "Trade blotter, best execution reviews, trade errors, allocations.",
         None, "keep", "Not held in Plumb. Export from your custodian or portfolio system.")
     add("Written communications", "Email and other electronic communications relating to advice and transactions (Rule 204-2(a)(7)).",

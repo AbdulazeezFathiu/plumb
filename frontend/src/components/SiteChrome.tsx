@@ -22,8 +22,8 @@ export function SiteHeader({ minimal = false }: { minimal?: boolean }) {
         <nav>
           {!minimal && (
             <>
-              <a className="hide-small" href="/#record">The record</a>
-              <a className="hide-small" href="/#product">Product</a>
+              <Link className="hide-small" to="/product">Product</Link>
+              <Link className="hide-small" to="/demo">Sample record</Link>
               <Link className="hide-small" to="/pricing">Pricing</Link>
               <Link className="hide-small" to="/guides">Guides</Link>
             </>
@@ -57,8 +57,8 @@ export function SiteFooter() {
           </div>
           <div>
             <h2>Product</h2>
+            <Link to="/product">What is in it</Link>
             <a href="/#record">The record</a>
-            <a href="/#product">What is in it</a>
             <Link to="/pricing">Pricing</Link>
             <Link to="/check">Free website check</Link>
             <Link to="/demo">Sample record</Link>
@@ -67,7 +67,7 @@ export function SiteFooter() {
           </div>
           <div>
             <h2>Company</h2>
-            <Link to="/about">About the founder</Link>
+            <Link to="/about">About Plumb</Link>
             <Link to="/call">Book a 15-minute call</Link>
             <Link to="/vendor-review">Vendor review pack</Link>
             <Link to="/new-ria-checklist">New RIA exam checklist</Link>
@@ -86,7 +86,7 @@ export function SiteFooter() {
         <div className="colophon">
           <span>
             © 2026 {LEGAL.entity}
-            {LEGAL.address ? `, ${LEGAL.address}` : ''} · built by {LEGAL.founder}, founder
+            {LEGAL.address ? `, ${LEGAL.address}` : ''}
           </span>
           <span>Built to hold no client account data</span>
         </div>

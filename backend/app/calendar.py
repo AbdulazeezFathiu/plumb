@@ -25,7 +25,7 @@ class CalendarProfile:
     iar_ce_state: bool = False
     private_fund_aum_150m: bool = False  # Form PF threshold (Rule 204(b)-1)
     sole_access_person: bool = False  # Rule 204A-1(d): the owner is the only access person
-    annual_review_date: date | None = None  # anchor for annual programme review, BCP, Reg S-P
+    annual_review_date: date | None = None  # anchor for annual program review, BCP, Reg S-P
     custody_exam_date: date | None = None
 
 
@@ -171,21 +171,21 @@ def generate_calendar(profile: CalendarProfile, today: date, horizon_months: int
                 "Rule 204A-1(b)(1)", approximate=True,
                 description="Access persons submit holdings reports at least once each 12 months (information current within 45 days). Scheduled with the Q4 transaction reports; adjust if your code of ethics says otherwise.")
 
-    # Annual anchor (programme review, BCP test, Reg S-P review)
+    # Annual anchor (program review, BCP test, Reg S-P review)
     anchor = profile.annual_review_date or default_annual_review_date(today)
     for d in anniversaries(anchor, today, end):
-        add("annual-review", f"Annual compliance programme review ({d.year})", d, "Rule 206(4)-7(b); Rule 204-2(a)(17)(ii)",
+        add("annual-review", f"Annual compliance program review ({d.year})", d, "Rule 206(4)-7(b); Rule 204-2(a)(17)(ii)",
             description="Review, at least once a year, whether your policies and procedures are adequate and working. The rule does not require a written report, but you must keep any records that document the review, and a short written summary is the evidence examiners usually ask for.")
         add("bcp-test", f"Business continuity plan test ({d.year})", d, "Rule 206(4)-7 (best practice)",
             description="Test the business continuity and succession plan and record the result.")
         if sec:
-            add("regsp-review", f"Reg S-P annual review: incident response programme and vendor oversight ({d.year})", d,
+            add("regsp-review", f"Reg S-P annual review: incident response program and vendor oversight ({d.year})", d,
                 "Regulation S-P, 17 CFR 248.30 (as amended 2024)",
-                description="Review the incident response programme and service-provider oversight, including the evidence that each provider will notify you within 72 hours of a breach.")
+                description="Review the incident response program and service-provider oversight, including the evidence that each provider will notify you within 72 hours of a breach.")
         else:
             add("safeguards-review", f"Customer information safeguards annual review ({d.year})", d,
                 "FTC Safeguards Rule 16 CFR 314 / state rules",
-                description="Review the information security programme and service-provider oversight.")
+                description="Review the information security program and service-provider oversight.")
 
     # Custody surprise examination
     if profile.has_custody and profile.custody_exam_date:

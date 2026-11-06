@@ -3,6 +3,8 @@ Part 3 applies to advisers "registered or applying for registration with the SEC
 advisers do not file it, so finding RD-1 ("no Form CRS link") depends on registration.
 
 apply_registration() adjusts a scan result (dict) for what we know:
+Registration comes from the SEC roster (by website domain), then the visitor's own answer on the
+check form, then the site's words ("registered with the State of ..."):
   "sec"   -> RD-1 stays as the engine wrote it
   "state" -> RD-1 is dropped
   None    -> RD-1 is kept but worded as conditional ("if you are SEC-registered")
@@ -23,31 +25,65 @@ CONDITIONAL_PREFIX = ("Form CRS applies only to SEC-registered advisers with ret
                       "If you are SEC-registered: ")
 
 
-def roster_says_sec(db: Session, url: str | None) -> bool:
-    """True when the site's domain is the website of a firm on the bundled SEC roster (every firm
-    on it is SEC-registered)."""
+def roster_firm(db: Session, url: str | None) -> RosterFirm | None:
+    """The bundled SEC roster's firm whose website is this site's domain, if any (every firm on the
+    roster is SEC-registered or has applied)."""
     host = urlparse(url or "").hostname or ""
     dom = registrable_domain(host)
     if not dom or "." not in dom:
-        return False
+        return None
     w = func.lower(RosterFirm.website)
-    hit = db.execute(
-        select(RosterFirm.crd).where(
+    return db.execute(
+        select(RosterFirm).where(
             (w.like(f"%://{dom}%")) | (w.like(f"%://www.{dom}%")) | (w.like(f"%.{dom}/%")) | (w == dom)
             | (w == f"www.{dom}") | (w.like(f"{dom}/%")) | (w.like(f"www.{dom}/%"))
         ).limit(1)
-    ).first()
-    return hit is not None
+    ).scalars().first()
 
 
-def known_registration(db: Session, result: dict, url: str | None) -> tuple[str | None, str | None]:
-    """(registration, source) for a public scan: the roster first, then the site's own words."""
+def roster_says_sec(db: Session, url: str | None) -> bool:
+    return roster_firm(db, url) is not None
+
+
+_KEEP_UPPER = {"LLC", "LP", "LLP", "PLLC", "PC", "USA", "US", "II", "III", "IV", "RIA", "CPA", "PA", "NA"}
+
+
+def nice_name(name: str) -> str:
+    """'NODA WEALTH MANAGEMENT, LLC' -> 'Noda Wealth Management, LLC'."""
+    words = []
+    for w in (name or "").split():
+        core = w.strip(",.")
+        if core.upper() in _KEEP_UPPER:
+            words.append(w.upper())
+        elif core.upper() == "INC":
+            words.append(w[0].upper() + w[1:].lower())
+        else:
+            words.append("-".join(p[:1].upper() + p[1:].lower() for p in w.split("-")))
+    return " ".join(words)
+
+
+def known_registration(db: Session, result: dict, url: str | None, declared: str | None = None) -> tuple[str | None, str | None]:
+    """(registration, source) for a public scan. The SEC roster wins (it is the record); then what
+    the person told us on the check form; then the site's own words."""
     if roster_says_sec(db, url or result.get("url")):
         return "sec", "roster"
+    if declared in ("sec", "state"):
+        return declared, "declared"
     hint = result.get("registration_hint")
     if hint in ("sec", "state"):
         return hint, "site"
     return None, None
+
+
+def annotate_firm_name(db: Session, result: dict, url: str | None) -> dict:
+    """Prefer the roster's legal name when the page title gave us nothing usable."""
+    if not isinstance(result, dict) or result.get("firm_name_guess"):
+        return result
+    f = roster_firm(db, url or result.get("url"))
+    if f is not None and f.name:
+        result = dict(result)
+        result["firm_name_guess"] = nice_name(f.name)
+    return result
 
 
 def apply_registration(result: dict, registration: str | None, source: str | None = None) -> dict:

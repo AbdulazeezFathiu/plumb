@@ -7,10 +7,14 @@ export const meta: GuideMeta = {
   description:
     'The 2024 Reg S-P amendments for SEC-registered advisers under $1.5 billion: incident response, 72-hour vendor notice, 30-day client notice, vendor inventory.',
   published: '2026-10-30',
-  updated: '2026-10-30',
+  updated: '2026-11-06',
   answer:
     'Since 3 June 2026, an SEC-registered adviser with under $1.5 billion in assets under management must have a written incident response program that includes oversight of service providers. Your policies must be reasonably designed to ensure each provider protects customer information and tells you within 72 hours of a breach affecting its systems. You notify affected individuals within 30 days. A written contract is not strictly required.',
   sources: [
+    {
+      label: 'SEC, Enhancements to Regulation S-P: A Small Entity Compliance Guide',
+      url: 'https://www.sec.gov/files/rules/final/2024/regulation-s-p-small-entity-compliance-guide.pdf',
+    },
     {
       label: 'Regulation S-P amendments, Release 34-100155 / IA-6604 (16 May 2024)',
       url: 'https://www.sec.gov/files/rules/final/2024/34-100155.pdf',
@@ -72,7 +76,7 @@ export default function Body() {
         </li>
         <li>
           <strong>Customer notification within 30 days.</strong> Under 248.30(a)(4)(iii), notice goes out "as soon as
-          practicable, but not later than 30 days" after you become aware that unauthorised access to customer
+          practicable, but not later than 30 days" after you become aware that unauthorized access to customer
           information has occurred or is reasonably likely to have occurred. You can skip notice only if a reasonable
           investigation shows the sensitive customer information has not been, and is not reasonably likely to be,
           used in a way that would cause substantial harm or inconvenience. Paragraph (a)(4)(iv) lists what the notice
@@ -81,7 +85,7 @@ export default function Body() {
         <li>
           <strong>Service provider oversight.</strong> 248.30(a)(5) requires written policies "reasonably designed to
           require oversight, including through due diligence and monitoring, of service providers". They must be
-          reasonably designed to ensure each provider takes appropriate measures to (A) protect against unauthorised
+          reasonably designed to ensure each provider takes appropriate measures to (A) protect against unauthorized
           access to or use of customer information and (B) notify you "as soon as possible, but no later than 72 hours
           after becoming aware" of a breach affecting a customer information system it maintains.
         </li>
@@ -182,15 +186,20 @@ export default function Body() {
         </tbody>
       </table>
       <p>
-        Leave out tools that never see customer information. Plumb, for example, is built to hold no client data, so it
-        belongs outside the inventory, though its vendor register is where the inventory itself can live with a review
-        date on each row. The annual review fits the{' '}
+        Leave out tools that never see customer information, but be careful with that test: a compliance tool that
+        records testimonials, or a marketing review that quotes a client letter, can hold the fact that someone is your
+        client. Plumb is an example: it holds no client account data, but its promoters register can name clients who
+        gave testimonials, so list it on the inventory like any other service provider. Its vendor register is also
+        where the inventory itself can live, with a review date on each row. The annual review fits the{' '}
         <Link to="/guides/new-ria-compliance-calendar">compliance calendar</Link>, and the records count toward the
         five-year retention in <Link to="/guides/marketing-books-and-records">Rule 204-2</Link>.
       </p>
       <p>
-        This is general information, not legal advice. The SEC has not published a small entity compliance guide for
-        these amendments that we could find, so this page relies on the rule text and the adopting release.
+        This is general information, not legal advice. The SEC staff has published{' '}
+        <a href="https://www.sec.gov/files/rules/final/2024/regulation-s-p-small-entity-compliance-guide.pdf">
+          Enhancements to Regulation S-P: A Small Entity Compliance Guide
+        </a>
+        ; read it alongside the rule text and the adopting release, which this page relies on.
       </p>
     </>
   );

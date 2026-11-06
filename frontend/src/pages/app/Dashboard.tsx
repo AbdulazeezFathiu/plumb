@@ -74,6 +74,24 @@ export default function Dashboard() {
           Your {firm.plan === 'founding' ? 'Founding' : 'Monthly'} plan is active. Everything you record from here on is added to the evidence chain.
         </div>
       )}
+      {justPaid && active && (
+        <div className="notice next-steps" role="note">
+          <b>What happens next.</b>{' '}
+          {firm.plan === 'founding' ? (
+            <>
+              We email you within one business day to schedule your setup call. In week one, send us your website and up to 25
+              social posts or ads and we log them as your first reviews, load your calendar and vendor list, and draft your
+              compliance manual from your answers. Start now with the <Link to="/app/policies">setup questionnaire</Link>; the 14-day binder
+              guarantee runs from when you finish it and send your materials.
+            </>
+          ) : (
+            <>
+              Start with the <Link to="/app/policies">policies questionnaire</Link> and your firm profile, then review your home
+              page. The checklist below walks you through it.
+            </>
+          )}
+        </div>
+      )}
 
       {active && <FirstRun firm={firm} reviews={rev.data} promoters={prom.data} vendors={vend.data} calendar={cal.data} />}
 

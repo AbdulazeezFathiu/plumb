@@ -1,4 +1,4 @@
-"""Compliance programme endpoints: written policies and procedures, annual review, Form CRS
+"""Compliance program endpoints: written policies and procedures, annual review, Form CRS
 delivery log, team seats, and printable PDFs (exam binder, manual, annual review report)."""
 from __future__ import annotations
 
@@ -552,7 +552,7 @@ def invite(body: InviteIn, ctx: Ctx = Depends(owner_ctx), db: DBSession = Depend
     sent = send_mail(email, f"{ctx.firm.name} invited you to its compliance record on Plumb",
                      f"{ctx.user.email} invited you to {ctx.firm.name}'s compliance record on Plumb, "
                      f"where you can {access}.\n\nAccept within 14 days:\n{link}\n\n"
-                     "If you were not expecting this, ignore this email.")
+                     "If you were not expecting this, ignore this email.\n\nThe Plumb team")
     d = _invite_dict(i)
     d["link"] = link  # shown once to the owner, so the invite works even if email is not configured
     d["emailed"] = bool(sent)

@@ -172,29 +172,34 @@ ${routes.map((u) => `  <url><loc>${loc(u)}</loc><lastmod>${lastmod(u)}</lastmod>
 
 // --------------------------------------------------------------- llms.txt
 const usd = (n) => '$' + n.toLocaleString('en-US');
-const about = `Plumb is web software that keeps the compliance record for one to five person investment advisers (RIAs), registered with the SEC or a state, where the owner is also the Chief Compliance Officer. It records the firm's own compliance decisions and the evidence behind them; it does not give legal advice and it does not store client data.`;
+const about = `Plumb is web software that keeps the compliance record for one to five person investment advisers (RIAs), registered with the SEC or a state, where the owner is also the Chief Compliance Officer. It checks the firm's marketing before it goes out (website pages, LinkedIn and Instagram posts, client shout-outs, awards, newsletters) and keeps a dated record of the firm's own compliance decisions that it can hand an examiner. It does not give legal advice and holds no client account data.`;
 
 const facts = `## Key facts
 
 - What it is: a compliance record-keeping tool (system of record) for small registered investment advisers. Not legal advice, not a compliance consultant, not a website scanner.
 - Who it is for: owner-advisers who are also CCO, 1 to 5 staff, retail clients, SEC or state registered, including newly registered SEC advisers. Not built for broker-dealers, dual registrants or firms with a compliance team.
-- Marketing review log: every advertisement (website page, social post, newsletter, pitch deck, email) is pre-reviewed against an SEC Marketing Rule (Rule 206(4)-1) checklist, then the CCO records a decision (approve, approve with changes, reject) with notes. Each decision stores a sha256 fingerprint of the exact content reviewed, the reviewer and a timestamp, and cannot be edited afterwards; a change is a new version linked to the old one. Supports Rule 204-2(a)(11) record keeping.
-- Evidence chain: every record-changing event is appended to a per-firm hash chain (hash = sha256(prev_hash + event)), so back-dating or editing a record is detectable. The export re-verifies the chain.
+- Marketing review log: every advertisement (website page, LinkedIn or Instagram post, client shout-out, performance screenshot, newsletter, pitch deck, email) is pre-reviewed against an SEC Marketing Rule (Rule 206(4)-1) checklist by fixed rules, plus an optional AI pre-review (Anthropic) that is on by default for in-app reviews and can be switched off per firm; Anthropic does not train on API inputs. Then the CCO records a decision (approve, approve with changes, reject) with notes. Each decision stores a sha256 fingerprint of the exact content reviewed, the reviewer and a timestamp, and cannot be edited afterwards; a change is a new version linked to the old one. Supports Rule 204-2(a)(11) record keeping.
+- Evidence chain: every record-changing event is appended to a per-firm hash chain (hash = sha256(prev_hash + event)). An edit made afterwards, by anyone including Plumb's operator, shows to whoever holds a copy of the latest fingerprint from before the edit; the firm's exports keep that copy outside Plumb (a daily emailed fingerprint is planned). The export re-verifies the chain.
 - Promoters and ratings register: testimonials, endorsements and third-party ratings, with compensation, written agreement and date, disclosure text, and for ratings the date, period and provider (Rule 206(4)-1(b) and (c)).
 - Compliance calendar: generated from the firm profile (fiscal year end, SEC or state, 13F, private funds, custody, IAR CE): Form ADV annual amendment, brochure delivery, code of ethics reports, Form 13F, Form PF, custody surprise exam, IARD renewal, IAR continuing education, annual compliance review, Reg S-P review. Dates the regulators publish each year are marked approximate.
 - Reg S-P vendor register: service providers that touch customer information, due diligence date, the evidence that the provider will notify the firm within 72 hours of a breach (contract, the vendor's published terms, a written attestation, or none yet; the rule requires oversight, not a contract), next review date. Regulation S-P amendments apply to smaller entities from 3 June 2026.
-- Exam binder export: one ZIP with a printable index, CSVs of every register, the review log with content, and the hash chain with its verification result. Always available, including after cancelling.
-- Free website check (${SITE.origin}/check): reads up to 8 pages of an adviser website and reports testimonials, third-party ratings, performance figures and the Form CRS link against the SEC Division of Examinations risk alert of 16 December 2025. No account. Automated checks; "no issues found" does not mean compliant.
+- Written policies starter (a template drafted from a questionnaire, which the CCO edits and adopts) and an annual review checklist (Rule 206(4)-7).
+- Exam binder: an indexed PDF laid out like a typical document request plus a ZIP of every source record (CSV registers, the review log with content, the hash chain with its verification result). Always available, including after canceling.
+- Team seats: up to five per firm, including a read-only seat for an outside compliance consultant. Plumb works alongside consultants and broad platforms such as Smartria; it does not replace advice.
+- State-registered firms: the record applies the same way; Form CRS and the federal Marketing Rule and Reg S-P texts are SEC items, and state advertising and privacy rules apply instead.
+- Free check (${SITE.origin}/check): reads up to 8 pages of an adviser website, or checks pasted text such as a LinkedIn or Instagram post (${SITE.origin}/check?mode=text), for testimonials, third-party ratings, performance figures, projected returns and "as seen in" claims, against the SEC Division of Examinations risk alert of 16 December 2025. No account, no AI. If it cannot read enough of a site it says so instead of showing a clean result. "No issues found" does not mean compliant.
 - Contact: hello@plumbcompliance.com, or book a 15-minute call at ${SITE.origin}/call
-- Founder: Subomi Olagoke (${SITE.origin}/about). Plumb is currently operated by its founder, pending US incorporation.
-- Client data: none. Plumb holds no client names, account numbers, SSNs or holdings.
+- Company: Plumb is a product of The Meridian Intelligence, a small software company (${SITE.origin}/about). A named accountable founder is available to customers on request for vendor due diligence.
+- Client data: no client account data (no account numbers, SSNs, holdings or client lists). The promoters register can name the people behind testimonials a firm publishes (often clients, by name or initials), so firms should list Plumb as a service provider on their Reg S-P vendor inventory.
 
 ## Pricing (checked ${SITE.reviewed})
 
 - Founding: ${usd(SITE.foundingUsdPerYear)} a year, prepaid, for the first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}; price locked while subscribed.
 - Monthly: ${usd(SITE.monthlyUsd)} a month, no commitment.
-- Both plans include everything, for one firm. Paid at signup by card (Stripe). ${SITE.guaranteeDays}-day money-back guarantee. No free trial; the website check is the free part.
-- For comparison (reported ranges, October 2026, confirm with each vendor): compliance consultants about $8,000 to $15,000 a year; RIA in a Box about $350 to $900 a month; Smartria about $200 to $500 a month. Those include services Plumb does not offer (advice, policies and procedures, mock exams).
+- Founding Firm offer also includes done-with-you setup in week one and an exam-ready binder in 14 days or a full refund (about the completeness of the binder, never about exam outcomes); refer a firm and both get 3 months added. Terms: ${SITE.origin}/terms#founding
+- Monthly: no contract, cancel any time, setup not included. Firms that start monthly before the founding offer closes can upgrade to Founding within 60 days of starting and keep founding pricing.
+- Both plans include everything, for one firm. Paid at signup by card (Stripe). ${SITE.guaranteeDays}-day money-back guarantee on the first payment, once per firm. No free trial; the free check is the free part.
+- Other options: compliance consultants (advice, annual reviews, mock exams), Comply for RIA (formerly RIA in a Box) and Smartria (broad platforms; Smartria is included for XYPN members) do not publish prices. Plumb works alongside them; see ${SITE.origin}/guides/plumb-vs-ria-in-a-box-vs-smartria.
 `;
 
 const guideLines = GUIDES.map(
@@ -210,15 +215,17 @@ Website: ${SITE.origin}. Pricing: ${usd(SITE.foundingUsdPerYear)} a year (Foundi
 ${facts}
 ## Pages
 
-- [Home](${SITE.origin}/): what Plumb keeps and why, the December 2025 risk alert findings, who it is for and not for, pricing, FAQ.
-- [Pricing](${SITE.origin}/pricing): plans, guarantee, comparison with consultants and other software, FAQ.
+- [Home](${SITE.origin}/): what Plumb does, the December 2025 risk alert findings, where it fits, pricing.
+- [Product](${SITE.origin}/product): every part of Plumb, the AI pre-review, and how it works with consultants, Smartria and state-registered firms.
+- [Pricing](${SITE.origin}/pricing): plans, the Founding Firm offer, guarantees, where Plumb fits next to other options, FAQ.
 - [Free website check](${SITE.origin}/check): check an adviser website against the Marketing Rule risk alert, no account.
 - [Security and data handling](${SITE.origin}/security): what Plumb stores and where, encryption, access, breach notice, export and deletion; vendor due-diligence answers for a Reg S-P file.
 - [Sample record](${SITE.origin}/demo): the record Plumb keeps for a made-up two-person adviser, as an examiner would see it.
+- [Sample exam binder (PDF)](${SITE.origin}/sample-binder.pdf): the indexed exam binder Plumb produces, for a fictional two-person firm.
 - [Guides](${SITE.origin}/guides): dated, sourced answers for small RIAs.
 - [What examiners ask new RIAs for](${SITE.origin}/new-ria-checklist): a printable checklist for newly registered advisers.
 - [Vendor due-diligence pack](${SITE.origin}/vendor-review): prefilled Regulation S-P service provider questionnaire for the firm's vendor file.
-- [About](${SITE.origin}/about): who built Plumb (Subomi Olagoke, founder) and how to reach a person.
+- [About](${SITE.origin}/about): who runs Plumb and how to reach a person.
 - [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; reply within one business day.
 - [Terms of Service](${SITE.origin}/terms), [Privacy Policy](${SITE.origin}/privacy), [Data Processing Addendum](${SITE.origin}/dpa): including 72-hour breach notice, subprocessors, export, retention and continuity terms.
 
@@ -270,7 +277,7 @@ for (const g of GUIDES) {
   const m = g.meta;
   const parts = [
     `# ${m.title}`,
-    `Source: ${SITE.origin}/guides/${m.slug}\nPublished ${m.published}, updated ${m.updated}. By the Plumb team. General information, not legal advice.`,
+    `Source: ${SITE.origin}/guides/${m.slug}\nPublished ${m.published}, updated ${m.updated}. By Plumb. General information, not legal advice.`,
     `Short answer: ${m.answer}`,
     toMarkdown(renderGuideBody(m.slug)),
   ];

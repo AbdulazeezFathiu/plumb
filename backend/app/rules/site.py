@@ -136,14 +136,79 @@ _OWNER = re.compile(
 _LEGAL_PATH = re.compile(r"terms|tos\b|privacy|legal|disclos|disclaimer|policy|policies|form-?crs|/adv(?:[-_/]|$)|compliance|regulatory", re.I)
 
 
-def _is_crs_link(href: str, text: str) -> bool:
-    if _CRS_TEXT.search(text or ""):
+_SEC_HOSTS = ("adviserinfo.sec.gov", "reports.adviserinfo.sec.gov", "files.adviserinfo.sec.gov")
+# links that are never the filing itself, whatever their text says ("Part 2" of a podcast, a blog post)
+_NOT_DOC = re.compile(
+    r"podcast|episode|/ep[-_]?\d|/blog/|/news/|/insights?/|/articles?/|/videos?/|youtube\.|youtu\.be|spotify\.|"
+    r"apple\.com/.*podcast|soundcloud|vimeo|facebook\.|linkedin\.|instagram\.|twitter\.|//(?:www\.)?x\.com/|calendly|/events?/",
+    re.I,
+)
+_ADV_NAMED = re.compile(
+    r"form[-_\s]*adv|\badv\b|(?<![a-z])adv[-_.]|adv[-_\s]*part[-_\s]*2|part[-_\s]*2a\b|firm[-_\s]*brochure|"
+    r"\bbrochure\b|iapd|investment adviser public disclosure",
+    re.I,
+)
+
+
+def _host(href: str) -> str:
+    return (urlparse(href or "").hostname or "").lower()
+
+
+def _is_sec_host(href: str) -> bool:
+    h = _host(href)
+    return any(h == s or h.endswith("." + s) for s in _SEC_HOSTS)
+
+
+def _is_pdf(href: str) -> bool:
+    return urlparse(href or "").path.lower().endswith(".pdf")
+
+
+def _doc_link_ok(href: str, site_domains: set[str] | None) -> bool:
+    """A link that could plausibly be the filing: SEC's own pages, any PDF, or a page on the firm's
+    own site; never a podcast, blog post, video or social profile."""
+    if _is_sec_host(href):
         return True
-    return bool(_CRS_HREF.search(urlparse(href).path + "?" + urlparse(href).query)) or "reports.adviserinfo.sec.gov/crs" in href.lower()
+    if _NOT_DOC.search(href or ""):
+        return False
+    if _is_pdf(href):
+        return True
+    if site_domains is None:
+        return True
+    return registrable_domain(_host(href)) in site_domains
 
 
-def _is_adv_link(href: str, text: str) -> bool:
-    return bool(_ADV_TEXT.search(text or "")) or bool(_ADV_HREF.search(href or ""))
+def _is_crs_link(href: str, text: str, site_domains: set[str] | None = None) -> bool:
+    if "reports.adviserinfo.sec.gov/crs" in (href or "").lower():
+        return True
+    p = urlparse(href or "")
+    named = bool(_CRS_TEXT.search(text or "")) or bool(_CRS_HREF.search(p.path + "?" + p.query))
+    return named and _doc_link_ok(href, site_domains)
+
+
+def _is_adv_link(href: str, text: str, site_domains: set[str] | None = None) -> bool:
+    """Label a link as the ADV only if it points at adviserinfo.sec.gov, or is a PDF or a page
+    clearly named as the ADV / brochure (in its address or its link text)."""
+    if _is_sec_host(href):
+        return True
+    p = urlparse(href or "")
+    named = bool(_ADV_NAMED.search(text or "")) or bool(_ADV_NAMED.search(p.path + "?" + p.query))
+    if not named:
+        return False
+    if "brochure" in ((text or "") + p.path).lower() and not re.search(r"adv|part[-_\s]*2|firm[-_\s]*brochure", (text or "") + p.path, re.I):
+        # a bare "brochure" is often a marketing brochure: only a PDF counts
+        return _is_pdf(href) and not _NOT_DOC.search(href or "")
+    return _doc_link_ok(href, site_domains)
+
+
+# SEO page titles that describe a service and a place rather than naming the firm:
+# "Fee-Only Financial Advisor in Charlotte, NC", "Financial Planning for Young Professionals"
+_GENERIC_TITLE = re.compile(
+    r"^(?:(?:fee[- ]only|independent|fiduciary|trusted|local|top|best|certified|flat[- ]fee|virtual)\s+)*"
+    r"(?:financial|wealth|investment|retirement|tax)\s+(?:advis[oe]rs?|advice|planners?|planning|management|managers?|services)"
+    r"\b.*\b(?:in|near|for|serving)\b"
+    r"|\b(?:in|near|serving)\s+[A-Z][a-zA-Z .]+,\s*[A-Z]{2}\b",
+    re.I,
+)
 
 
 def _clean_title_firm(title: str, og: str) -> str | None:
@@ -156,10 +221,20 @@ def _clean_title_firm(title: str, og: str) -> str | None:
     parts = [p for p in parts if not generic.match(p)]
     if not parts:
         return None
+    parts = [p for p in parts if not _GENERIC_TITLE.search(p)]
+    if not parts:
+        return None
     firmish = [p for p in parts if re.search(r"wealth|capital|advis|financial|partners|management|planning|investment|group|llc|inc", p, re.I)]
     pick = firmish[0] if firmish else min(parts, key=len)
     return pick[:80]
 
+
+_JS_SHELL = re.compile(
+    r"<div[^>]+id=[\"'](?:root|app|__next|__nuxt|svelte)[\"'][^>]*>\s*</div>|__NEXT_DATA__|window\.__NUXT__|"
+    r"enable javascript|requires javascript|javascript is (?:required|disabled)|ng-version=|data-reactroot|"
+    r"static\.wixstatic|webflow|framerusercontent|squarespace|gatsby",
+    re.I,
+)
 
 # ---------------------------------------------------------------------------------- fetch
 
@@ -292,6 +367,7 @@ async def _crawl(start: str, max_pages: int, fetch: Fetch, result: ScanResult, c
         return ex
 
     home_ex = ingest(home)
+    result.js_rendered = len(home_ex.text) < THIN_TEXT_CHARS and bool(_JS_SHELL.search(home.text[:200_000]))
     # breadth: fetch the best candidates from the homepage, then refill from new pages
     while len(pages) < max_pages and candidates:
         ranked = sorted(candidates.items(), key=lambda kv: (-kv[1][0], len(kv[1][1])))
@@ -322,6 +398,7 @@ async def _crawl(start: str, max_pages: int, fetch: Fetch, result: ScanResult, c
 def _analyse(pages: list[tuple[str, Extracted]], all_links, home_ex: Extracted, result: ScanResult) -> None:
     total_chars = sum(len(ex.text) for _, ex in pages)
     result.thin_content = total_chars < THIN_TEXT_CHARS
+    result.text_chars = total_chars
     result.firm_name_guess = _clean_title_firm(home_ex.title, home_ex.og_site_name)
 
     # text of the other pages, so a disclosure on a separate page counts as "elsewhere"
@@ -362,8 +439,9 @@ def _analyse(pages: list[tuple[str, Extracted]], all_links, home_ex: Extracted, 
             final.append(f)
 
     # site-level links
-    crs = next((h for h, t, _ in all_links if _is_crs_link(h, t)), None)
-    adv = next((h for h, t, _ in all_links if _is_adv_link(h, t)), None)
+    site_domains = {registrable_domain(urlparse(u).hostname or "") for u, _ in pages} or None
+    crs = next((h for h, t, _ in all_links if _is_crs_link(h, t, site_domains)), None)
+    adv = next((h for h, t, _ in all_links if _is_adv_link(h, t, site_domains)), None)
     result.form_crs_link = crs
     result.adv_link = adv
     home_url = pages[0][0] if pages else result.url

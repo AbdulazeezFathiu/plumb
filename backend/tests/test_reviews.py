@@ -203,6 +203,18 @@ def test_llm_monthly_cap(client, paid, rules, settings_env, db):
     assert flags == [True, True, False]
 
 
+def test_ai_prereview_switch(client, paid, rules, settings_env):
+    settings_env(ANTHROPIC_API_KEY="sk-test")
+    assert client.get("/api/firm").json()["ai_prereview"] is True  # on by default
+    r = client.patch("/api/firm", json={"ai_prereview": False})
+    assert r.status_code == 200 and r.json()["ai_prereview"] is False
+    make_review(client, content_text="hello")
+    assert rules.review_calls[-1]["use_llm"] is False
+    client.patch("/api/firm", json={"ai_prereview": True})
+    make_review(client, content_text="hello again")
+    assert rules.review_calls[-1]["use_llm"] is True
+
+
 def test_engine_unavailable_is_503(client, paid, monkeypatch):
     from app import review_adapter
 
