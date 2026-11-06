@@ -9,8 +9,9 @@
        JSON-LD into <head>,
      - saves it as dist/<route>/index.html (dist/index.html for /).
    The untouched shell is kept as dist/spa.html, which vercel.json serves for
-   app routes (/app/*, /login, /r/:id ...), marked noindex. It also writes
-   404.html, sitemap.xml, llms.txt and llms-full.txt, and fails the build if a
+   app routes (/app/*, /login, /r/:id ...), marked noindex; any other path
+   gets 404.html with status 404 (scripts/check-routes.mjs keeps vercel.json
+   and App.tsx in step). It also writes 404.html, sitemap.xml, llms.txt and llms-full.txt, and fails the build if a
    page comes out without its own text. AI crawlers mostly do not run
    JavaScript, so what is in these files is all they see. */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -82,7 +83,18 @@ const PAGE_SRC = {
 };
 const srcFor = (url) => PAGE_SRC[url] ?? (url.startsWith('/guides/') ? PAGE_SRC['/guides'] : []);
 
+/* Search Console / Bing Webmaster ownership tags, from build env vars (see
+   docs/SEARCH_CONSOLE.md). Only the home page needs them. Unset = no tag. */
+const verifyTags = [
+  ['google-site-verification', process.env.GOOGLE_SITE_VERIFICATION],
+  ['msvalidate.01', process.env.BING_SITE_VERIFICATION],
+]
+  .filter(([, v]) => v && /^[A-Za-z0-9_-]{8,128}$/.test(v.trim()))
+  .map(([n, v]) => `<meta name="${n}" content="${v.trim()}">`)
+  .join('\n');
+
 function page(url, { html, head }) {
+  if (url === '/' && verifyTags) head = `${verifyTags}\n${head}`;
   return stripHead(shell)
     .replace('</head>', `${head}\n${chunkTags(srcFor(url))}\n</head>`)
     .replace('<div id="root"></div>', `<div id="root" data-prerendered="${url}">${html}</div>`);
@@ -116,8 +128,18 @@ function decode(s) {
     .replace(/&amp;/g, '&');
 }
 
+/* Search engines cut meta descriptions at about 155 characters. */
+const MAX_DESCRIPTION = 155;
+function checkDescription(name, html) {
+  const m = html.match(/<meta name="description" content="([^"]*)"/);
+  if (!m) return problems.push(`${name}: no meta description`);
+  const text = decode(m[1]);
+  if (text.length > MAX_DESCRIPTION) problems.push(`${name}: meta description is ${text.length} chars (max ${MAX_DESCRIPTION}): "${text}"`);
+}
+
 // ------------------------------------------------------------------ pages
 const problems = [];
+checkDescription('index.html shell', shell);
 const routes = publicRoutes();
 for (const url of routes) {
   const out = render(url);
@@ -125,6 +147,9 @@ for (const url of routes) {
   if (words < 120) problems.push(`${url}: only ${words} words rendered`);
   if (!/<h1[\s>]/.test(out.html)) problems.push(`${url}: no <h1>`);
   if (/data-prerendered|<div id="root"><\/div>/.test(out.html)) problems.push(`${url}: nested root`);
+  checkDescription(url, out.head);
+  for (const [, href] of out.html.matchAll(/href="(\/guides\/[^"#?]+)"/g))
+    if (!routes.includes(href)) problems.push(`${url}: links to ${href}, which is not a page`);
   write(url === '/' ? 'index.html' : `${url.slice(1)}/index.html`, page(url, out));
 }
 
@@ -145,8 +170,17 @@ write(
   shell.replace('</head>', `<meta name="robots" content="noindex">\n${spaPreload}\n</head>`),
 );
 
-// A real 404 page for unknown static paths (e.g. a mistyped guide slug).
-write('404.html', page('/404', render('/404')).replace('</head>', '<meta name="robots" content="noindex">\n</head>'));
+// The 404 page. vercel.json sends only real SPA routes to spa.html, so every
+// other unknown path gets this file with HTTP status 404. Its head comes from
+// headFor's fallback, which is already noindex.
+const notFound = render('/404');
+checkDescription('404.html', notFound.head);
+if (!notFound.head.includes('noindex')) problems.push('404.html: not noindex');
+write('404.html', page('/404', notFound));
+
+// Every App.tsx route reachable through vercel.json, unknown paths left to 404.
+const { checkRoutes } = await import('./check-routes.mjs');
+problems.push(...checkRoutes({ prerendered: routes }).map((p) => `routes: ${p}`));
 
 if (problems.length) {
   console.error('prerender: pages came out wrong:\n  ' + problems.join('\n  '));

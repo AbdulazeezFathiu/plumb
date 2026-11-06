@@ -113,7 +113,7 @@ sqlite; the e2e suite has also been run green against Postgres 16 (`E2E_DATABASE
    the CSRF header and verifies the `Stripe-Signature` header instead.
    Also enable the Customer Portal (Settings > Billing > Customer portal) so "Manage billing"
    works, with cancellation allowed.
-6. **Domain.** Add `plumbcompliance.com` (and `www` redirecting to it) to the project. Mail is
+6. **Domain.** Add `plumbcompliance.com` (and `www` redirecting to it with 308, set 6 Nov 2026) to the project. Mail is
    sent from a subdomain (`mail.plumbcompliance.com`) set up in Resend, not from the apex.
 
 ## Each deploy
@@ -127,13 +127,22 @@ cd e2e && npm install && npx playwright test && cd ..   # real stack, Stripe san
 #   (cd backend && DATABASE_URL=<unpooled> uv run python scripts/migrate.py)
 git push            # Git integration builds a Preview; promote it, or:
 vercel --prod       # CLI deploy from the repo root
+# after production is live: tell IndexNow (Bing etc.) the pages changed
+cd frontend && node scripts/indexnow.mjs && cd ..   # --dry-run to preview; or pass paths
 ```
+
+The frontend build fails if any page's meta description is over 155 characters, if a home-page guide link points
+at a missing guide, or if `vercel.json` stops covering a route in `src/App.tsx` (`scripts/check-routes.mjs`, also
+runnable alone). Search Console and Bing setup: `docs/SEARCH_CONSOLE.md`.
 
 ## Smoke test after deploying
 
 1. `GET https://plumbcompliance.com/api/health` returns `{"ok": true, ...}`.
 2. `GET /api/pricing` shows `founding_remaining`.
 3. `/` loads, deep links such as `/app/reviews` load (SPA rewrite), `/docs` is 404 (production).
+   Unknown paths are a real 404: `curl -s -o /dev/null -w '%{http_code}' https://plumbcompliance.com/nonexistent`
+   prints `404` (dist/404.html; only the routes listed in `vercel.json` get `spa.html`), and
+   `https://www.plumbcompliance.com/` answers `308` to the apex (a Vercel domain setting, not vercel.json).
 4. Run a free check on a real adviser site; the report opens at `/r/<id>`.
 5. Sign up, choose a plan, pay with the real card (or the sandbox in Preview), confirm the
    dashboard goes from "Waiting for Stripe to confirm" to "plan is active" within seconds (the

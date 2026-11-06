@@ -46,6 +46,7 @@ const organization = {
   '@type': 'Organization',
   '@id': ORG_ID,
   name: SITE.name,
+  alternateName: 'Plumb Compliance',
   url: SITE.origin + '/',
   logo: `${SITE.origin}/logo.png`,
   image: `${SITE.origin}/og.png`,
@@ -158,7 +159,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Plumb · the compliance record for small investment advisers',
       description:
-        'For 1 to 5 person RIAs: check your website, LinkedIn and Instagram posts, client shout-outs and awards before they go out, and keep a dated record you can hand an examiner.',
+        'For 1 to 5 person RIAs: check website, LinkedIn and Instagram posts, client shout-outs and awards before they go out, and keep a dated record for an exam.',
       path,
       ogType: 'website',
       jsonLd: graph(software),
@@ -168,7 +169,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Pricing · Plumb: $249 a month or $1,990 a year',
       description:
-        'Plumb costs $249 a month, or $1,990 a year for the first 20 founding firms until 30 November 2026: price locked, setup with us in week one, an exam-ready binder in 14 days or your money back. 30 days money back on both plans.',
+        'Plumb costs $249 a month, or $1,990 a year for the first 20 founding firms until 30 November 2026, price locked. 30 days money back on both plans.',
       path,
       ogType: 'website',
       jsonLd: graph(software, faqPage(FAQ, '/pricing'), crumbs([['Plumb', '/'], ['Pricing', '/pricing']])),
@@ -178,7 +179,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Free SEC Marketing Rule website check for advisers · Plumb',
       description:
-        "Check an investment adviser's website against the SEC's December 2025 Marketing Rule risk alert: testimonials, ratings, performance and the Form CRS link. Free, no account.",
+        "Check an adviser website against the SEC's December 2025 Marketing Rule risk alert: testimonials, ratings, performance and Form CRS link. Free, no account.",
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -202,7 +203,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Security and data handling · Plumb: vendor due-diligence answers',
       description:
-        'What Plumb stores (no client account data), where it is hosted, encryption, access, 72-hour breach notice, backups and how you export and leave. Ready-made answers for your Reg S-P vendor file.',
+        'What Plumb stores (no client account data), where it is hosted, encryption, access, 72-hour breach notice and export. Answers for your Reg S-P vendor file.',
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -224,7 +225,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'The product · Plumb: marketing review and exam records for small RIAs',
       description:
-        'Everything in Plumb: marketing review log for website and social posts, promoters and ratings register, calendar, vendor register, policies starter, annual review, indexed exam binder, consultant seats and an optional AI pre-review.',
+        'Everything in Plumb: marketing review log for website and social posts, promoters register, calendar, vendor register, exam binder, optional AI pre-review.',
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -237,7 +238,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Sample compliance record for a small RIA · Plumb',
       description:
-        'See the record Plumb keeps for a made-up two-person adviser: a marketing review with its decision and fingerprint, the evidence chain, registers, calendar and the exam binder index. No account needed.',
+        'The record Plumb keeps for a made-up two-person adviser: a marketing review and its fingerprint, the evidence chain, registers, calendar and binder index.',
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -257,7 +258,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Compliance guides for small RIAs · Plumb',
       description:
-        'Plain, dated, sourced answers for one to five person investment advisers: the SEC Marketing Rule, testimonials, ratings, Form CRS, books and records, Reg S-P and the first-year calendar.',
+        'Plain, dated, sourced answers for 1 to 5 person RIAs: the SEC Marketing Rule, testimonials, ratings, Form CRS, books and records, Reg S-P and deadlines.',
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -294,45 +295,45 @@ export function headFor(pathname: string): Head {
   if (path === '/about')
     return page(
       'About Plumb · who runs it and how to reach a person',
-      'Plumb is a product of The Meridian Intelligence, a small software company, built for one to five person RIAs. Records and cited rules, not advice. Book a call or write to a person.',
+      'Plumb is a product of The Meridian Intelligence, a small software company, for 1 to 5 person RIAs. Records and cited rules, not advice. Reach a person.',
       'About Plumb',
       [],
     );
   if (path === '/terms')
     return page(
       'Terms of Service · Plumb',
-      'Plumb Terms of Service: record-keeping software, not legal advice, your CCO decides; plans, renewal, 30-day money-back guarantee and refunds, export, limitation of liability.',
+      'Plumb Terms of Service: record-keeping software, not legal advice, your CCO decides; plans, renewal, 30-day money back, refunds, export and liability.',
       'Terms of Service',
     );
   if (path === '/privacy')
     return page(
       'Privacy Policy · Plumb',
-      'What Plumb collects, why, who processes it, where it is stored (US East), how long it is kept, and how to see, correct or delete it. No advertising cookies, no selling of data.',
+      'What Plumb collects, why, who processes it, where it is stored (US East), how long, and how to see, correct or delete it. No ad cookies, no data sales.',
       'Privacy Policy',
     );
   if (path === '/dpa')
     return page(
       'Data Processing Addendum and Reg S-P service provider terms · Plumb',
-      'Plumb DPA: 72-hour breach notice to the firm, subprocessor list, full indexed export, records produced on request after cancellation, retention and deletion, and what happens if Plumb shuts down.',
+      'Plumb DPA: 72-hour breach notice, subprocessor list, full indexed export, records on request after cancellation, retention, deletion and shutdown terms.',
       'Data Processing Addendum',
     );
   if (path === '/vendor-review')
     return page(
       'Vendor due-diligence pack for your Reg S-P file · Plumb',
-      'Prefilled answers to a small RIA Regulation S-P vendor questionnaire: data held, US East hosting, encryption, access, subprocessors, 72-hour breach notice, backups, export and continuity. Printable.',
+      'Prefilled answers to a Reg S-P vendor questionnaire for small RIAs: data held, US East hosting, encryption, access, subprocessors, 72-hour breach notice.',
       'Vendor due-diligence pack',
       [faqPage(VENDOR_SECTIONS.flatMap((x) => x.items), '/vendor-review')],
     );
   if (path === '/call')
     return page(
       'Book a 15-minute call with the founder · Plumb',
-      'Ask whether Plumb fits your firm, walk through your website check, or go over vendor questions with the founder. Tell us when suits you; a reply within one business day.',
+      'Ask whether Plumb fits your firm, walk through your website check, or go over vendor questions with the founder. A reply within one business day.',
       'Book a call',
     );
   if (path === '/new-ria-checklist')
     return page(
       'What SEC examiners ask newly registered advisers for: a checklist · Plumb',
-      'A printable checklist for 1 to 5 person SEC-registered advisers: what a first SEC exam asks for (compliance program, Form ADV and CRS, marketing, code of ethics, custody, Reg S-P), with sources. Not legal advice.',
+      'Printable checklist for 1 to 5 person SEC-registered advisers: what a first exam asks for, from compliance program and Form ADV to custody and Reg S-P.',
       'New RIA exam checklist',
     );
   const m = /^\/guides\/([^/]+)$/.exec(path);
@@ -367,9 +368,10 @@ export function headFor(pathname: string): Head {
       updated: g.meta.updated,
     };
   }
+  // Anything else is a 404 (dist/404.html is prerendered from this).
   return {
-    title: 'Plumb',
-    description: SITE.description,
+    title: 'Page not found · Plumb',
+    description: 'Nothing is recorded at this address. Plumb keeps the compliance record for one to five person investment advisers.',
     path,
     ogType: 'website',
     jsonLd: [],

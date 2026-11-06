@@ -5,7 +5,7 @@ export const meta: GuideMeta = {
   slug: 'new-ria-compliance-calendar',
   title: 'New RIA compliance calendar: first-year deadlines',
   description:
-    'First-year deadlines for a newly SEC-registered adviser with a 31 December year end: Form ADV, brochure, code of ethics, 13F, Form PF, IARD renewal and IAR CE.',
+    'First-year deadlines for a newly SEC-registered adviser with a 31 December year end: Form ADV, brochure, code of ethics, 13F, Form PF, IARD and IAR CE.',
   published: '2026-10-30',
   updated: '2026-10-30',
   answer:

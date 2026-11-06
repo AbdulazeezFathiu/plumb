@@ -12,6 +12,14 @@ import { track } from '../track';
 import '../styles/convert.css';
 import '../styles/home.css';
 
+/* The guides linked from the home page (slugs must exist in src/guides; the
+   prerender fails on a /guides/ link that is not a real page). */
+const TOP_GUIDES: [slug: string, label: string, title: string][] = [
+  ['marketing-rule-checklist', 'Checklist', 'SEC Marketing Rule checklist for small RIAs'],
+  ['testimonials-endorsements-risk-alert-2025', 'Risk alert', 'Testimonials and endorsements: what the SEC found'],
+  ['five-star-wealth-manager-award-disclosure', 'Awards', 'How to disclose a Five Star Wealth Manager award'],
+];
+
 export function InlineCheck() {
   const nav = useNavigate();
   const [url, setUrl] = useState('');
@@ -341,6 +349,25 @@ export default function Landing() {
               <CallLink where="landing-company" />
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* --------------------------------------------------------- guides */}
+      <section id="guides" className="marked" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <span className="eyebrow">Guides</span>
+          <h2>Dated, sourced answers for small RIAs.</h2>
+          <div className="job-links guide-links" style={{ marginTop: 32 }}>
+            {TOP_GUIDES.map(([slug, label, title]) => (
+              <Link key={slug} to={`/guides/${slug}`}>
+                <span className="label">{label}</span>
+                <b>{title}</b>
+              </Link>
+            ))}
+          </div>
+          <p className="note" style={{ marginTop: 16 }}>
+            <Link to="/guides">All guides</Link>: Form CRS, books and records, Reg S-P vendors, the first-year calendar.
+          </p>
         </div>
       </section>
 

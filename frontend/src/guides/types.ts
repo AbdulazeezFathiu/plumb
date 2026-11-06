@@ -20,7 +20,7 @@ export interface GuideMeta {
   slug: string;
   /** Page <h1> and <title> (without " · Plumb"). Under ~65 chars where possible. */
   title: string;
-  /** Meta description, 140-160 chars, plain text. */
+  /** Meta description, 120-155 chars, plain text (the build fails above 155). */
   description: string;
   /** ISO date, YYYY-MM-DD */
   published: string;
