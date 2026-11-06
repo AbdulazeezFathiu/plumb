@@ -47,3 +47,20 @@ def test_admin_funnel_counts_and_excludes_internal(client, settings_env, db):
     assert sum(sum(v.values()) for v in d["by_day"].values()) == d["events"]
     # counts only: no emails or names anywhere in the response
     assert "@" not in r.text and "Jane" not in r.text
+
+
+def test_activate_internal_firm_only(client, settings_env):
+    settings_env(ADMIN_FUNNEL_TOKEN="t0k3n-long-random")
+    auth = {"Authorization": "Bearer t0k3n-long-random", "X-Requested-With": "plumb"}
+    signup(client, email="sample+walkthrough@plumbcompliance.com", firm_name="Sample Advisers LLC")
+    client.post("/api/auth/logout", headers={"X-Requested-With": "plumb"})
+    signup(client, email="owner@realfirm.example", firm_name="Real Firm LLC")
+    client.post("/api/auth/logout", headers={"X-Requested-With": "plumb"})
+    url = "/api/admin/internal-firm/activate"
+    assert client.post(url, json={"email": "sample+walkthrough@plumbcompliance.com"},
+                       headers={"X-Requested-With": "plumb"}).status_code == 401
+    assert client.post(url, json={"email": "owner@realfirm.example"}, headers=auth).status_code == 403
+    r = client.post(url, json={"email": "sample+walkthrough@plumbcompliance.com"}, headers=auth)
+    assert r.status_code == 200 and r.json()["plan_status"] == "active"
+    f = client.get("/api/admin/funnel", headers=auth).json()
+    assert f["excluded_internal_firms"] == 1

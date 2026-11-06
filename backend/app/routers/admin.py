@@ -13,19 +13,21 @@ from collections import Counter, defaultdict
 from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DBSession
 
 from ..config import get_settings
 from ..db import get_db, utcnow
-from ..models import CallRequest, FunnelEvent, Membership, ReportRequest, User
+from ..models import CallRequest, Firm, FunnelEvent, Membership, ReportRequest, User
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 STEPS = ["landing_view", "scan_created", "scan_finished", "report_viewed", "report_cta", "signup_started",
          "checkout_created", "paid"]
-_INTERNAL_EMAIL = re.compile(r"^(smoke|livecheck)\+", re.I)
-_TEST_WORD = re.compile(r"\btest\b|^(smoke|livecheck)\+", re.I)
+_INTERNAL_EMAIL = re.compile(r"^(smoke|livecheck|sample)\+", re.I)
+_INTERNAL_ACCOUNT = re.compile(r"^(smoke|livecheck|sample)\+[a-z0-9._-]+@plumbcompliance\.com$", re.I)
+_TEST_WORD = re.compile(r"\btest\b|^(smoke|livecheck|sample)\+", re.I)
 
 
 def _authorize(request: Request) -> None:
@@ -93,3 +95,34 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
         "report_cta": dict(ctas.most_common()),
         "top_referrers": [{"host": h, "events": n} for h, n in refs.most_common(15)],
     }
+
+
+class InternalFirmIn(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+
+
+@router.post("/internal-firm/activate")
+def activate_internal_firm(body: InternalFirmIn, request: Request, db: DBSession = Depends(get_db)):
+    """Give an INTERNAL demo firm (every member is sample+/smoke+/livecheck+ @plumbcompliance.com) an
+    active monthly plan without Stripe, for recordings and smoke tests. Refuses any other firm, so it
+    cannot be used to grant a customer free access. Internal firms are excluded from the funnel."""
+    _authorize(request)
+    email = body.email.strip().lower()
+    if not _INTERNAL_ACCOUNT.match(email):
+        raise HTTPException(403, "only internal sample+/smoke+/livecheck+ accounts")
+    user = db.execute(select(User).where(User.email == email)).scalars().first()
+    if user is None:
+        raise HTTPException(404, "no such user")
+    firm_ids = db.execute(select(Membership.firm_id).where(Membership.user_id == user.id)).scalars().all()
+    if len(firm_ids) != 1:
+        raise HTTPException(409, "user is not in exactly one firm")
+    firm = db.get(Firm, firm_ids[0])
+    members = db.execute(select(User.email).join(Membership, Membership.user_id == User.id)
+                         .where(Membership.firm_id == firm.id)).scalars().all()
+    if not all(_INTERNAL_ACCOUNT.match(m or "") for m in members):
+        raise HTTPException(403, "firm has non-internal members")
+    if firm.stripe_subscription_id or firm.stripe_customer_id:
+        raise HTTPException(409, "firm has a Stripe billing record; not an internal demo firm")
+    firm.plan, firm.plan_status = "monthly", "active"
+    db.commit()
+    return {"firm_id": firm.id, "plan": firm.plan, "plan_status": firm.plan_status}
