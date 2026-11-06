@@ -5,7 +5,7 @@ import { ChainLog } from '../components/ChainLog';
 import { CompareSection, Faq, PricingSection } from '../components/Sections';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { CONTACT_EMAIL, mailto } from '../contact';
-import { CallCta, CallLink } from '../components/CallCta';
+import { CallCta } from '../components/CallCta';
 import { FOUNDER_STORY, LEGAL } from '../legal';
 import { track } from '../track';
 import '../styles/convert.css';
@@ -54,9 +54,8 @@ export default function Landing() {
           <span className="eyebrow">Compliance records for small investment advisers</span>
           <h1>The compliance record an examiner asks for, kept straight.</h1>
           <p className="lede">
-            For the adviser who owns the firm and is also its Chief Compliance Officer. Plumb keeps the marketing review log,
-            the registers and the calendar that the Marketing Rule and the books and records rule expect, and shows if any
-            of it was changed after the fact.
+            For the adviser who is also the firm's CCO. Plumb keeps your marketing reviews, registers and deadlines in one
+            record an examiner can rely on, and shows if anything was changed later.
           </p>
           <div className="actions">
             <Link className="button" to="/check">
@@ -66,13 +65,7 @@ export default function Landing() {
               See a sample record
             </Link>
           </div>
-          <p className="hero-note">Free check · about a minute · no account · $1,990 a year founding, 30 days money back</p>
-          <p className="hero-note founder-note">
-            Built by <Link to="/about">{LEGAL.founder}, founder</Link> ·{' '}
-            <CallLink where="landing-hero" className="inline-link">
-              Book a 15-minute call
-            </CallLink>
-          </p>
+          <p className="hero-note">Free check · about a minute · no account</p>
         </div>
         <div className="wrap">
           <div className="ruler" aria-hidden="true" />
