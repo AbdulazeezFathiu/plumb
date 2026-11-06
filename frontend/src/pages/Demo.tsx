@@ -80,6 +80,7 @@ export default function Demo() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked">
         <div className="wrap">
           <span className="eyebrow">Sample record · read only</span>
@@ -355,6 +356,7 @@ export default function Demo() {
           </div>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

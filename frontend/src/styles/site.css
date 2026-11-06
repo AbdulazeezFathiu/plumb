@@ -407,7 +407,7 @@
   flex-direction: column;
 }
 .price-sheet .figure { margin: 8px 0 18px; }
-.price-sheet .figure p { font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--faint); max-width: none; }
+.price-sheet .figure p { font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--quiet); max-width: none; }
 .price-sheet .lead-in { font-size: 14.5px; color: var(--quiet); margin: 0 0 22px; }
 .price-sheet .ledger { margin-top: auto; margin-bottom: 22px; }
 .price-sheet .button { align-self: flex-start; }

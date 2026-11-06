@@ -44,6 +44,7 @@ export default function Security() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked">
         <div className="wrap narrow">
           <span className="eyebrow">Security and data handling</span>
@@ -129,6 +130,7 @@ export default function Security() {
           <CallCta where="security" text="Rather go through it on a call?" />
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

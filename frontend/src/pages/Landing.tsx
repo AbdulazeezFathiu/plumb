@@ -80,6 +80,7 @@ export default function Landing() {
     <div className="site home">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
 
       {/* ---------------------------------------------------------- hero */}
       <div className="marked first">
@@ -411,6 +412,7 @@ export default function Landing() {
         </div>
       </section>
 
+      </main>
       <SiteFooter />
       <StickyCta />
     </div>

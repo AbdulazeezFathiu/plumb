@@ -13,6 +13,7 @@ export default function PricingPage() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked" style={{ paddingBottom: 72 }}>
         <div className="wrap">
           <span className="eyebrow">Pricing</span>
@@ -39,6 +40,7 @@ export default function PricingPage() {
           </div>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

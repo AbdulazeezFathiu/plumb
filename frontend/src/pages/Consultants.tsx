@@ -18,6 +18,7 @@ export default function Consultants() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked">
         <div className="wrap narrow">
           <span className="eyebrow">For compliance consultants</span>
@@ -88,6 +89,7 @@ export default function Consultants() {
           </div>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

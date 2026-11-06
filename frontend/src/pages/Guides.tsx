@@ -12,6 +12,7 @@ export function GuidesIndex() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked">
         <div className="wrap narrow">
           <span className="eyebrow">Guides</span>
@@ -34,6 +35,7 @@ export function GuidesIndex() {
         </div>
       </section>
       <GuideCta />
+      </main>
       <SiteFooter />
     </div>
   );
@@ -69,6 +71,7 @@ export function GuidePage() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <article className="marked guide">
         <div className="wrap narrow">
           <nav className="crumbs" aria-label="Breadcrumb">
@@ -145,6 +148,7 @@ export function GuidePage() {
         </div>
       </article>
       <GuideCta />
+      </main>
       <SiteFooter />
     </div>
   );

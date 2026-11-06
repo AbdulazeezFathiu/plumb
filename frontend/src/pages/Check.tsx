@@ -128,6 +128,7 @@ export default function Check() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked check-page">
         <div className="wrap narrow">
           <span className="eyebrow">Free check</span>
@@ -238,6 +239,7 @@ export default function Check() {
           </p>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

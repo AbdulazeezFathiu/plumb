@@ -14,6 +14,7 @@ export default function About() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked">
         <div className="wrap narrow">
           <span className="eyebrow">About Plumb</span>
@@ -56,6 +57,7 @@ export default function About() {
           </div>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );

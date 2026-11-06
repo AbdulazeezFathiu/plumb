@@ -15,6 +15,7 @@ function LegalPage({ eyebrow, title, intro, slug, children }: { eyebrow: string;
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <article className="marked guide legal">
         <div className="wrap narrow">
           <nav className="crumbs" aria-label="Breadcrumb">
@@ -39,6 +40,7 @@ function LegalPage({ eyebrow, title, intro, slug, children }: { eyebrow: string;
           </p>
         </div>
       </article>
+      </main>
       <SiteFooter />
     </div>
   );

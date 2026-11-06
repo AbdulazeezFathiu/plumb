@@ -61,6 +61,7 @@ export default function Product() {
     <div className="site">
       <Scaffold />
       <SiteHeader />
+      <main id="main">
       <section className="marked">
         <div className="wrap">
           <span className="eyebrow">The product</span>
@@ -155,6 +156,7 @@ export default function Product() {
           </div>
         </div>
       </section>
+      </main>
       <SiteFooter />
     </div>
   );
