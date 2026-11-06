@@ -47,6 +47,7 @@
   color: var(--ink);
 }
 .paste-check .row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+.paste-check .row > select { max-width: 100%; min-width: 0; }
 .paste-check select,
 .check-form select {
   font: inherit;
