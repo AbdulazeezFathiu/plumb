@@ -14,7 +14,7 @@ export const LEGAL = {
   entity: 'Plumb, a product of The Meridian Intelligence',
   /** Shown under the entity name. Set to null once incorporated. */
   entityNote:
-    'Plumb is a product of The Meridian Intelligence, a small software company. At checkout the seller shows as The Meridian Intelligence, and card statements show PLUMBCOMPLIANCE.COM. If Plumb later moves into a separate company, that company takes over these terms and every customer is told by email; nothing in your plan or your records changes.' as
+    'Plumb is a product of The Meridian Intelligence, a small software company. At checkout the seller shows as The Meridian Intelligence, and card statements show PLUMBCOMPLIANCE.COM. If Plumb\'s business is transferred to another company, that company takes over these terms and every customer is told by email first; nothing in your plan or your records changes.' as
       string | null,
   /** Registered or mailing address. PLACEHOLDER: null until there is a real one. */
   address: null as string | null,
@@ -33,7 +33,7 @@ export const ABOUT_TEXT =
 
 /** For careful buyers: the accountable person is named privately, not on the site. */
 export const ACCOUNTABLE_LINE =
-  'A named, accountable founder is available to customers on request for vendor due diligence, under NDA if you need one.';
+  'A named, accountable founder is identified to customers during vendor due diligence on request.';
 
 /** The short company line used on the landing page. */
 export const COMPANY_LINE = 'Plumb is a product of The Meridian Intelligence, a small software company.';

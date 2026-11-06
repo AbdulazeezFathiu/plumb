@@ -8,6 +8,7 @@ import { Wordmark } from '../components/Mark';
 import { DISCLAIMER, Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { usePricing } from '../components/Sections';
 import { CONTACT_EMAIL, mailto } from '../contact';
+import { UPGRADE_SHORT } from '../offer';
 import { plumbFor } from '../plumbFor';
 import { track } from '../track';
 import '../styles/convert.css';
@@ -278,8 +279,7 @@ function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: stri
       </div>
       <p className="note next-terms">
         {p.guarantee_days}-day money back on your first payment. Founding annual (${p.founding_usd_per_year.toLocaleString('en-US')}
-        a year, first {p.founding_total ?? 20} firms) is on the <Link to="/pricing">pricing page</Link>, and you can upgrade to it
-        within 60 days of starting monthly.
+        a year, first {p.founding_total ?? 20} firms) is on the <Link to="/pricing">pricing page</Link>. {UPGRADE_SHORT}
       </p>
       <p className="note">
         Next:{' '}

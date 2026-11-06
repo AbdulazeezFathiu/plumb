@@ -23,7 +23,7 @@ const dist = join(root, 'dist');
 const ssrDir = join(root, 'dist-ssr');
 
 const ssr = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
-const { render, renderGuideBody, publicRoutes, GUIDES, SITE, ready } = ssr;
+const { render, renderGuideBody, publicRoutes, GUIDES, SITE, OFFER_TEXT: O, ready } = ssr;
 await ready; // page chunks are lazy in the client; load them all before rendering
 
 const shell = readFileSync(join(dist, 'index.html'), 'utf8');
@@ -73,6 +73,7 @@ const PAGE_SRC = {
   '/demo': ['src/pages/Demo.tsx'],
   '/guides': ['src/pages/Guides.tsx'],
   '/about': ['src/pages/About.tsx'],
+  '/consultants': ['src/pages/Consultants.tsx'],
   '/terms': ['src/pages/Legal.tsx'],
   '/privacy': ['src/pages/Legal.tsx'],
   '/dpa': ['src/pages/Legal.tsx'],
@@ -185,20 +186,23 @@ const facts = `## Key facts
 - Reg S-P vendor register: service providers that touch customer information, due diligence date, the evidence that the provider will notify the firm within 72 hours of a breach (contract, the vendor's published terms, a written attestation, or none yet; the rule requires oversight, not a contract), next review date. Regulation S-P amendments apply to smaller entities from 3 June 2026.
 - Written policies starter (a template drafted from a questionnaire, which the CCO edits and adopts) and an annual review checklist (Rule 206(4)-7).
 - Exam binder: an indexed PDF laid out like a typical document request plus a ZIP of every source record (CSV registers, the review log with content, the hash chain with its verification result). Always available, including after canceling.
-- Team seats: up to five per firm, including a read-only seat for an outside compliance consultant. Plumb works alongside consultants and broad platforms such as Smartria; it does not replace advice.
+- Team seats: up to five seats per firm that can record, owner included. Read-only seats for outside compliance consultants are free and do not count toward the five; consultant sign-ins and downloads are logged in the firm's evidence chain for the owner, who can remove access at any time. Plumb pays consultants nothing. Plumb works alongside consultants and broad platforms such as Smartria; it does not replace advice (${SITE.origin}/consultants).
 - State-registered firms: the record applies the same way; Form CRS and the federal Marketing Rule and Reg S-P texts are SEC items, and state advertising and privacy rules apply instead.
 - Free check (${SITE.origin}/check): reads up to 8 pages of an adviser website, or checks pasted text such as a LinkedIn or Instagram post (${SITE.origin}/check?mode=text), for testimonials, third-party ratings, performance figures, projected returns and "as seen in" claims, against the SEC Division of Examinations risk alert of 16 December 2025. No account, no AI. If it cannot read enough of a site it says so instead of showing a clean result. "No issues found" does not mean compliant.
 - Contact: hello@plumbcompliance.com, or book a 15-minute call at ${SITE.origin}/call
-- Company: Plumb is a product of The Meridian Intelligence, a small software company (${SITE.origin}/about). A named accountable founder is available to customers on request for vendor due diligence.
-- Client data: no client account data (no account numbers, SSNs, holdings or client lists). The promoters register can name the people behind testimonials a firm publishes (often clients, by name or initials), so firms should list Plumb as a service provider on their Reg S-P vendor inventory.
+- Company: Plumb is a product of The Meridian Intelligence, a small software company (${SITE.origin}/about). A named, accountable founder is identified to customers during vendor due diligence on request.
+- Client data: no client account data (no account numbers, SSNs, holdings or client lists). The promoters register can name the people behind testimonials a firm publishes (often clients, by name or initials), so firms should treat Plumb as a service provider under their Reg S-P oversight policies and procedures and list it in their vendor inventory (an inventory is good practice and what examiners ask to see; the rule requires the oversight policies and procedures).
 
 ## Pricing (checked ${SITE.reviewed})
 
-- Founding: ${usd(SITE.foundingUsdPerYear)} a year, prepaid, for the first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}; price locked while subscribed.
-- Monthly: ${usd(SITE.monthlyUsd)} a month, no commitment.
-- Founding Firm offer also includes done-with-you setup in week one and an exam-ready binder in 14 days or a full refund (about the completeness of the binder, never about exam outcomes); refer a firm and both get 3 months added. Terms: ${SITE.origin}/terms#founding
-- Monthly: no contract, cancel any time, setup not included. Firms that start monthly before the founding offer closes can upgrade to Founding within 60 days of starting and keep founding pricing.
-- Both plans include everything, for one firm. Paid at signup by card (Stripe). ${SITE.guaranteeDays}-day money-back guarantee on the first payment, once per firm. No free trial; the free check is the free part.
+- ${O.OFFER_SUMMARY}
+- Monthly: ${usd(SITE.monthlyUsd)} a month for any firm, no contract, cancel any time, setup not included.
+- Founding: ${usd(SITE.foundingUsdPerYear)} a year, prepaid, for the first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}; price locked while subscribed; done-with-you setup in week one; refer a firm and both get 3 months added. Terms: ${SITE.origin}/terms#founding
+- ${O.BINDER_GUARANTEE}. ${O.BINDER_COMPLETE_DEFINITION} ${O.BINDER_REFUND} ${O.BINDER_SCOPE}
+- Upgrade path: ${O.UPGRADE_PATH}
+- ${O.MONEY_BACK}
+- ${O.AFTER_CLOSE}
+- Both plans include everything, for one firm. Paid at signup by card (Stripe). No free trial; the free check is the free part.
 - Other options: compliance consultants (advice, annual reviews, mock exams), Comply for RIA (formerly RIA in a Box) and Smartria (broad platforms; Smartria is included for XYPN members) do not publish prices. Plumb works alongside them; see ${SITE.origin}/guides/plumb-vs-ria-in-a-box-vs-smartria.
 `;
 
@@ -210,7 +214,7 @@ const llms = `# Plumb
 
 > ${about}
 
-Website: ${SITE.origin}. Pricing: ${usd(SITE.foundingUsdPerYear)} a year (Founding, first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}) or ${usd(SITE.monthlyUsd)} a month, ${SITE.guaranteeDays}-day money back, free website check at ${SITE.origin}/check. Full text of this site in one file: ${SITE.origin}/llms-full.txt
+Website: ${SITE.origin}. Pricing: ${usd(SITE.monthlyUsd)} a month for any firm, or ${usd(SITE.foundingUsdPerYear)} a year (Founding, first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}; monthly only after that), ${SITE.guaranteeDays}-day money back, free website check at ${SITE.origin}/check. Full text of this site in one file: ${SITE.origin}/llms-full.txt
 
 ${facts}
 ## Pages
@@ -226,6 +230,7 @@ ${facts}
 - [What examiners ask new RIAs for](${SITE.origin}/new-ria-checklist): a printable checklist for newly registered advisers.
 - [Vendor due-diligence pack](${SITE.origin}/vendor-review): prefilled Regulation S-P service provider questionnaire for the firm's vendor file.
 - [About](${SITE.origin}/about): who runs Plumb and how to reach a person.
+- [For compliance consultants](${SITE.origin}/consultants): a free read-only seat in each client's record, no compensation paid to consultants, access logged for the firm owner.
 - [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; reply within one business day.
 - [Terms of Service](${SITE.origin}/terms), [Privacy Policy](${SITE.origin}/privacy), [Data Processing Addendum](${SITE.origin}/dpa): including 72-hour breach notice, subprocessors, export, retention and continuity terms.
 

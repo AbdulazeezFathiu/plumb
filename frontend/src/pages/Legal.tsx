@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { LEGAL, SUBPROCESSORS } from '../legal';
+import { AFTER_CLOSE, BINDER_COMPLETE_DEFINITION, BINDER_GUARANTEE, BINDER_REFUND, BINDER_SCOPE, UPGRADE_PATH } from '../offer';
 import { track } from '../track';
 import '../styles/convert.css';
 
@@ -129,11 +130,9 @@ export function Terms() {
 
       <h2 id="founding">4A. Founding Firm terms</h2>
       <p>
-        These apply to firms on the Founding plan, open to the first 20 firms until 30 November 2026. A firm that starts on the
-        monthly plan before then may upgrade to the Founding plan from the billing page within 60 days of its first monthly
-        payment, even after 30 November 2026, while a founding place is free. On upgrade, Stripe charges the Founding price
-        less a credit for the unused part of the current month, and these terms apply from that day, including the 14-day
-        binder guarantee.
+        These apply to firms on the Founding plan, open to the first 20 firms until 30 November 2026. {UPGRADE_PATH} On
+        upgrade, Stripe charges the Founding price less a credit for the unused part of the current month, and the 14-day
+        binder guarantee applies from that day. {AFTER_CLOSE}
       </p>
       <ul>
         <li>
@@ -149,13 +148,7 @@ export function Terms() {
           firm's.
         </li>
         <li>
-          <b>Exam-ready binder in 14 days, or a full refund.</b> "Exam-ready" means only this: within 14 days of the firm
-          finishing the setup questionnaire and sending its materials, each Plumb-held category of the exam binder index
-          holds the firm's records. Those categories are: advertising and marketing (the review records and the promoters
-          and ratings register for the material sent), written policies and procedures (a drafted manual), regulatory filings
-          and deadlines (the compliance calendar), service providers (the vendors the firm names), and the integrity of the
-          record (an evidence chain that verifies). If any of them does not, the firm may ask for a full refund of its
-          Founding payment within 30 days after the 14-day period ends.
+          <b>{BINDER_GUARANTEE}.</b> {BINDER_COMPLETE_DEFINITION} {BINDER_REFUND}
           <ul>
             <li>
               Not included: categories the index marks "Keep with your records" (for example client files, trading records,
@@ -165,10 +158,7 @@ export function Terms() {
             <li>
               The 14 days pause while we are waiting on the firm for materials or answers we have asked for in writing.
             </li>
-            <li>
-              This guarantee is about the completeness of the binder only. It is not a promise about the outcome of any
-              examination, any deficiency letter or any other regulatory result, which depend on the firm's own practices.
-            </li>
+            <li>{BINDER_SCOPE} Those depend on the firm's own practices.</li>
             <li>It applies once per firm, and a refund under it ends the subscription, as in section 5.</li>
           </ul>
         </li>
@@ -182,12 +172,58 @@ export function Terms() {
         </li>
       </ul>
 
+      <h2 id="consultants">4B. Consultant seats</h2>
+      <p>
+        These apply to an outside compliance consultant, auditor or similar adviser (a "consultant") whom a firm invites to a
+        read-only seat, and to the firm that invites them. See also <Link to="/consultants">the consultants page</Link>.
+      </p>
+      <ul>
+        <li>
+          <b>Free, and outside the firm's seats.</b> A read-only seat costs the firm and the consultant nothing and does not
+          count toward the firm's five seats that can record. The consultant can see and export the firm's record and cannot
+          change it.
+        </li>
+        <li>
+          <b>The client pays Plumb directly.</b> The firm's subscription is between the firm and Plumb. Plumb never bills a
+          consultant and never takes payment through one.
+        </li>
+        <li>
+          <b>No compensation to consultants.</b> Plumb pays no referral fee, commission, discount, credit or other compensation,
+          in cash or in kind, to a consultant for recommending Plumb or for a client's subscription, so the consultant's advice
+          stays independent. The referral months in section 4A are for subscribing firms only.
+        </li>
+        <li>
+          <b>Confidentiality.</b> The firm's records remain the firm's data under these terms and the DPA. A consultant may
+          use what they see only for their work for that firm, must keep it confidential, and must not use the seat for any
+          other firm or purpose. Each login belongs to one firm.
+        </li>
+        <li>
+          <b>Access is logged.</b> When a consultant joins, signs in, downloads the binder or an export, or has access
+          removed, an entry is written to the firm's evidence chain, where the firm's owner can see it.
+        </li>
+        <li>
+          <b>Revocation.</b> The firm's owner can remove a consultant's access at any time from the Team page, with or without
+          an active plan. Removal ends the consultant's sessions at once and is logged. Access also ends if the consultant
+          asks, by writing to {mail}.
+        </li>
+        <li>
+          <b>The consultant's own work.</b> The firm's annual review record in Plumb is an input to a consultant's own review,
+          not a substitute for it. Plumb gives no advice to the firm or the consultant, and the consultant's conclusions are
+          their own.
+        </li>
+      </ul>
+
       <h2>5. 30-day money-back guarantee and refunds</h2>
       <ul>
         <li>
           <b>30 days, full refund.</b> If you ask within 30 days of your first payment, we refund that payment in full to the
           card you paid with. Write to {mail}; there is no form. This applies to both plans, once per firm. Founding firms
           also have the binder guarantee in section 4A.
+        </li>
+        <li>
+          <b>Upgrade charge.</b> If you upgrade from monthly to Founding (section 4A), the 30-day money-back guarantee also
+          covers the upgrade charge: if you ask within 30 days of upgrading, we refund that charge in full to the card you
+          paid with.
         </li>
         <li>
           After the first 30 days, payments are not refundable and periods are not prorated, except where the law requires
@@ -358,8 +394,8 @@ export function Privacy() {
       <h2>5. Who we share it with</h2>
       <p>
         Only with the service providers that run parts of Plumb for us, listed with what each one holds in the{' '}
-        <Link to="/dpa#subprocessors">subprocessor list</Link>, and where the law requires it. If Plumb is incorporated, merged or
-        sold, the information passes to the company that continues the service, under this policy.
+        <Link to="/dpa#subprocessors">subprocessor list</Link>, and where the law requires it. If Plumb's business is transferred to another company, the
+        information passes to the company that continues the service, under this policy, and we tell you by email first.
       </p>
 
       <h2>6. Where it is stored</h2>
@@ -556,8 +592,8 @@ export function Dpa() {
           export throughout, send each firm that asks a full export, and refund the unused part of any prepaid yearly plan.
         </li>
         <li>
-          If Plumb is incorporated, sold or merged, the company that continues the service takes on this DPA, and we tell every
-          firm by email.
+          If Plumb's business is transferred to another company, that company takes on this DPA as the continuing provider,
+          and we tell every firm by email before the transfer takes effect.
         </li>
       </ul>
 

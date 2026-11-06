@@ -467,9 +467,23 @@ export interface TeamInvite {
 export interface Team {
   members: TeamMember[];
   invites: TeamInvite[];
+  /** Seats that can record, owner included. Read-only consultant seats do not count toward these. */
   seats: number;
   seats_used: number;
+  /** Free read-only (consultant) seats, capped separately. */
+  read_only_seats?: number;
+  read_only_seats_used?: number;
   you_are_owner: boolean;
+  /** Consultant sign-ins, exports, joins and removals (owner only; empty for everyone else). */
+  consultant_activity?: ConsultantActivity[];
+}
+export interface ConsultantActivity {
+  seq: number;
+  kind: string;
+  at: string;
+  actor: string | null;
+  what: string | null;
+  user_email: string | null;
 }
 
 export interface ReadinessItem {
@@ -747,6 +761,17 @@ const KIND_SUMMARY: Record<string, string> = {
   'team.invite_revoked': 'Seat invitation revoked',
   'team.joined': 'Joined the firm',
   'team.removed': 'Access removed',
+  'consultant.signed_in': 'Consultant signed in',
+  'consultant.exported': 'Consultant downloaded',
+  'consultant.access_revoked': 'Consultant access revoked',
+};
+
+/** What a consultant downloaded (consultant.exported payload.what). */
+export const EXPORT_LABEL: Record<string, string> = {
+  binder_pdf: 'the exam binder PDF',
+  export_zip: 'the full export (ZIP)',
+  policies_pdf: 'the policies and procedures PDF',
+  annual_review_pdf: 'an annual review PDF',
 };
 
 function toEvent(e: Json): EvidenceEvent {
@@ -755,6 +780,7 @@ function toEvent(e: Json): EvidenceEvent {
   if (!summary) {
     const base = KIND_SUMMARY[e.kind] ?? e.kind;
     const what =
+      (e.kind === 'consultant.exported' && p.what ? EXPORT_LABEL[p.what] ?? p.what : null) ??
       p.title ??
       p.record?.name ??
       (p.review_id != null ? `review #${p.review_id}` : null) ??

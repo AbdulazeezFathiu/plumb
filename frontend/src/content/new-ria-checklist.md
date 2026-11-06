@@ -65,8 +65,8 @@ The 2024 amendments now apply to all SEC-registered advisers: smaller advisers (
 
 - [ ] Written policies and procedures for administrative, technical and physical safeguards, and for disposal of customer information
 - [ ] Incident response program to detect, respond to and recover from unauthorized access, including how you assess and contain an incident
-- [ ] Customer notice procedure: notify affected individuals as soon as practicable, and no later than 30 days after becoming aware, unless a documented investigation finds substantial harm is not reasonably likely
-- [ ] Service provider oversight: a list of vendors that hold customer information, your due diligence and monitoring, and how each will notify you within 72 hours of a breach
+- [ ] Customer notice procedure: when sensitive customer information was, or is reasonably likely to have been, accessed or used without authorization, notify affected individuals as soon as practicable, but not later than 30 days after becoming aware, unless a reasonable investigation finds it has not been, and is not reasonably likely to be, used in a way that would result in substantial harm or inconvenience (the US Attorney General can ask for a delay on national security or public safety grounds)
+- [ ] Service provider oversight: the written policies and procedures the rule requires for overseeing vendors that hold customer information, your due diligence and monitoring, and how each will notify you within 72 hours of a breach; a vendor inventory is good practice and is what examiners ask to see
 - [ ] Written records of all of the above, including any incidents and notice decisions
 - [ ] If you offer covered accounts, a written identity theft prevention program (Regulation S-ID)
 

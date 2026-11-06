@@ -16,7 +16,7 @@ export const meta: GuideMeta = {
   description:
     'A paragraph-by-paragraph SEC Marketing Rule checklist for small RIAs: general prohibitions, testimonials, ratings, performance, records and Form ADV 5.L.',
   published: '2026-10-30',
-  updated: '2026-10-30',
+  updated: '2026-11-06',
   answer:
     'Before any advertisement goes out, check it against Rule 206(4)-1 in order: is it an advertisement under (e)(1); does it avoid the seven general prohibitions in (a)(1) to (a)(7); do testimonials, endorsements and ratings carry the (b) and (c) disclosures; does performance meet (d)(1) to (d)(7); is a copy and the substantiation kept under Rule 204-2; and does Form ADV Item 5.L still match what you actually use.',
   sources: [
@@ -132,7 +132,30 @@ export default function Body() {
           </tr>
           <tr>
             <td>(b)(3)</td>
-            <td>No compensated promoter is an ineligible person (disqualifying events in the past ten years).</td>
+            <td>
+              You do not compensate, directly or indirectly, a promoter you know or should know is an ineligible person when
+              the testimonial or endorsement is disseminated. An ineligible person ((e)(9)) is one subject to a disqualifying
+              Commission action ((e)(3): an SEC opinion or order barring, suspending or prohibiting the person from acting in
+              any capacity under the federal securities laws, with no lookback, for as long as it is in effect) or to a
+              disqualifying event ((e)(4): certain convictions, final orders, injunctions and SEC cease and desist orders in
+              the past ten years). The definition also reaches the ineligible person's employees, officers and directors and
+              others with similar status or functions within the scope of association, its general partners if it is a
+              partnership, and its elected managers if it is a manager-managed LLC.
+            </td>
+          </tr>
+          <tr>
+            <td>(b)(4)</td>
+            <td>
+              Exemptions. (i) No compensation or de minimis compensation ($1,000 or less in the preceding 12 months): (b)(2)(ii)
+              and (b)(3) do not apply. (ii) Your own partners, officers, directors or employees, or a person that controls, is
+              controlled by or is under common control with you (or its partners, officers, directors or employees): (b)(1)
+              and (b)(2)(ii) do not apply, if the affiliation is readily apparent or disclosed and you document the person's
+              status; (b)(3) still applies. (iii) A broker-dealer registered with the SEC: (b)(1) does not apply to a
+              recommendation subject to Regulation Best Interest, (b)(1)(ii) and (iii) do not apply when given to someone who
+              is not a retail customer, and (b)(3) does not apply if the broker-dealer is not subject to statutory
+              disqualification under Exchange Act section 3(a)(39). (iv) A person covered by Rule 506(d) of Regulation D for
+              a Rule 506 offering, whose involvement would not disqualify the offering: (b)(3) does not apply.
+            </td>
           </tr>
           <tr>
             <td>(c)(1)</td>

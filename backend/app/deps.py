@@ -78,6 +78,14 @@ def owner_ctx(ctx: Ctx = Depends(writable_ctx)) -> Ctx:
     return ctx
 
 
+def revoking_owner_ctx(ctx: Ctx = Depends(current_ctx)) -> Ctx:
+    """Taking access away: the owner only, with or without an active plan. A lapsed plan must
+    never stop an owner from ending a consultant's or colleague's access to the record."""
+    if ctx.role != "owner":
+        raise HTTPException(403, "only the firm's owner can manage who has access")
+    return ctx
+
+
 def client_ip(request: Request) -> str:
     if get_settings().trust_proxy:
         for header in ("x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"):

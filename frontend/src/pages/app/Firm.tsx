@@ -493,7 +493,9 @@ function FoundingUpgrade({ founding, onDone }: { founding: number; onDone: () =>
       ) : (
         <>
           <b>Keep founding pricing.</b> Upgrade to Founding (${founding.toLocaleString()} a year, price locked, setup with us in week
-          one, the 14-day binder guarantee) until {st.deadline ? fmtDate(st.deadline) : 'your 60 days are up'}.{' '}
+          one, binder complete in 14 days or your money back) until{' '}
+          {st.deadline ? fmtDate(st.deadline) : 'your 60 days are up'}, 60 days from your first monthly payment, while a founding
+          place is free. The upgrade charge is covered by the 30-day money back: ask within 30 days of upgrading.{' '}
           <button className="button small" type="button" onClick={up} disabled={busy} style={{ marginLeft: 6 }}>
             {busy ? 'Upgrading' : 'Upgrade to Founding'}
           </button>
@@ -621,7 +623,7 @@ export function Billing() {
           </div>
           <p className="guarantee-line">
             If Plumb is not worth it in the first {pricing.guarantee_days} days, write to {CONTACT_EMAIL} and we refund your first payment in full
-            (once per firm). Founding firms also have the 14-day binder guarantee in the <a href="/terms#founding">Founding Firm terms</a>. Payment is by card through Stripe; Plumb never sees your card number.
+            (once per firm). Founding firms also have the binder guarantee (binder complete in 14 days, or your money back) in the <a href="/terms#founding">Founding Firm terms</a>. Payment is by card through Stripe; Plumb never sees your card number.
           </p>
           <ul className="plan-after">
             <li>After paying you land on your dashboard with the compliance calendar already built from your firm profile.</li>

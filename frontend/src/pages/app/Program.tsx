@@ -16,6 +16,8 @@ import {
   type ReviewAnswer,
   type Service,
   type TeamInvite,
+  type ConsultantActivity,
+  EXPORT_LABEL,
 } from '../../api';
 import { Empty, ErrorLine, Hash, LoadError, PageHead, saveDownload, Skeleton, toast, useLoad, useSession } from './ui';
 
@@ -1120,6 +1122,15 @@ export function CrsLog() {
 
 const ROLE_LABEL = { owner: 'Owner', member: 'Can record', viewer: 'Read only' } as const;
 
+function activityLabel(a: ConsultantActivity): string {
+  if (a.kind === 'consultant.signed_in') return 'Signed in';
+  if (a.kind === 'consultant.exported') return `Downloaded ${EXPORT_LABEL[a.what ?? ''] ?? 'a file'}`;
+  if (a.kind === 'consultant.access_revoked') return `Access removed by ${a.actor ?? 'the owner'}`;
+  if (a.kind === 'team.joined') return 'Accepted the invitation and joined (read only)';
+  if (a.kind === 'team.removed') return `Access removed by ${a.actor ?? 'the owner'}`;
+  return a.kind;
+}
+
 export function TeamPage() {
   const { canWrite } = useSession();
   const { data, error, status, reload } = useLoad(() => api.team());
@@ -1180,14 +1191,20 @@ export function TeamPage() {
   if (error) return <LoadError error={error} status={status} onRetry={reload} what="your team" />;
   if (!data) return <Skeleton rows={4} />;
   const owner = data.you_are_owner && canWrite;
-  const full = data.seats_used >= data.seats;
+  // Taking access away never needs an active plan.
+  const canRevoke = data.you_are_owner;
+  const readOnlySeats = data.read_only_seats ?? data.seats;
+  const recordingFull = data.seats_used >= data.seats;
+  const readOnlyFull = (data.read_only_seats_used ?? 0) >= readOnlySeats;
+  const full = role === 'viewer' ? readOnlyFull : recordingFull;
+  const activity = data.consultant_activity ?? [];
 
   return (
     <>
       <PageHead
         eyebrow="Firm · seats"
         title="Team"
-        lede={`Give a colleague, or your outside compliance consultant, access to the record. ${data.seats} seats per firm, owner included. Every change of access is in the evidence chain.`}
+        lede={`Give a colleague, or your outside compliance consultant, access to the record. ${data.seats} seats that can record per firm, owner included (${data.seats_used} in use). Read-only seats for a consultant or auditor are free and do not count toward them (up to ${readOnlySeats}). Every change of access, and every consultant sign-in and download, is in the evidence chain.`}
       />
       <table className="data">
         <thead>
@@ -1208,7 +1225,7 @@ export function TeamPage() {
               <td data-label="Access">{ROLE_LABEL[m.role]}</td>
               <td data-label="Since" className="mono-cell">{fmtDate(m.joined_at)}</td>
               <td className="actions-cell">
-                {owner && m.role !== 'owner' && (
+                {canRevoke && m.role !== 'owner' && (
                   <button className="button link" onClick={() => remove(m.user_id, m.email)}>
                     Remove
                   </button>
@@ -1225,7 +1242,7 @@ export function TeamPage() {
               <td data-label="Access">{ROLE_LABEL[i.role]}</td>
               <td data-label="Since" className="mono-cell">·</td>
               <td className="actions-cell">
-                {owner && (
+                {canRevoke && (
                   <button className="button link" onClick={() => revoke(i)}>
                     Revoke
                   </button>
@@ -1253,10 +1270,7 @@ export function TeamPage() {
       {owner ? (
         <form className="form-sheet" onSubmit={invite} noValidate aria-busy={busy} style={{ marginTop: 28 }}>
           <h2 className="form-section">Invite someone</h2>
-          {full ? (
-            <p className="muted">All {data.seats} seats are in use. Revoke an invitation or remove someone first.</p>
-          ) : (
-            <>
+          <>
               <div className="form-grid">
                 <label className="field">
                   <span>Email</span>
@@ -1265,27 +1279,69 @@ export function TeamPage() {
                 <label className="field">
                   <span>Access</span>
                   <select value={role} onChange={(e) => setRole(e.target.value as 'member' | 'viewer')}>
-                    <option value="viewer">Read only (consultant, auditor)</option>
+                    <option value="viewer">Read only, free (consultant, auditor)</option>
                     <option value="member">Can record</option>
                   </select>
                   <span className="hint">
-                    {role === 'viewer' ? 'Sees and exports everything; changes nothing.' : 'Adds reviews, registers, calendar items, policies and annual reviews.'}
+                    {role === 'viewer'
+                      ? 'Sees and exports everything; changes nothing. Free, and does not use one of your seats. Their sign-ins and downloads are logged for you.'
+                      : 'Adds reviews, registers, calendar items, policies and annual reviews.'}
                   </span>
                 </label>
               </div>
+              {full && (
+                <p className="muted">
+                  {role === 'viewer'
+                    ? `All ${readOnlySeats} read-only seats are in use. Revoke an invitation or remove someone first.`
+                    : `All ${data.seats} seats that can record are in use. Revoke an invitation or remove someone first; read-only consultant seats are separate and free.`}
+                </p>
+              )}
               <div className="form-actions">
-                <button className="button" type="submit" disabled={busy}>
+                <button className="button" type="submit" disabled={busy || full}>
                   {busy ? 'Inviting…' : 'Send invitation'}
                 </button>
               </div>
-            </>
-          )}
+          </>
           <ErrorLine>{problem}</ErrorLine>
         </form>
       ) : (
         <p className="muted" style={{ marginTop: 24 }}>
-          {data.you_are_owner ? 'Choose a plan to invite people.' : 'Only the firm’s owner can invite or remove people.'}
+          {data.you_are_owner
+            ? 'Choose a plan to invite people. You can still remove anyone’s access.'
+            : 'Only the firm’s owner can invite or remove people.'}
         </p>
+      )}
+
+      {data.you_are_owner && (
+        <section style={{ marginTop: 36 }}>
+          <h2 className="form-section">Consultant access log</h2>
+          <p className="muted">
+            Every time a read-only consultant joins, signs in, downloads the binder or an export, or has access removed. The
+            same entries are in the <Link to="/app/evidence">evidence chain</Link> and travel with your exports.
+          </p>
+          {activity.length === 0 ? (
+            <p className="muted">No consultant activity yet.</p>
+          ) : (
+            <table className="data">
+              <thead>
+                <tr>
+                  <th>When</th>
+                  <th>Who</th>
+                  <th>What</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activity.map((a) => (
+                  <tr key={a.seq}>
+                    <td data-label="When" className="mono-cell">{fmtDateTime(a.at)}</td>
+                    <td data-label="Who" className="primary">{a.kind === 'consultant.access_revoked' ? a.user_email : a.actor}</td>
+                    <td data-label="What">{activityLabel(a)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </section>
       )}
     </>
   );

@@ -3,11 +3,12 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Break } from '../components/Break';
 import { ChainLog } from '../components/ChainLog';
 import { AiNote, FitsGrid } from '../components/Fits';
-import { longDay, usePricing } from '../components/Sections';
+import { usePricing } from '../components/Sections';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { CONTACT_EMAIL, mailto } from '../contact';
 import { CallLink } from '../components/CallCta';
 import { COMPANY_LINE } from '../legal';
+import { AFTER_CLOSE, BINDER_SCOPE, MONEY_BACK, OFFER_SUMMARY, UPGRADE_SHORT } from '../offer';
 import { track } from '../track';
 import '../styles/convert.css';
 import '../styles/home.css';
@@ -65,7 +66,6 @@ function StickyCta() {
 export default function Landing() {
   useEffect(() => track('landing_view', {}, true), []);
   const p = usePricing();
-  const closes = longDay(p.founding_closes);
   const usd = (n: number) => '$' + n.toLocaleString('en-US');
 
   return (
@@ -162,8 +162,8 @@ export default function Landing() {
           <span className="eyebrow">02 / What examiners asked for</span>
           <h2>The Marketing Rule risk alert, 16 December 2025.</h2>
           <p className="lede">
-            The SEC's Division of Examinations published what it found in advisers' marketing. Three findings come up again and
-            again at small firms, and each is a record-keeping problem as much as a drafting one.
+            The SEC's Division of Examinations published what it found in advisers' marketing. Here are the three findings from the
+            alert that matter most to a small firm, and each is a record-keeping problem as much as a drafting one.
           </p>
 
           <div className="three alert-list">
@@ -303,7 +303,7 @@ export default function Landing() {
               <h3>No client account data.</h3>
               <p>
                 No account numbers, Social Security numbers or holdings. The promoters register can name people behind the
-                testimonials you publish, so list Plumb on your Reg S-P vendor inventory. <Link to="/security">Details</Link>.
+                testimonials you publish, so list Plumb in your vendor inventory. <Link to="/security">Details</Link>.
               </p>
             </div>
             <div className="trust-item">
@@ -354,10 +354,8 @@ export default function Landing() {
             {usd(p.monthly_usd)} a month, or {usd(p.founding_usd_per_year)} a year.
           </h2>
           <p className="lede" style={{ marginBottom: 20 }}>
-            Everything in Plumb, for one firm. Founding pricing: first {p.founding_total ?? 20} firms
-            {closes ? `, closes ${closes}` : ''}. Founding firms get the price locked while they stay, setup with us in week
-            one, and an exam-ready binder in 14 days or their money back (the binder's completeness, never an exam outcome).
-            Monthly has no contract. Paid at signup, {p.guarantee_days} days money back, export any time.
+            Everything in Plumb, for one firm. {OFFER_SUMMARY} {BINDER_SCOPE} Monthly has no contract. Paid at signup, export
+            any time. {MONEY_BACK} {AFTER_CLOSE}
           </p>
           <div className="actions" style={{ justifyContent: 'flex-start' }}>
             <Link className="button" to="/signup?plan=monthly" onClick={() => track('plan_click', { plan: 'monthly', where: '/' })}>
@@ -369,7 +367,7 @@ export default function Landing() {
             </Link>
           </div>
           <p className="note" style={{ marginTop: 12 }}>
-            {p.guarantee_days}-day money back. Start monthly and upgrade within 60 days to keep founding pricing.{' '}
+            {UPGRADE_SHORT}{' '}
             <a href="/sample-binder.pdf" target="_blank" rel="noopener">See a sample exam binder</a> first.
           </p>
           <p className="pricing-ask" style={{ marginTop: 28 }}>

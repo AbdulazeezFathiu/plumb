@@ -241,7 +241,9 @@ def test_team_invite_accept_and_roles(client, paid, settings_env):
         assert other.post(f"/api/invites/{token}/accept", json={"password": "a long enough password"}).status_code == 404
 
     team = client.get("/api/team").json()
-    assert [m["role"] for m in team["members"]] == ["owner", "viewer"] and team["seats_used"] == 2
+    assert [m["role"] for m in team["members"]] == ["owner", "viewer"]
+    # The consultant's read-only seat does not use one of the firm's seats.
+    assert team["seats_used"] == 1 and team["read_only_seats_used"] == 1
     assert client.post("/api/team/invites", json={"email": "cco@example.com"}).status_code == 409  # existing account
 
     # Member role can record but not manage seats.
@@ -251,18 +253,100 @@ def test_team_invite_accept_and_roles(client, paid, settings_env):
         assert ops.post("/api/reviews", json={"title": "x", "content_text": "Plain words"}).status_code == 201
         assert ops.post("/api/team/invites", json={"email": "q@example.com"}).status_code == 403
 
-    # Seat limit counts members and pending invites.
-    settings_env(SEATS_PER_FIRM=4)
+    # Seat limit counts members and pending invites that can record (owner, ops, then one invite = 3).
+    settings_env(SEATS_PER_FIRM=3)
     assert client.post("/api/team/invites", json={"email": "four@example.com"}).status_code == 201
     full = client.post("/api/team/invites", json={"email": "five@example.com"})
     assert full.status_code == 409 and "seats" in full.json()["detail"]
+    # ... while a read-only consultant seat is still free.
+    assert client.post("/api/team/invites", json={"email": "auditor@example.com", "role": "viewer"}).status_code == 201
 
+    ops_id = next(m["user_id"] for m in client.get("/api/team").json()["members"] if m["role"] == "member")
+    assert client.delete(f"/api/team/members/{ops_id}").status_code == 200
     viewer_id = next(m["user_id"] for m in client.get("/api/team").json()["members"] if m["role"] == "viewer")
     assert client.delete(f"/api/team/members/{viewer_id}").status_code == 200
     owner_id = next(m["user_id"] for m in client.get("/api/team").json()["members"] if m["role"] == "owner")
     assert client.delete(f"/api/team/members/{owner_id}").status_code == 409
     kinds = {e["kind"] for e in client.get("/api/evidence?limit=500").json()["items"]}
-    assert {"team.invited", "team.joined", "team.removed"} <= kinds
+    assert {"team.invited", "team.joined", "team.removed", "consultant.exported", "consultant.access_revoked"} <= kinds
+    assert client.get("/api/evidence/verify").json()["ok"] is True
+
+
+def _join_as_consultant(client, app, email: str):
+    from fastapi.testclient import TestClient
+
+    inv = client.post("/api/team/invites", json={"email": email, "role": "viewer"})
+    assert inv.status_code == 201, inv.text
+    token = re.search(r"token=([^&]+)", inv.json()["link"]).group(1)
+    other = TestClient(app, headers={"X-Requested-With": "plumb"})
+    other.__enter__()
+    assert other.post(f"/api/invites/{token}/accept", json={"password": "a long enough password"}).status_code == 201
+    return other
+
+
+def test_consultant_seats_are_free_and_separately_capped(client, paid, settings_env):
+    from app.main import app
+
+    settings_env(SEATS_PER_FIRM=1, READ_ONLY_SEATS_PER_FIRM=2)
+    # The owner fills the one recording seat, yet consultants can still be invited...
+    assert client.post("/api/team/invites", json={"email": "member@example.com"}).status_code == 409
+    c1 = _join_as_consultant(client, app, "c1@example.com")
+    c1.__exit__(None, None, None)
+    assert client.post("/api/team/invites", json={"email": "c2@example.com", "role": "viewer"}).status_code == 201
+    # ... up to their own sanity cap (pending invites count).
+    over = client.post("/api/team/invites", json={"email": "c3@example.com", "role": "viewer"})
+    assert over.status_code == 409 and "read-only" in over.json()["detail"]
+    team = client.get("/api/team").json()
+    assert team["seats_used"] == 1 and team["read_only_seats"] == 2 and team["read_only_seats_used"] == 2
+
+
+def test_consultant_access_is_logged_for_the_owner(client, paid):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    c = _join_as_consultant(client, app, "consultant@example.com")
+    try:
+        # Signing in again, exporting the ZIP and the binder PDF are each logged.
+        c.post("/api/auth/logout")
+        assert c.post("/api/auth/login", json={"email": "consultant@example.com",
+                                               "password": "a long enough password"}).status_code == 200
+        assert c.get("/api/export").status_code == 200
+        assert c.get("/api/export/pdf").status_code == 200
+        # A consultant cannot see the owner's access log, nor revoke anyone.
+        assert c.get("/api/team").json()["consultant_activity"] == []
+        me_id = next(m["user_id"] for m in c.get("/api/team").json()["members"] if m["you"])
+        assert c.delete(f"/api/team/members/{me_id}").status_code == 403
+    finally:
+        c.__exit__(None, None, None)
+
+    # The owner's own exports are not consultant events.
+    assert client.get("/api/export").status_code == 200
+    events = client.get("/api/evidence?limit=500").json()["items"]
+    consultant = [e for e in events if e["kind"].startswith("consultant.")]
+    kinds = [e["kind"] for e in consultant]
+    assert kinds.count("consultant.signed_in") == 1 and kinds.count("consultant.exported") == 2
+    whats = sorted(e["payload"]["what"] for e in consultant if e["kind"] == "consultant.exported")
+    assert whats == ["binder_pdf", "export_zip"]
+    assert all(e["payload"]["actor"] == "consultant@example.com" for e in consultant)
+
+    activity = client.get("/api/team").json()["consultant_activity"]
+    assert [a["kind"] for a in activity][:3] == ["consultant.exported", "consultant.exported", "consultant.signed_in"]
+    assert activity[-1]["kind"] == "team.joined"
+
+    # Revocation by the owner works even without an active plan, ends the session and is logged.
+    with TestClient(app, headers={"X-Requested-With": "plumb"}) as again:
+        assert again.post("/api/auth/login", json={"email": "consultant@example.com",
+                                                   "password": "a long enough password"}).status_code == 200
+        activate(paid["firm"]["id"], status="canceled")
+        assert client.post("/api/team/invites", json={"email": "x@example.com", "role": "viewer"}).status_code == 402
+        cid = next(m["user_id"] for m in client.get("/api/team").json()["members"] if m["role"] == "viewer")
+        assert client.delete(f"/api/team/members/{cid}").status_code == 200
+        assert again.get("/api/reviews").status_code == 401
+    last = client.get("/api/evidence?limit=500").json()["items"]
+    revoked = [e for e in last if e["kind"] == "consultant.access_revoked"]
+    assert len(revoked) == 1 and revoked[0]["payload"]["user_email"] == "consultant@example.com"
+    assert client.get("/api/team").json()["consultant_activity"][0]["kind"] == "consultant.access_revoked"
     assert client.get("/api/evidence/verify").json()["ok"] is True
 
 

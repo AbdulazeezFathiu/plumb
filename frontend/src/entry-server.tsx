@@ -15,6 +15,8 @@ export function render(url: string): { html: string; head: string } {
 }
 
 export { GUIDES, headFor, publicRoutes, SITE };
+/** The offer wording, so llms.txt says exactly what the pages say. */
+export * as OFFER_TEXT from './offer';
 
 /** Resolves once every page chunk is loaded; await it before render(). */
 export const ready = preloadAll();

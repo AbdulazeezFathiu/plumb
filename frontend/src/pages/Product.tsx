@@ -30,7 +30,7 @@ const PARTS: { h: string; p: string; cite: string }[] = [
   },
   {
     h: 'Service provider (vendor) register',
-    p: 'The vendors that touch customer information: last due diligence, how you know each will tell you of a breach within 72 hours (contract, vendor terms or a written attestation), and when each is next due for review. For SEC-registered firms this is the Reg S-P inventory, in force for smaller advisers since 3 June 2026; state-registered firms can keep the same list for their state and FTC privacy duties.',
+    p: 'The vendors that touch customer information: last due diligence, how you know each will tell you of a breach within 72 hours (contract, vendor terms or a written attestation), and when each is next due for review. For SEC-registered firms, Reg S-P (in force for smaller advisers since 3 June 2026) requires written policies and procedures for overseeing these providers; an inventory like this is good practice and is what examiners ask to see; state-registered firms can keep the same list for their state and FTC privacy duties.',
     cite: 'Regulation S-P, as amended 2024',
   },
   {
@@ -50,7 +50,7 @@ const PARTS: { h: string; p: string; cite: string }[] = [
   },
   {
     h: 'Team and consultant seats',
-    p: 'Up to five seats per firm, owner included. Give a colleague "can record" access, or your outside compliance consultant or auditor read-only access: they see and export everything and change nothing. Every change of access is in the evidence chain.',
+    p: 'Up to five seats per firm that can record, owner included. Your outside compliance consultant or auditor gets a free read-only seat that does not count toward the five: they see and export everything and change nothing. Every change of access, and every consultant sign-in and download, is in the evidence chain, and the owner can remove access at any time.',
     cite: 'included in both plans',
   },
 ];

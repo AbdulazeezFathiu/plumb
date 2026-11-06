@@ -5,11 +5,11 @@ export const meta: GuideMeta = {
   slug: 'reg-s-p-vendor-oversight',
   title: 'Reg S-P vendor oversight for small advisers (June 2026)',
   description:
-    'The 2024 Reg S-P amendments for SEC-registered advisers under $1.5 billion: incident response, 72-hour vendor notice, 30-day client notice, vendor inventory.',
+    'The 2024 Reg S-P amendments for SEC-registered advisers under $1.5 billion: incident response, 72-hour vendor notice, 30-day client notice, service provider oversight.',
   published: '2026-10-30',
   updated: '2026-11-06',
   answer:
-    'Since 3 June 2026, an SEC-registered adviser with under $1.5 billion in assets under management must have a written incident response program that includes oversight of service providers. Your policies must be reasonably designed to ensure each provider protects customer information and tells you within 72 hours of a breach affecting its systems. You notify affected individuals within 30 days. A written contract is not strictly required.',
+    'Since 3 June 2026, an SEC-registered adviser with under $1.5 billion in assets under management must have a written incident response program, including written policies and procedures for overseeing service providers. Those policies must be reasonably designed to ensure each provider protects customer information and tells you within 72 hours of a breach affecting a customer information system it maintains. If sensitive customer information was, or is reasonably likely to have been, accessed or used without authorization, you notify each affected individual as soon as practicable, but not later than 30 days after becoming aware of the incident. No notice is needed if, after a reasonable investigation, you determine that the sensitive customer information has not been, and is not reasonably likely to be, used in a manner that would result in substantial harm or inconvenience. The US Attorney General can delay notice where it would pose a substantial risk to national security or public safety. A written contract with each provider is not strictly required.',
   sources: [
     {
       label: 'SEC, Enhancements to Regulation S-P: A Small Entity Compliance Guide',
@@ -80,7 +80,9 @@ export default function Body() {
           information has occurred or is reasonably likely to have occurred. You can skip notice only if a reasonable
           investigation shows the sensitive customer information has not been, and is not reasonably likely to be,
           used in a way that would cause substantial harm or inconvenience. Paragraph (a)(4)(iv) lists what the notice
-          must contain, including contact details and how to place a fraud alert.
+          must contain, including contact details and how to place a fraud alert. Notice may be delayed only if the US
+          Attorney General determines it poses a substantial risk to national security or public safety and tells the
+          Commission in writing.
         </li>
         <li>
           <strong>Service provider oversight.</strong> 248.30(a)(5) requires written policies "reasonably designed to
@@ -122,6 +124,11 @@ export default function Body() {
       </p>
 
       <h2>How should a small adviser build the vendor inventory?</h2>
+      <p>
+        The rule does not ask for an inventory by name. What 248.30(a)(5) requires is written policies and procedures
+        for overseeing service providers. A vendor inventory is good practice, and it is what examiners ask to see as
+        evidence that the oversight happens.
+      </p>
       <ol>
         <li>
           <strong>List every system that touches client data.</strong> Start from your bank statement and card bills:
