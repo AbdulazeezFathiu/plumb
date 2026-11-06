@@ -47,7 +47,7 @@ function GuideCta() {
         <h2>See what an examiner sees on your site.</h2>
         <p className="lede" style={{ marginBottom: 26 }}>
           Plumb reads up to eight pages of your website and reports testimonials, third-party ratings, performance figures and
-          Form CRS links against the December 2025 risk alert, with the rule each point comes from. No account needed.
+          Form CRS links against the SEC Marketing Rule, with the rule or risk alert each point comes from. No account needed.
         </p>
         <InlineCheck />
         <p className="note" style={{ marginTop: 14 }}>

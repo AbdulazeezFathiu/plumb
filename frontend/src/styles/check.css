@@ -64,3 +64,70 @@
 @media (max-width: 700px) {
   .check-modes button { padding: 9px 10px; font-size: 10.5px; }
 }
+
+/* One item found in several places: each snippet with its pages. */
+.occurrences { margin: 0 0 14px; }
+.occurrences .label { margin: 0 0 6px; }
+.occurrences ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.occurrences li blockquote { margin-bottom: 4px; }
+.occurrences .occ-locs { display: block; font-family: var(--mono); font-size: 11px; color: var(--faint); overflow-wrap: anywhere; }
+.occurrences .button.link { padding-left: 0; margin-top: 6px; }
+
+/* Phone view of the paste-check results: color, problem, fix; details behind a tap. */
+.compact-list { display: grid; gap: 8px; margin: 12px 0 0; }
+.compact-item { border: 1px solid var(--hair); border-left: 4px solid var(--hair); background: var(--paper); }
+.compact-item.high { border-left-color: var(--alarm); }
+.compact-item.medium { border-left-color: var(--ink); }
+.compact-item > summary {
+  list-style: none;
+  cursor: pointer;
+  display: grid;
+  gap: 3px;
+  padding: 11px 12px 10px;
+  min-height: 44px;
+}
+.compact-item > summary::-webkit-details-marker { display: none; }
+.compact-item .ci-problem { font-weight: 600; font-size: 15px; line-height: 1.3; color: var(--ink); }
+.compact-item .ci-fix { font-size: 14px; line-height: 1.35; color: var(--quiet); }
+.compact-item .ci-more { font-family: var(--mono); font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); }
+.compact-item[open] .ci-more { visibility: hidden; }
+.compact-item > .finding { margin: 0; border-left: 0; border-top: 1px solid var(--rule); padding: 12px; }
+
+/* Registration line on the report */
+.report-reg { font-size: 14px; color: var(--quiet); margin: 14px 0 0; overflow-wrap: anywhere; }
+.report-reg b { color: var(--ink); font-weight: 600; }
+.report-reg b.unsettled { color: var(--quiet); font-weight: 400; }
+
+/* Fix my post */
+.fix-post { margin: 28px 0 8px; padding: 16px 18px; border: 1px solid var(--hair); background: var(--wash); }
+.fix-post-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.fix-post-head h3 { margin: 0; font-size: 17px; }
+.fix-post-note { font-size: 14px; color: var(--quiet); margin: 10px 0 12px; }
+.fix-post-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.55;
+  padding: 12px 14px;
+  border: 1px solid var(--hair);
+  background: var(--paper);
+  color: var(--ink);
+}
+.fix-post mark { background: var(--lime); color: #121213; padding: 0 2px; }
+.fix-post-changes { margin: 12px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--quiet); }
+
+/* /check renders both forms (so the prerendered page carries the paste form too); the one not in
+   use is hidden. html[data-check-mode] is set by an inline script before first paint when the
+   address asks for ?mode=text, so the page arrives showing the right form with no jump. */
+.check-panel[hidden] { display: none; }
+html[data-check-mode='text'] .check-panel[data-panel='site'] { display: none; }
+html[data-check-mode='text'] .check-panel[data-panel='text'] { display: block; }
+html[data-check-mode='text'] .check-modes button[data-mode='text'] { background: var(--ink); color: var(--paper); }
+html[data-check-mode='text'] .check-modes button[data-mode='site'] { background: transparent; color: var(--quiet); }
+
+@media (max-width: 640px) {
+  .fix-post { padding: 14px 12px; }
+  .fix-post-text { font-size: 14.5px; padding: 10px; }
+}

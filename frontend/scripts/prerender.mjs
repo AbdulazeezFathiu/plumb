@@ -125,6 +125,10 @@ for (const url of routes) {
   if (words < 120) problems.push(`${url}: only ${words} words rendered`);
   if (!/<h1[\s>]/.test(out.html)) problems.push(`${url}: no <h1>`);
   if (/data-prerendered|<div id="root"><\/div>/.test(out.html)) problems.push(`${url}: nested root`);
+  // /check?mode=text is served from this same file: it must carry the paste form and the
+  // pre-paint script that shows it (see MODE_SCRIPT in src/pages/Check.tsx)
+  if (url === '/check' && !(/id="paste-text"/.test(out.html) && /data-check-mode/.test(out.html)))
+    problems.push('/check: the paste form or its mode script is missing from the prerendered HTML');
   write(url === '/' ? 'index.html' : `${url.slice(1)}/index.html`, page(url, out));
 }
 

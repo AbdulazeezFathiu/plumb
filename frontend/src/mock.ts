@@ -104,7 +104,7 @@ const RULES: { re: RegExp; f: Omit<Finding, 'excerpt' | 'location'> }[] = [
       title: 'Unsubstantiated superlative or guarantee',
       detail:
         'Claims like "best", "guaranteed" or "beat the market" must be substantiated or removed. Keep the substantiation in your records, or rewrite the sentence as a plain description of the service.',
-      citation: 'Rule 206(4)-1(a)(2); Risk Alert 16 Dec 2025',
+      citation: 'Rule 206(4)-1(a)(1)-(2); Risk Alert 17 Apr 2024',
     },
   },
   {

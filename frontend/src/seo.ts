@@ -84,7 +84,7 @@ const software = {
     'Compliance calendar generated from the firm profile (Form ADV, brochure, code of ethics, 13F, Form PF, custody, IARD, IAR CE)',
     'Regulation S-P service provider (vendor) register recording the evidence each provider will give 72-hour breach notice (contract, vendor terms or attestation)',
     'Exam binder export: printable index, CSV registers, review log and chain verification in one ZIP',
-    'Free public website check against the SEC Division of Examinations risk alert of 16 December 2025',
+    'Free public website and social post check against SEC Marketing Rule 206(4)-1, citing the rule paragraph or SEC risk alert behind each finding',
   ],
   offers: [
     {
@@ -178,7 +178,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Free SEC Marketing Rule website check for advisers · Plumb',
       description:
-        "Check an investment adviser's website against the SEC's December 2025 Marketing Rule risk alert: testimonials, ratings, performance and the Form CRS link. Free, no account.",
+        "Check an investment adviser's website or social post against the SEC Marketing Rule: testimonials, ratings, performance and the Form CRS link, each cited to its source. Free, no account.",
       path,
       ogType: 'website',
       jsonLd: graph(
@@ -190,7 +190,7 @@ export function headFor(pathname: string): Head {
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web browser',
           description:
-            'Reads up to eight pages of an adviser website and reports testimonials, third-party ratings, performance figures and Form CRS links against SEC Rule 206(4)-1 and the 16 December 2025 risk alert. Automated checks, not legal advice.',
+            'Reads up to eight pages of an adviser website, or a pasted social post, and reports testimonials, third-party ratings, performance figures and Form CRS links against SEC Rule 206(4)-1 (b), (c) and (d), the SEC risk alerts of 17 April 2024 and 16 December 2025, and Rule 204-5. Automated checks, not legal advice.',
           offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           publisher: { '@id': ORG_ID },
         },
