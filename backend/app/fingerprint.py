@@ -104,7 +104,7 @@ def send_daily_fingerprints(db: Session) -> dict:
         new_events = firm.chain_length - last
         subject = f"Plumb daily fingerprint: {firm.chain_length} events, {firm.chain_head[:12]}"
         body = _body(firm, new_events, ok, broken_at, iso(now))
-        delivered = all([send_mail(addr, subject, body, headers={
+        delivered = all([send_mail(addr, subject, body, reply_to=get_settings().SUPPORT_EMAIL, headers={
             "List-Unsubscribe": f"<{one_click_url(firm.id)}>",
             "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
         }) for addr in to])

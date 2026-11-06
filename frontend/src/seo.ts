@@ -6,7 +6,7 @@
    client-side navigation. Prices here must match the pricing API defaults. */
 import { FAQ } from './components/Sections';
 import { CONSULTANT_POINTS } from './consultants';
-import { CONTACT_EMAIL } from './contact';
+import { CONTACT_EMAIL, SUPPORT_EMAIL } from './contact';
 import { GUIDES, guideBySlug } from './guides';
 import { QUESTIONNAIRE } from './securityFaq';
 import { VENDOR_SECTIONS } from './vendorReview';
@@ -54,7 +54,7 @@ const organization = {
   description: SITE.description,
   email: CONTACT_EMAIL,
   foundingDate: '2026-10',
-  contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, availableLanguage: 'en' },
+  contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: SUPPORT_EMAIL, availableLanguage: 'en' },
 };
 
 const website = {

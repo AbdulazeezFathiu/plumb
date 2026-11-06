@@ -7,7 +7,7 @@
      - governingLaw: confirm with counsel at incorporation
      - entityNote:   delete (set to null) once the company exists
    Do not put a US address here until there is a real one. */
-import { CONTACT_EMAIL } from './contact';
+import { SUPPORT_EMAIL } from './contact';
 
 export const LEGAL = {
   /** The contracting party as written in the legal pages. PLACEHOLDER until incorporation. */
@@ -20,7 +20,7 @@ export const LEGAL = {
   address: null as string | null,
   /** PLACEHOLDER: confirm with counsel at incorporation. */
   governingLaw: 'the State of Delaware, United States',
-  email: CONTACT_EMAIL,
+  email: SUPPORT_EMAIL,
   /** Effective date of the current Terms, Privacy Policy and DPA (YYYY-MM-DD). */
   effective: '2026-11-06',
   effectiveLong: '6 November 2026',
@@ -83,7 +83,7 @@ export const SUBPROCESSORS: { name: string; role: string; data: string; where: s
   },
   {
     name: 'Apple Inc. (iCloud Mail)',
-    role: 'The hello@plumbcompliance.com support mailbox',
+    role: 'The hello@, support@ and partners@plumbcompliance.com mailboxes (one mailbox)',
     data: 'Email you send to Plumb and our replies',
     where: 'United States and Apple locations',
     url: 'https://www.apple.com/legal/privacy/',

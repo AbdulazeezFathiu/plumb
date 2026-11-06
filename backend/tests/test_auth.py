@@ -53,7 +53,7 @@ def test_login_lockout_after_failures(client):
 
 def test_forgot_and_reset(client, monkeypatch):
     sent = []
-    monkeypatch.setattr(auth_router, "send_mail", lambda to, subj, text: sent.append((to, text)) or True)
+    monkeypatch.setattr(auth_router, "send_mail", lambda to, subj, text, **kw: sent.append((to, text)) or True)
     signup(client)
     assert client.post("/api/auth/forgot", json={"email": "unknown@example.com"}).json() == {"ok": True}
     assert sent == []

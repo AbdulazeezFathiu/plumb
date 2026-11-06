@@ -92,7 +92,7 @@ function CodeAction({ label, busyLabel, danger, onSubmit, onCancel }: { label: s
       await onSubmit(code.trim());
     } catch (err) {
       const e2 = err as ApiError;
-      setProblem(e2.status === 401 ? 'That code is not right. Try the newest code from your app.' : e2.detail);
+      setProblem(e2.status === 400 ? 'That code is not right. Try the newest code from your app.' : e2.detail);
       setBusy(false);
     }
   };
@@ -156,7 +156,7 @@ function TwoStep() {
       toast('Two-step sign-in is on.');
     } catch (err) {
       const e2 = err as ApiError;
-      setProblem(e2.status === 401 ? 'That code is not right. Check the clock on your phone, then try the newest code.' : e2.detail);
+      setProblem(e2.status === 400 ? 'That code is not right. Check the clock on your phone, then try the newest code.' : e2.detail);
     } finally {
       setBusy(false);
     }
@@ -334,11 +334,14 @@ function FirmSettings() {
   const { me, refresh } = useSession();
   const [busy, setBusy] = useState<'' | 'require' | 'fingerprint'>('');
   const [problem, setProblem] = useState('');
-  const firm = me.firm;
+  // Optimistic values while a change is saving, so the checkbox follows the click at once.
+  const [pending, setPending] = useState<{ require_mfa?: boolean; fingerprint_email?: boolean }>({});
+  const firm = { ...me.firm, ...pending };
 
   const change = async (which: 'require' | 'fingerprint', b: { require_mfa?: boolean; fingerprint_email?: boolean }) => {
     setBusy(which);
     setProblem('');
+    setPending(b);
     try {
       await api.updateFirmSecurity(b);
       await refresh();
@@ -346,6 +349,7 @@ function FirmSettings() {
     } catch (err) {
       setProblem((err as ApiError).detail);
     } finally {
+      setPending({});
       setBusy('');
     }
   };

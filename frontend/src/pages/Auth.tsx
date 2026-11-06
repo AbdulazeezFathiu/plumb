@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, isPlanActive, needsMfa, type Me, type RosterFirm } from '../api';
 import { Wordmark } from '../components/Mark';
 import { Scaffold } from '../components/SiteChrome';
-import { CONTACT_EMAIL, mailto } from '../contact';
+import { CONTACT_EMAIL, SUPPORT_EMAIL, mailto } from '../contact';
 import { track } from '../track';
 
 function AuthFrame({ eyebrow, title, children, foot }: { eyebrow: string; title: string; children: ReactNode; foot?: ReactNode }) {
@@ -376,7 +376,7 @@ export function Login() {
 
   if (step === 'code') {
     return (
-      <AuthFrame eyebrow="Two-step sign-in" title="Enter your code." foot={<>Lost your phone and your recovery codes? Write to <a href={mailto('Locked out of two-step sign-in')}>{CONTACT_EMAIL}</a>.</>}>
+      <AuthFrame eyebrow="Two-step sign-in" title="Enter your code." foot={<>Lost your phone and your recovery codes? Write to <a href={mailto('Locked out of two-step sign-in', '', SUPPORT_EMAIL)}>{SUPPORT_EMAIL}</a>.</>}>
         <p className="auth-lede">
           {recovery
             ? 'Type one of the recovery codes you saved when you turned on two-step sign-in. Each code works once.'

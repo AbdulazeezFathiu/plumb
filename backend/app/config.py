@@ -33,7 +33,9 @@ class Settings(BaseSettings):
     RESEND_API_KEY: str = ""
     MAIL_FROM: str = "Plumb <noreply@plumb.local>"
     # Shown in emails as the human contact; must be a monitored mailbox.
-    CONTACT_EMAIL: str = "hello@plumbcompliance.com"
+    CONTACT_EMAIL: str = "hello@plumbcompliance.com"  # general: home, footer, /call, free check
+    SUPPORT_EMAIL: str = "support@plumbcompliance.com"  # customers: in-app, billing, incidents, DPA
+    PARTNERS_EMAIL: str = "partners@plumbcompliance.com"  # consultants and partners
     # Who is alerted when someone asks for a call (comma separated). Each request is also stored.
     # Bearer token for GET /api/admin/funnel (read-only counts). Unset = endpoint off (404).
     ADMIN_FUNNEL_TOKEN: str = ""

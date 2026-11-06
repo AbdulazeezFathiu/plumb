@@ -51,7 +51,7 @@ def test_secret_encrypted_at_rest_and_codes_hashed(client, db):
 def test_enable_needs_a_correct_code_and_is_recorded(client, db):
     signup(client)
     client.post("/api/auth/mfa/setup")
-    assert client.post("/api/auth/mfa/enable", json={"code": "000000"}).status_code == 401
+    assert client.post("/api/auth/mfa/enable", json={"code": "000000"}).status_code == 400
     assert client.get("/api/auth/mfa").json()["enabled"] is False
     enroll(client)
     st = client.get("/api/auth/mfa").json()
@@ -113,7 +113,7 @@ def test_code_attempts_are_rate_limited(client):
 def test_disable_needs_code_and_is_recorded(client, db):
     signup(client)
     secret, codes = enroll(client)
-    assert client.post("/api/auth/mfa/disable", json={"code": "000000"}).status_code == 401
+    assert client.post("/api/auth/mfa/disable", json={"code": "000000"}).status_code == 400
     assert client.post("/api/auth/mfa/disable", json={"code": codes[3]}).status_code == 200
     assert client.get("/api/auth/mfa").json()["enabled"] is False
     assert db.execute(select(MfaRecoveryCode)).first() is None

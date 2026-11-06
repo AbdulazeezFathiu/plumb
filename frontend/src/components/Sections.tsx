@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, type Pricing } from '../api';
-import { CONTACT_EMAIL, mailto } from '../contact';
+import { CONTACT_EMAIL, SUPPORT_EMAIL, mailto } from '../contact';
 import { track } from '../track';
 import {
   AFTER_CLOSE,
@@ -213,7 +213,7 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
         <div className="guarantee">
           <span className="n">{p.guarantee_days} days</span>
           <p>
-            {MONEY_BACK} Write to <a href={mailto('Refund')}>{CONTACT_EMAIL}</a>; the refund goes to the card you paid with
+            {MONEY_BACK} Write to <a href={mailto('Refund', '', SUPPORT_EMAIL)}>{SUPPORT_EMAIL}</a>; the refund goes to the card you paid with
             and there is no form. Canceling never locks you out: your records stay readable and exportable.
           </p>
         </div>
@@ -318,7 +318,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'What if it is not worth it?',
-    a: `${MONEY_BACK} Write to hello@plumbcompliance.com; the refund goes to the card you paid with, and there is no form. Founding firms also have the binder guarantee (${BINDER_GUARANTEE.toLowerCase()}), set out in the Founding Firm terms. Your records stay readable and exportable after a refund.`,
+    a: `${MONEY_BACK} Write to support@plumbcompliance.com; the refund goes to the card you paid with, and there is no form. Founding firms also have the binder guarantee (${BINDER_GUARANTEE.toLowerCase()}), set out in the Founding Firm terms. Your records stay readable and exportable after a refund.`,
   },
   {
     q: 'Why is there no free trial?',

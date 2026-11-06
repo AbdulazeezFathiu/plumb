@@ -183,8 +183,9 @@ test('owner requires two-step sign-in; an invited colleague is routed to enrollm
 
   // Invite a colleague.
   await page.locator('#side-nav').getByRole('link', { name: 'Team' }).click();
+  await page.waitForURL(/\/app\/team/);
   const colleague = uniqueEmail('mfa-colleague');
-  await page.getByLabel('Email').fill(colleague);
+  await page.getByRole('textbox', { name: 'Email' }).fill(colleague);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   const link = await page.locator('.copy-row code').innerText();
   expect(link).toMatch(/\/invite\?token=/);

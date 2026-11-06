@@ -712,7 +712,7 @@ export function plainError(status: number, detail: string): string {
   if (status >= 500)
     return status === 503 && detail
       ? sentence(detail)
-      : 'Plumb had a problem on its side and nothing was saved. Try again in a minute; if it keeps happening, write to hello@plumbcompliance.com.';
+      : 'Plumb had a problem on its side and nothing was saved. Try again in a minute; if it keeps happening, write to support@plumbcompliance.com.';
   if (status === 404 && !detail) return 'Not found. It may have been removed, or the link is wrong.';
   return sentence(detail) || `Something went wrong (error ${status}). Try again.`;
 }

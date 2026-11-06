@@ -1,6 +1,6 @@
 /* The vendor due-diligence questionnaire on /security. Same words on the page, in the
    download and in the page's FAQPage JSON-LD (seo.ts). */
-import { CONTACT_EMAIL } from './contact';
+import { SUPPORT_EMAIL as CONTACT_EMAIL } from './contact';
 export const QUESTIONNAIRE: { q: string; a: string }[] = [
   {
     q: 'What does the service do?',

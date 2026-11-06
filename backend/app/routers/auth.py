@@ -177,7 +177,7 @@ def check_second_factor(db: DBSession, request: Request, user: User, code: str, 
                         allow_recovery: bool = True) -> str:
     """Verify an authenticator code (or, if allowed, a recovery code) for `user`, rate limited.
     Consumes what it accepts (the TOTP step, or the recovery code). Returns "totp" or "recovery";
-    raises 429 or 401. Does not commit."""
+    raises 429 or 400 (400, not 401, so the app does not treat a typo as an ended session). Does not commit."""
     _mfa_guard(db, request, user)
     secret = secret or mfa.decrypt_secret(user.mfa_secret)
     if secret and mfa.looks_like_totp(code):
@@ -195,7 +195,7 @@ def check_second_factor(db: DBSession, request: Request, user: User, code: str, 
             return "recovery"
     db.rollback()
     _mfa_fail(db, request, user)
-    raise HTTPException(401, "that code is not right")
+    raise HTTPException(400, "that code is not right")
 
 
 def _issue_recovery_codes(db: DBSession, user: User) -> list[str]:
@@ -224,7 +224,13 @@ def login_mfa(body: CodeIn, request: Request, response: Response, db: DBSession 
     membership = db.execute(select(Membership).where(Membership.user_id == user.id)).scalars().first()
     if membership is None:
         raise HTTPException(400, "sign in again: the sign-in step expired")
-    method = check_second_factor(db, request, user, body.code)
+    try:
+        method = check_second_factor(db, request, user, body.code)
+    except HTTPException as e:
+        # Not signed in yet, so 401 is safe here (the app's global 401 handler is not involved).
+        if e.status_code == 400:
+            raise HTTPException(401, e.detail) from None
+        raise
     db.execute(delete(Session).where(Session.user_id == user.id, Session.expires_at < utcnow()))
     _start_session(db, response, user.id)
     if method == "recovery":
@@ -334,7 +340,8 @@ def forgot(body: ForgotIn, request: Request, db: DBSession = Depends(get_db)):
         send_mail(user.email, "Reset your Plumb password",
                   f"Someone asked to reset the password for {user.email} on Plumb.\n\n"
                   f"Use this link within one hour:\n{link}\n\n"
-                  "If this was not you, ignore this email; your password is unchanged.\n\nThe Plumb team")
+                  "If this was not you, ignore this email; your password is unchanged.\n\nThe Plumb team",
+                  reply_to=get_settings().SUPPORT_EMAIL)
     return {"ok": True}
 
 
