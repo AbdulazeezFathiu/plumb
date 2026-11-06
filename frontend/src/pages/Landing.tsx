@@ -91,8 +91,11 @@ export default function Landing() {
             LinkedIn and Instagram posts, client shout-outs and awards, and keep a dated record you can hand an examiner.
           </p>
           <div className="actions">
-            <Link className="button" to="/check">
+            <Link className="button" to="/check" onClick={() => track('report_cta', { cta: 'hero_check' })}>
               Check your website free
+            </Link>
+            <Link className="button" to="/check?mode=text" onClick={() => track('report_cta', { cta: 'hero_post' })}>
+              Paste a social post
             </Link>
             <Link className="button outline" to="/demo" onClick={() => track('report_cta', { cta: 'hero_demo' })}>
               See a sample record
@@ -102,7 +105,7 @@ export default function Landing() {
             </a>
           </div>
           <p className="hero-note">
-            Free · no account · or <Link to="/check?mode=text">paste a social post</Link>
+            Both checks are free · no account · rule checks, no AI
           </p>
         </div>
         <div className="wrap">

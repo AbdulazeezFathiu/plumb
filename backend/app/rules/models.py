@@ -20,6 +20,8 @@ class Finding:
     source: str = "deterministic"  # "deterministic" | "llm"
     llm_disputed: bool = False  # an LLM pass thinks this deterministic finding is a false positive
     llm_note: str | None = None  # the LLM's one-line reason, when it commented
+    also_at: list[str] = field(default_factory=list)  # other pages where the same excerpt raised the same rule
+    short_fix: str | None = None  # the fix in one line, for compact (phone) views
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -45,6 +47,11 @@ class ScanResult:
     # How much the check could actually read (so a near-empty read is never shown as a clean report):
     text_chars: int = 0  # readable characters across all pages read
     js_rendered: bool = False  # the homepage looks like a JavaScript-built page with little server-side text
+    # CRD numbers seen on the site: from links to the firm's SEC record, and "CRD #" in the text
+    # (the latter may be a person's). Used to settle SEC vs state registration against the roster.
+    firm_crds: list[str] = field(default_factory=list)
+    text_crds: list[str] = field(default_factory=list)
+    robots_skipped: int = 0  # pages the site's robots.txt asked us not to read (we did not)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)

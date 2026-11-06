@@ -62,17 +62,63 @@ def nice_name(name: str) -> str:
     return " ".join(words)
 
 
+def roster_by_crd(db: Session, crds: list | None) -> RosterFirm | None:
+    for crd in crds or []:
+        crd = str(crd).strip()
+        if crd.isdigit():
+            f = db.get(RosterFirm, crd)
+            if f is not None:
+                return f
+    return None
+
+
+def _iapd_crs_link(result: dict) -> bool:
+    """A Form CRS hosted on the SEC's adviser site: only SEC-registered advisers file Part 3."""
+    return "reports.adviserinfo.sec.gov/crs" in str(result.get("form_crs_link") or "").lower()
+
+
 def known_registration(db: Session, result: dict, url: str | None, declared: str | None = None) -> tuple[str | None, str | None]:
-    """(registration, source) for a public scan. The SEC roster wins (it is the record); then what
-    the person told us on the check form; then the site's own words."""
+    """(registration, source) for a public scan. The SEC roster wins (it is the record), matched by
+    the site's domain or by a CRD number the site links to or prints; then a Form CRS filed on the
+    SEC's adviser site; then what the person told us on the check form; then the site's own words.
+
+    The bundled roster is the SEC's list of registered advisers only (status "Approved" or
+    "120-Day Approval"): it has no state-registered firms, so it can confirm SEC registration but
+    never state registration. A firm CRD the site links to that is NOT on the roster is reported
+    as a hint (annotate_registration), not as a settled answer."""
     if roster_says_sec(db, url or result.get("url")):
         return "sec", "roster"
+    if roster_by_crd(db, list(result.get("firm_crds") or []) + list(result.get("text_crds") or [])) is not None:
+        return "sec", "roster_crd"
+    if _iapd_crs_link(result):
+        return "sec", "crs_filing"
     if declared in ("sec", "state"):
         return declared, "declared"
     hint = result.get("registration_hint")
     if hint in ("sec", "state"):
         return hint, "site"
     return None, None
+
+
+def annotate_registration(db: Session, result: dict, url: str | None) -> dict:
+    """What the report shows about registration beyond sec/state: the SEC roster's record for the
+    firm (name and CRD, with a link to its public SEC page) or, when the site links to a firm
+    record that is not on the SEC roster, that number as a likely-state hint."""
+    if not isinstance(result, dict):
+        return result
+    out = dict(result)
+    rf = roster_firm(db, url or result.get("url")) or roster_by_crd(
+        db, list(result.get("firm_crds") or []) + list(result.get("text_crds") or []))
+    if rf is not None:
+        out["registration_crd"] = rf.crd
+        out["registration_firm"] = nice_name(rf.name)
+        out["crd_on_sec_roster"] = True
+    else:
+        crds = list(result.get("firm_crds") or [])
+        out["registration_crd"] = crds[0] if crds else None
+        out["registration_firm"] = None
+        out["crd_on_sec_roster"] = False if crds else None
+    return out
 
 
 def annotate_firm_name(db: Session, result: dict, url: str | None) -> dict:

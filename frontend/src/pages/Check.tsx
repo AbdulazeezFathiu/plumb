@@ -9,6 +9,14 @@ import '../styles/check.css';
 const POLL_MS = 1500;
 const GIVE_UP_MS = 150_000;
 
+/* /check is prerendered once, without a query string, and the static file cannot vary by query.
+   So the page renders BOTH forms (the paste form is in the static HTML too, for crawlers and for a
+   fast first paint) and hides the one not in use. For /check?mode=text this script runs while the
+   HTML is parsed, before first paint, and marks <html> so the CSS shows the paste form straight
+   away; once React is running, its own state takes over and the mark is removed. */
+const MODE_SCRIPT =
+  "try{if(/[?&]mode=text(&|$)/.test(location.search))document.documentElement.setAttribute('data-check-mode','text')}catch(e){}";
+
 export default function Check() {
   const [params] = useSearchParams();
   const nav = useNavigate();
@@ -23,6 +31,7 @@ export default function Check() {
 
   useEffect(() => {
     cancelled.current = false;
+    document.documentElement.removeAttribute('data-check-mode');
     return () => {
       cancelled.current = true;
     };
@@ -122,29 +131,32 @@ export default function Check() {
       <section className="marked check-page">
         <div className="wrap narrow">
           <span className="eyebrow">Free check</span>
-          <h1>Check your marketing against the December 2025 risk alert.</h1>
+          <h1>Check your marketing against the SEC Marketing Rule.</h1>
           <p className="lede">
             Give a website address and Plumb reads up to eight pages, or paste a LinkedIn or Instagram post, a client shout-out
             or any page text. It looks for testimonials, third-party ratings and awards, performance figures and projected
-            returns, then says what an examiner would likely ask about, with the rule each point comes from.
+            returns, then says what an examiner would likely ask about, citing the paragraph of the rule or the SEC risk alert
+            each point comes from.
           </p>
 
+          <script dangerouslySetInnerHTML={{ __html: MODE_SCRIPT }} />
           <div className="check-modes" role="group" aria-label="What to check">
-            <button type="button" aria-pressed={mode === 'site'} onClick={() => setMode('site')} disabled={busy}>
+            <button type="button" data-mode="site" aria-pressed={mode === 'site'} onClick={() => setMode('site')} disabled={busy}>
               A website
             </button>
-            <button type="button" aria-pressed={mode === 'text'} onClick={() => setMode('text')} disabled={busy}>
+            <button type="button" data-mode="text" aria-pressed={mode === 'text'} onClick={() => setMode('text')} disabled={busy}>
               A social post or text
             </button>
           </div>
 
-          {mode === 'text' ? (
+          <div className="check-panel" data-panel="text" hidden={mode !== 'text'}>
             <div className="frame">
               <div className="sheet check-form">
                 <PasteCheck autoFocus={params.get('mode') === 'text'} />
               </div>
             </div>
-          ) : (
+          </div>
+          <div className="check-panel" data-panel="site" hidden={mode !== 'site'}>
           <div className="frame">
             <form className="sheet check-form" onSubmit={submit}>
               <label className="field" style={{ marginBottom: 0 }}>
@@ -157,7 +169,7 @@ export default function Check() {
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   disabled={busy}
-                  autoFocus={!url}
+                  autoFocus={!url && mode === 'site'}
                   required
                 />
               </label>
@@ -203,14 +215,18 @@ export default function Check() {
               )}
             </form>
           </div>
-          )}
+          </div>
 
           <ul className="ledger check-facts">
             <li>
               Website pages read <b>up to 8</b>
             </li>
             <li>
-              Checked against <b>Rule 206(4)-1 · Risk Alert 16 Dec 2025 · Form CRS for SEC-registered firms</b>
+              Checked against{' '}
+              <b>
+                Rule 206(4)-1: testimonials (b), ratings (c), performance (d) · SEC risk alerts of 17 Apr 2024 and 16 Dec 2025 ·
+                Form CRS, Rule 204-5, for SEC-registered firms
+              </b>
             </li>
             <li>
               Result <b>a report at its own link</b>

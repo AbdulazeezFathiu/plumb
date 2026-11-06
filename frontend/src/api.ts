@@ -38,6 +38,17 @@ export interface Finding {
   conditional?: boolean;
   /** The exact trigger text inside the excerpt. */
   match?: string | null;
+  /** The fix in one line, for compact (phone) views. */
+  short_fix?: string | null;
+  /** Other pages where the same excerpt raised the same rule. */
+  also_at?: string[];
+}
+
+/** One place an item was found: the snippet, and every page it appeared on. */
+export interface ScanOccurrence {
+  excerpt: string | null;
+  match?: string | null;
+  locations: string[];
 }
 
 /** One thing on the page (an award, a testimonial, a sentence) with every rule note about it. */
@@ -51,12 +62,16 @@ export interface ScanItem {
   conditional?: boolean;
   source?: string;
   findings: Finding[];
+  /** The same checks raised in several places fold into one item; one entry per snippet. */
+  occurrences?: ScanOccurrence[];
+  /** Every page the item appears on. */
+  locations?: string[];
 }
 
 /** How much of the site the check could read. "limited" = too little to call the site clean. */
 export interface ScanCoverage {
   level: 'ok' | 'limited' | 'none';
-  reason: 'javascript' | 'thin' | 'one_page' | 'pages_failed' | 'blocked' | 'unreadable' | null;
+  reason: 'javascript' | 'thin' | 'one_page' | 'pages_failed' | 'blocked' | 'robots' | 'unreadable' | null;
   pages_ok: number;
   pages_failed: number;
   chars?: number | null;
@@ -72,6 +87,14 @@ export interface TextCheckResult {
   findings: Finding[];
   items: ScanItem[];
   counts: Record<Severity, number>;
+  /** "Fix my post": a corrected draft built from the findings, no AI. Null when nothing was flagged. */
+  suggested?: SuggestedPost | null;
+}
+
+export interface SuggestedPost {
+  text: string;
+  changes: string[];
+  note: string;
 }
 
 const SEV_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
@@ -85,6 +108,7 @@ export function groupFindings(findings: Finding[]): ScanItem[] {
     groups.set(k, [...(groups.get(k) ?? []), f]);
   }
   const items: ScanItem[] = [];
+  const folded = new Map<string, ScanItem>();
   for (const fs0 of groups.values()) {
     const fs = [...fs0].sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9) || a.rule_id.localeCompare(b.rule_id));
     const fams = new Set(fs.map((f) => f.rule_id.split('-')[0]));
@@ -96,8 +120,14 @@ export function groupFindings(findings: Finding[]): ScanItem[] {
           ? 'Award or rating shown without the required disclosures'
           : one === 'TE'
             ? 'Testimonial without the required disclosures'
-            : fs[0].title;
-    items.push({
+            : fams.size === 2 && fams.has('TE') && fams.has('TR')
+              ? 'Review or testimonial shown without the required disclosures'
+              : one === 'PF'
+                ? 'Performance shown without the required presentation'
+                : fs[0].title;
+    const locs: string[] = [];
+    fs.forEach((f) => [f.location, ...(f.also_at ?? [])].forEach((l) => l && !locs.includes(l) && locs.push(l)));
+    const it: ScanItem = {
       severity: fs[0].severity,
       title,
       excerpt: fs[0].excerpt,
@@ -106,7 +136,18 @@ export function groupFindings(findings: Finding[]): ScanItem[] {
       rule_ids: fs.map((f) => f.rule_id),
       conditional: fs.some((f) => f.conditional),
       findings: fs,
-    });
+      occurrences: [{ excerpt: fs[0].excerpt, match: fs.find((f) => f.match)?.match ?? null, locations: locs }],
+      locations: [...locs],
+    };
+    const sig = [...it.rule_ids].sort().join(',') + '|' + it.severity;
+    const host = it.excerpt ? folded.get(sig) : undefined;
+    if (host) {
+      host.occurrences!.push(it.occurrences![0]);
+      locs.forEach((l) => !host.locations!.includes(l) && host.locations!.push(l));
+      continue;
+    }
+    if (it.excerpt) folded.set(sig, it);
+    items.push(it);
   }
   return items.sort((a, b) => (SEV_RANK[a.severity] ?? 9) - (SEV_RANK[b.severity] ?? 9) || a.rule_ids[0].localeCompare(b.rule_ids[0]));
 }
@@ -274,7 +315,13 @@ export interface ScanResult {
   form_crs_link?: string | null;
   /** What we know about registration: from the SEC roster or the site's own words. Form CRS applies only to SEC-registered firms. */
   registration?: 'sec' | 'state' | null;
-  registration_source?: 'roster' | 'site' | 'declared' | null;
+  registration_source?: 'roster' | 'roster_crd' | 'crs_filing' | 'site' | 'declared' | null;
+  /** The firm's CRD: the SEC roster's record when it lists the firm, else a firm record the site links to. */
+  registration_crd?: string | null;
+  /** The roster's name for the firm, when the roster lists it. */
+  registration_firm?: string | null;
+  /** true: on the SEC roster; false: the site links to a firm record that is not on it (likely state); null: unknown. */
+  crd_on_sec_roster?: boolean | null;
   /** What the visitor chose on the check form, if anything. */
   registration_declared?: 'sec' | 'state' | null;
   scanned_at?: string | null;

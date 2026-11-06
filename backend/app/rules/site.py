@@ -21,8 +21,9 @@ from .text import review_text
 
 MAX_BYTES = 2 * 1024 * 1024
 TIMEOUT = 15.0
-UA = "Mozilla/5.0 (compatible; PlumbCheck/0.1; website compliance check)"
-THIN_TEXT_CHARS = 400  # below this across all pages we do not judge site-level absences
+THIN_TEXT_CHARS = 400
+MAX_PER_RULE = 8  # distinct hits of one rule kept per site (shown as one item with several places)
+ROBOTS_ERROR = "the site's robots.txt asks automated tools not to read it, so the check did not"  # below this across all pages we do not judge site-level absences
 
 
 @dataclass
@@ -200,6 +201,33 @@ def _is_adv_link(href: str, text: str, site_domains: set[str] | None = None) -> 
     return _doc_link_ok(href, site_domains)
 
 
+_FIRM_CRD_HREF = re.compile(
+    r"adviserinfo\.sec\.gov/(?:firm/(?:summary/|brochure/)?|reports/ADV/|crs/crs_)(\d{1,8})"
+    r"|adviserinfo\.sec\.gov/[^\s\"']*?[?&](?:ORG_PK|FIRM_CRD|firmId|crd)=(\d{1,8})",
+    re.I,
+)
+_TEXT_CRD = re.compile(r"\bCRD\s*(?:#|No\.?|Number)?\s*[:#]?\s*(\d{2,8})\b", re.I)
+
+
+def firm_crds(links: list[tuple[str, str, str]], text: str) -> tuple[list[str], list[str]]:
+    """(firm CRDs from SEC links on the site, every CRD-looking number in the text). Links to
+    adviserinfo.sec.gov/firm/... name the firm; a "CRD #" in prose may be a person's number."""
+    from_links: list[str] = []
+    for href, _t, _p in links:
+        if "/individual/" in (href or "").lower():
+            continue
+        m = _FIRM_CRD_HREF.search(href or "")
+        if m:
+            crd = m.group(1) or m.group(2)
+            if crd not in from_links:
+                from_links.append(crd)
+    in_text: list[str] = []
+    for m in _TEXT_CRD.finditer(text or ""):
+        if m.group(1) not in in_text and m.group(1) not in from_links:
+            in_text.append(m.group(1))
+    return from_links[:5], in_text[:10]
+
+
 # SEO page titles that describe a service and a place rather than naming the firm:
 # "Fee-Only Financial Advisor in Charlotte, NC", "Financial Planning for Young Professionals"
 _GENERIC_TITLE = re.compile(
@@ -240,32 +268,14 @@ _JS_SHELL = re.compile(
 
 
 async def default_fetch_factory():
+    """Unguarded fetch for local use and tests: the API always passes its own SSRF-guarded fetch
+    (review_adapter.guarded_fetch_factory). Same headers, robots.txt handling and retry."""
     import httpx
 
-    client = httpx.AsyncClient(
-        follow_redirects=True,
-        timeout=httpx.Timeout(TIMEOUT, connect=10.0),
-        headers={"User-Agent": UA, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"},
-        max_redirects=6,
-    )
+    from .fetcher import make_fetch
 
-    async def fetch(url: str) -> FetchResult:
-        async with client.stream("GET", url) as r:
-            ctype = r.headers.get("content-type", "")
-            buf = bytearray()
-            if "html" in ctype.lower() or not ctype:
-                async for chunk in r.aiter_bytes():
-                    buf.extend(chunk)
-                    if len(buf) >= MAX_BYTES:
-                        break
-            enc = r.encoding or "utf-8"
-            try:
-                text = bytes(buf[:MAX_BYTES]).decode(enc, errors="replace")
-            except LookupError:
-                text = bytes(buf[:MAX_BYTES]).decode("utf-8", errors="replace")
-            return FetchResult(str(r.url), r.status_code, ctype, text)
-
-    return client, fetch
+    client = httpx.AsyncClient(follow_redirects=True, timeout=httpx.Timeout(TIMEOUT, connect=10.0), max_redirects=6)
+    return client, make_fetch(client, max_bytes=MAX_BYTES, result_cls=FetchResult)
 
 
 # ---------------------------------------------------------------------------------- scan
@@ -334,8 +344,12 @@ async def _crawl(start: str, max_pages: int, fetch: Fetch, result: ScanResult, c
     seen.add(norm(start))
     if home is None or home.status >= 400 or "html" not in (home.content_type or "html").lower():
         result.pages.append({"url": start, "title": "", "status": home.status if home else 0})
-        if home is not None and home.status in (403, 503) and re.search(r"just a moment|cf-chl|captcha|attention required", home.text[:5000], re.I):
+        if err and err.startswith("RobotsDisallowed"):
+            result.error = ROBOTS_ERROR
+        elif home is not None and home.status in (403, 429, 503) and re.search(r"just a moment|cf-chl|captcha|attention required|challenge-platform|access denied|request blocked", home.text[:20000], re.I):
             result.error = f"blocked by bot protection (HTTP {home.status})"
+        elif home is not None and home.status in (403, 429):
+            result.error = f"the site refused automated readers (HTTP {home.status})"
         else:
             result.error = err or (f"HTTP {home.status}" if home else "fetch failed")
         return
@@ -381,6 +395,9 @@ async def _crawl(start: str, max_pages: int, fetch: Fetch, result: ScanResult, c
         if not batch:
             break
         for u, fr, err in await asyncio.gather(*(get(u) for u in batch)):
+            if fr is None and err and err.startswith("RobotsDisallowed"):
+                result.robots_skipped += 1  # the site asked us not to read this page: not a failure
+                continue
             if fr is None:
                 result.pages.append({"url": u, "title": "", "status": 0})
                 continue
@@ -417,25 +434,27 @@ def _analyse(pages: list[tuple[str, Extracted]], all_links, home_ex: Extracted, 
             use_llm=False,
         )
 
-    # merge across pages: same rule + same excerpt (footer badges repeat on every page) -> keep worst
+    # merge across pages: same rule + same excerpt (footer badges repeat on every page) -> keep the
+    # worst one and remember the other pages it appeared on
     rank = {"high": 0, "medium": 1, "low": 2}
     merged: dict[tuple[str, str], Finding] = {}
     for f in findings:
         k = (f.rule_id, (f.excerpt or "").lower()[:160])
-        if k not in merged or rank[f.severity] < rank[merged[k].severity]:
+        if k not in merged:
             merged[k] = f
-    # testimonial findings: one per rule per site (the same gap repeats page after page)
-    best_te: dict[str, Finding] = {}
-    for f in merged.values():
-        if f.rule_id.startswith("TE-") and (f.rule_id not in best_te or rank[f.severity] < rank[best_te[f.rule_id].severity]):
-            best_te[f.rule_id] = f
-    merged = {k: f for k, f in merged.items() if not f.rule_id.startswith("TE-") or best_te[f.rule_id] is f}
-    # cap per rule so one noisy page cannot flood the report
+            continue
+        keep, other = (f, merged[k]) if rank[f.severity] < rank[merged[k].severity] else (merged[k], f)
+        for loc in [other.location] + list(other.also_at):
+            if loc and loc != keep.location and loc not in keep.also_at:
+                keep.also_at.append(loc)
+        merged[k] = keep
+    # cap per rule so one noisy page cannot flood the stored result; the report folds the rest
+    # of a rule's hits into one item with several places (rules/report.py)
     per_rule: dict[str, int] = {}
     final: list[Finding] = []
     for f in sort_findings(list(merged.values())):
         per_rule[f.rule_id] = per_rule.get(f.rule_id, 0) + 1
-        if per_rule[f.rule_id] <= 3:
+        if per_rule[f.rule_id] <= MAX_PER_RULE:
             final.append(f)
 
     # site-level links
@@ -444,6 +463,7 @@ def _analyse(pages: list[tuple[str, Extracted]], all_links, home_ex: Extracted, 
     adv = next((h for h, t, _ in all_links if _is_adv_link(h, t, site_domains)), None)
     result.form_crs_link = crs
     result.adv_link = adv
+    result.firm_crds, result.text_crds = firm_crds(all_links, "\n".join(ex.text for _, ex in pages))
     home_url = pages[0][0] if pages else result.url
     # a disclosures/compliance page we could not read might hold the CRS link: then stay silent
     unread_disclosure_page = any(

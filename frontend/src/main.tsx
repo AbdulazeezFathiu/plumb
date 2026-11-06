@@ -24,7 +24,9 @@ preloadFor(location.pathname).then(() => {
   if (stamped && stamped === here && !location.search && root.firstElementChild) {
     hydrateRoot(root, app);
   } else {
-    root.textContent = '';
+    // No manual clear: React empties the container itself when it commits the first render, so
+    // the prerendered page stays on screen until the client render replaces it (no blank frame,
+    // e.g. /check?mode=text, which arrives already showing the paste form).
     createRoot(root).render(app);
   }
 });

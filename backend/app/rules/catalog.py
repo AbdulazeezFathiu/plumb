@@ -13,6 +13,7 @@ from .models import Finding
 MR = "Rule 206(4)-1"  # SEC Marketing Rule, 17 CFR 275.206(4)-1
 RA_2025 = "Risk Alert 16 Dec 2025"
 RA_2024 = "Risk Alert 17 Apr 2024"
+BR = "Rule 204-2"  # Books and records rule, 17 CFR 275.204-2
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,35 @@ class Rule:
     detail: str  # what the rule requires, plain English
     fix: str  # what to add / change
     group: str
+
+
+# The fix in one line, for compact (phone) views. Plain English, no rule numbers.
+SHORT_FIX: dict[str, str] = {
+    "GP-1": "Remove the claim or keep proof of it on file.",
+    "GP-2": "Add the main risks next to the benefit.",
+    "GP-3": "Drop any SEC-approval wording and \"RIA\" after names.",
+    "GP-4": "Show or offer the full portfolio's results.",
+    "GP-5": "Keep each article on file; say if any placement was paid.",
+    "TE-1": "Say in the post whether the person is a current client.",
+    "TE-2": "Say whether anything was given for the testimonial.",
+    "TE-3": "Add a one-line conflicts statement, or note there is none.",
+    "TE-4": "Sign a written agreement with each paid promoter.",
+    "TE-5": "Add client-status, compensation and conflicts disclosures by the reviews.",
+    "TE-6": "Remove the outcome, or add that results vary and the risks.",
+    "TR-1": "Add the date the award was given.",
+    "TR-2": "Add the period the award was based on.",
+    "TR-3": "Name who gave the award, in text.",
+    "TR-4": "Say whether a fee was paid for the award or its use.",
+    "TR-5": "Name the platform, the date, the period and any payment.",
+    "PF-1": "Show net-of-fee returns, as prominent as any gross figure.",
+    "PF-2": "Add 1, 5 and 10-year returns through the last year-end.",
+    "PF-3": "Take hypothetical or backtested results off public pages.",
+    "PF-4": "Say the results were achieved at another firm.",
+    "PF-5": "Remove any wording linking the SEC to your returns.",
+    "PF-6": "Have the CCO decide if this is hypothetical; label assumptions.",
+    "RD-1": "Add a \"Form CRS\" link to the footer or main menu.",
+    "RD-2": "Link your ADV Part 2A or adviserinfo.sec.gov page.",
+}
 
 
 _RULES: list[Rule] = [
@@ -40,7 +70,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "GP-2", "medium", "Benefits without balanced risks",
-        f"{MR}(a)(4)",
+        f"{MR}(a)(4); {RA_2024}",
         "When an advertisement discusses potential benefits of your services it must give fair "
         "and balanced treatment of the material risks or limitations that come with them.",
         "Add a plain statement of the main risks and limits (for example that investing involves "
@@ -60,7 +90,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "GP-4", "medium", "Selected results without the full picture",
-        f"{MR}(a)(5)-(6), (d)(5)",
+        f"{MR}(a)(5)-(6), (d)(5); {RA_2024}",
         "Showing individual winning picks or a slice of a portfolio's results is not fair and "
         "balanced unless the full results are given, and extracted performance needs the total "
         "portfolio's results provided or offered promptly.",
@@ -82,7 +112,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "TE-2", "medium", "No statement about compensation for the testimonial",
-        f"{MR}(b)(1)(i)(B), (b)(1)(ii); {RA_2025}",
+        f"{MR}(b)(1)(i)(B), (b)(1)(ii); {BR}(a)(15)(i); {RA_2025}",
         "If any cash or non-cash compensation (gift cards, fee discounts, referral fees) was given "
         "for a testimonial or endorsement, that must be disclosed clearly and prominently, with the "
         "material terms. We could not find any statement either way.",
@@ -92,7 +122,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "TE-3", "medium", "No statement of material conflicts for the testimonial",
-        f"{MR}(b)(1)(i)(C), (b)(1)(iii); {RA_2025}",
+        f"{MR}(b)(1)(i)(C), (b)(1)(iii); {BR}(a)(15)(i); {RA_2025}",
         "If the person giving a testimonial or endorsement has a material conflict of interest "
         "from their relationship with the firm (for example they are a client with a reason to "
         "speak well of you, or they get referral payments), a brief statement of it must be shown "
@@ -150,7 +180,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "TR-4", "high", "Award or rating with no statement about fees paid",
-        f"{MR}(c)(2)(iii); {RA_2025}",
+        f"{MR}(c)(2)(iii), (c)(1); {BR}(a)(15)(ii); {RA_2025}",
         "If the firm paid anything in connection with obtaining or using a rating (nomination or "
         "application fees, logo or reprint licenses, advertising or profile upgrades), that must be "
         "disclosed clearly and prominently. Many award programs charge for using the logo.",
@@ -159,10 +189,34 @@ _RULES: list[Rule] = [
         "due diligence on how the rating's survey was designed.",
         "Third-party ratings",
     ),
+    Rule(
+        "TE-6", "medium", "Testimonial describes an outcome or result",
+        f"{MR}(a)(3)-(4), (a)(6)",
+        "A client's account of the result they got (\"helped me retire early\", \"doubled my money\") can "
+        "imply that others will get the same outcome. The general prohibitions apply to testimonials too: "
+        "no misleading implication, benefits only with fair and balanced treatment of the risks, and any "
+        "performance result presented fairly.",
+        "Take the outcome out of the quote, or keep it with context next to it: that this is one client's "
+        "experience, that results vary and are not guaranteed, and the main risks. Keep a note of how you "
+        "checked the claim.",
+        "Testimonials and endorsements",
+    ),
+    Rule(
+        "TR-5", "medium", "Star rating or review score: possibly a third-party rating",
+        f"{MR}(c)(1)-(2), (e)(18); {BR}(a)(15)(ii); {RA_2025}",
+        "A star rating from a review platform (Google, Yelp, Wealthtender and similar) that rates advisers "
+        "in the ordinary course of its business may be a third-party rating. A rating can only be shown with "
+        "the date it was given and the period it is based on, who created it, and whether anything was paid "
+        "in connection with it, and after checking that the platform makes it as easy to leave an "
+        "unfavorable review as a favorable one. The review itself is also a testimonial.",
+        "Name the platform, the date of the rating and the period it covers, and say whether anything was "
+        "paid to the platform or to reviewers. Keep your notes on how the platform collects ratings.",
+        "Third-party ratings",
+    ),
     # ---- Performance, Rule 206(4)-1(d) ----
     Rule(
         "PF-1", "high", "Performance without net-of-fee results",
-        f"{MR}(d)(1)",
+        f"{MR}(d)(1); {BR}(a)(16)",
         "Gross performance may only be shown together with net performance (after fees), with at "
         "least equal prominence, over the same period and using the same method.",
         "Show net-of-fee returns next to every gross figure, same size, same periods, and label "
@@ -171,7 +225,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "PF-2", "high", "Performance without 1, 5 and 10-year periods",
-        f"{MR}(d)(2)",
+        f"{MR}(d)(2), (a)(6); {BR}(a)(16); {RA_2024}",
         "Portfolio performance (other than a private fund's) must include 1, 5 and 10-year periods, "
         "each with equal prominence and ending no earlier than the most recent calendar year-end. "
         "If the portfolio is younger than a period, its life is substituted for that period.",
@@ -181,7 +235,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "PF-3", "high", "Hypothetical or backtested performance on a public page",
-        f"{MR}(d)(6); Adopting Release IA-5653 s.II.E.7",
+        f"{MR}(d)(6), (e)(8); Adopting Release IA-5653 s.II.E.7",
         "Hypothetical performance (model, backtested, simulated or projected returns) requires "
         "policies showing it is relevant to the intended audience's situation. The SEC said advisers "
         "generally will not be able to show it in advertisements to a mass audience, such as a "
@@ -245,7 +299,7 @@ _RULES: list[Rule] = [
     ),
     Rule(
         "RD-2", "low", "No link to Form ADV Part 2 or adviserinfo.sec.gov",
-        "Best practice; Form ADV Part 2A Item 1",
+        "Best practice, not a website requirement; brochure delivery is Rule 204-3",
         "Not required on the website, but linking to your Form ADV Part 2A brochure or your "
         "adviserinfo.sec.gov record helps prospects and examiners check who you are.",
         "Add a link to your ADV Part 2A brochure or your firm's page on adviserinfo.sec.gov.",
@@ -291,6 +345,7 @@ def make_finding(
         excerpt=excerpt,
         location=location,
         fix=r.fix,
+        short_fix=SHORT_FIX.get(r.id),
         source=source,
         match=match,
     )

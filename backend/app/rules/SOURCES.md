@@ -73,3 +73,40 @@ Checked 29-30 Oct 2026 against primary sources.
     are flagged.
 14. The Marketing Rule applies to SEC-registered advisers. State-registered advisers fall under
     similar state rules (NASAA model rule), but the citations here are federal.
+
+## Additions, 6 Nov 2026 (paste-check review)
+
+Checked against the eCFR text of 17 CFR 275.206(4)-1 and 275.204-2 (version of 1 Oct 2026) and the
+two risk alert PDFs above.
+
+| Source | URL |
+|---|---|
+| Books and records rule, 17 CFR 275.204-2 (eCFR, current) | https://www.ecfr.gov/current/title-17/chapter-II/part-275/section-275.204-2 |
+
+15. **Scope of each risk alert.** The 16 Dec 2025 alert covers only paragraphs (b) testimonials and
+    endorsements and (c) third-party ratings, so only TE and TR items cite it. The 17 Apr 2024 alert
+    covers the general prohibitions, and its (a)(6) examples include "advertisements that did not
+    disclose the time period" of performance, so GP-2, GP-4 and PF-2 cite it. Performance conditions
+    in (d) are cited to the rule alone. The public check no longer describes itself as a check
+    "against the December 2025 risk alert".
+16. **Books and records citations.** 204-2(a)(15)(i): a record of the (b)(1)(ii)-(iii) disclosures
+    when not in the advertisement (TE-2, TE-3). 204-2(a)(15)(ii): documentation of the reasonable
+    basis that a third-party rating meets (c)(1) (TR-4, TR-5). 204-2(a)(16): the records that
+    demonstrate any performance shown (PF-1, PF-2).
+17. **RD-2** cites no rule as a requirement: a website link to the ADV brochure is best practice;
+    delivery of the brochure itself is Rule 204-3.
+18. **TE-6 (new): outcome claims in testimonials.** No paragraph of the rule addresses testimonial
+    outcomes specifically; the general prohibitions apply: (a)(3) misleading implication (that others
+    will get the same result), (a)(4) benefits without fair and balanced treatment of risks, (a)(6)
+    performance results presented in a manner that is not fair and balanced. Medium severity.
+19. **TR-5 (new): star ratings on social posts.** (e)(18) defines a third-party rating as a rating
+    or ranking of an adviser by a non-related person that provides ratings "in the ordinary course of
+    its business"; a review platform's star rating can meet that, so it is worded "possibly", with
+    the (c)(1) survey due diligence and the (c)(2) disclosures. A single client's review is also a
+    testimonial (TE-2/TE-3). Not raised on the website channel, where review widgets are TE-5.
+20. **PF-2 periods.** "Retire 5 years early", "10 years of experience" and "5-star" are not
+    performance periods. "This year" is year-to-date, which is not one of the 1, 5 and 10-year
+    periods (d)(2) requires; the finding says so.
+21. **Client status stated.** "My client Jordan", "one of our clients", "clients like Jenna" state
+    that the person is a client, so TE-1 is not raised for them; the compensation (TE-2) and
+    conflicts (TE-3) statements are still checked.

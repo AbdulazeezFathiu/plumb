@@ -79,42 +79,24 @@ def review_text(text: str, channel: str = "website", context: dict | None = None
 
 def guarded_fetch_factory(capture: list | None = None):
     """A `fetch` for the engine's crawler that re-runs the SSRF guard on every request, including
-    each redirect hop and every crawled page (the engine itself only validates the scheme).
-    If `capture` is given, every fetched page is appended to it as (final_url, status, html)."""
+    each redirect hop, the robots.txt request and every crawled page (the engine itself only
+    validates the scheme). Browser-like headers, robots.txt and the one retry live in
+    app.rules.fetcher. If `capture` is given, every fetched page is appended to it as
+    (final_url, status, html)."""
     import httpx
 
     from .netguard import GuardedTransport
+    from .rules.fetcher import make_fetch
 
     eng = _engine()
     site = getattr(eng, "site", None)
-    ua = getattr(site, "UA", "PlumbBot/0.1")
     timeout = getattr(site, "TIMEOUT", 15.0)
     max_bytes = getattr(site, "MAX_BYTES", 2_000_000)
-    FetchResult = eng.FetchResult
     client = httpx.AsyncClient(
         transport=GuardedTransport(), follow_redirects=True, max_redirects=6,
         timeout=httpx.Timeout(timeout, connect=10.0),
-        headers={"User-Agent": ua, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5"},
     )
-
-    async def fetch(url: str):
-        async with client.stream("GET", url) as r:
-            ctype = r.headers.get("content-type", "")
-            buf = bytearray()
-            if "html" in ctype.lower() or not ctype:
-                async for chunk in r.aiter_bytes():
-                    buf.extend(chunk)
-                    if len(buf) >= max_bytes:
-                        break
-            try:
-                text = bytes(buf[:max_bytes]).decode(r.encoding or "utf-8", errors="replace")
-            except LookupError:
-                text = bytes(buf[:max_bytes]).decode("utf-8", errors="replace")
-            if capture is not None:
-                capture.append((str(r.url), r.status_code, text))
-            return FetchResult(str(r.url), r.status_code, ctype, text)
-
-    return client, fetch
+    return client, make_fetch(client, max_bytes=max_bytes, result_cls=eng.FetchResult, capture=capture)
 
 
 async def scan_site(url: str, max_pages: int = 8, use_llm: bool = False, capture: list | None = None) -> dict:

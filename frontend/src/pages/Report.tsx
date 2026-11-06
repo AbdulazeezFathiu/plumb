@@ -15,7 +15,7 @@ import '../styles/convert.css';
 
 const ORDER: Severity[] = ['high', 'medium', 'low'];
 const GROUP_TITLE: Record<Severity, string> = {
-  high: 'High · common deficiencies in the December 2025 alert',
+  high: 'High · what an examiner is most likely to ask about',
   medium: 'Medium',
   low: 'Low · best practice',
 };
@@ -160,8 +160,27 @@ const COVERAGE_TEXT: Record<string, string> = {
   one_page: 'We could read only one short page.',
   pages_failed: 'Most of the pages we tried did not load for the checker.',
   blocked: 'The site blocked the checker.',
+  robots: "The site's robots.txt asks automated tools not to read it, so the checker did not.",
   unreadable: 'No page on the site could be read.',
 };
+
+/* Registration: what the SEC roster or the site settles, said plainly with where it came from. */
+function registrationLine(r: ScanResult): { text: string; link?: string; missing?: boolean } {
+  const crd = r.registration_crd;
+  const sec = crd ? `https://adviserinfo.sec.gov/firm/summary/${encodeURIComponent(crd)}` : undefined;
+  if (r.registration === 'sec') {
+    if (r.registration_source === 'roster' || r.registration_source === 'roster_crd')
+      return { text: `SEC-registered (SEC adviser roster${crd ? `, CRD ${crd}` : ''})`, link: sec };
+    if (r.registration_source === 'crs_filing') return { text: 'SEC-registered (Form CRS filed with the SEC)', link: sec };
+    if (r.registration_source === 'declared') return { text: 'SEC-registered (as you said)' };
+    return { text: 'SEC-registered (the site says so)', link: sec };
+  }
+  if (r.registration === 'state')
+    return { text: r.registration_source === 'declared' ? 'state-registered (as you said)' : 'state-registered (the site says so)', link: sec };
+  if (crd && r.crd_on_sec_roster === false)
+    return { text: `not on the SEC roster (CRD ${crd}): likely state-registered`, link: sec };
+  return { text: 'not confirmed: the address is not on the SEC roster and the site does not say', missing: true };
+}
 
 function CoverageNotice({ cov, host }: { cov: ScanCoverage; host: string }) {
   return (
@@ -417,6 +436,24 @@ export default function Report() {
                   </b>
                 </li>
               </ul>
+
+              {finished && (() => {
+                const reg = registrationLine(r);
+                return (
+                  <p className="report-reg">
+                    Registration{' '}
+                    <b className={reg.missing ? 'unsettled' : ''}>{reg.text}</b>
+                    {reg.link && (
+                      <>
+                        {' · '}
+                        <a href={reg.link} target="_blank" rel="noopener noreferrer">
+                          SEC record
+                        </a>
+                      </>
+                    )}
+                  </p>
+                );
+              })()}
 
               <p className="report-disclaimer">
                 Automated checks, not legal advice. No issues found does not mean compliant.

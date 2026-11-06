@@ -18,17 +18,35 @@ def rids(text, channel="website"):
 
 # ------------------------------------------------------------------ grouping (item 15)
 
-def test_two_awards_two_rules_each_are_two_items():
+def test_two_awards_missing_the_same_disclosures_are_one_item_with_two_places():
     page = ("Investopedia 100 Top Financial Advisors 2023\n" + "We plan for young professionals. " * 20 + "\n"
             "InvestmentNews 40 Under 40 2017\n" + "Fee-only, flat-fee planning. " * 20)
     fs = [f.to_dict() for f in review_text(page, "website", {"location": "https://a.example/"}, use_llm=False)]
     tr = [f for f in fs if f["rule_id"].startswith("TR-")]
     assert len(tr) >= 4  # e.g. TR-2 + TR-4 for each award
     items = group_findings(tr)
-    assert len(items) == 2
-    assert all(len(it["findings"]) >= 2 for it in items)
-    assert all(it["title"] == "Award or rating shown without the required disclosures" for it in items)
-    assert item_counts(items)["high"] == 2
+    assert len(items) == 1
+    it = items[0]
+    assert len(it["findings"]) >= 2 and it["title"] == "Award or rating shown without the required disclosures"
+    assert [o["excerpt"].split(" ")[0] for o in it["occurrences"]] == ["Investopedia", "InvestmentNews"]
+    assert item_counts(items)["high"] == 1
+
+
+def test_same_rule_on_several_pages_is_one_item_listing_the_pages():
+    f = lambda ex, loc, also=(): {"rule_id": "GP-1", "severity": "medium", "title": "Superlative", "excerpt": ex,
+                                  "location": loc, "also_at": list(also), "match": None}
+    items = group_findings([
+        f("the best financial advisor in Ohio", "https://a/", ["https://a/about", "https://a/team"]),
+        f("Ohio's best wealth managers", "https://a/services"),
+    ])
+    assert len(items) == 1
+    it = items[0]
+    assert len(it["occurrences"]) == 2
+    assert it["occurrences"][0]["locations"] == ["https://a/", "https://a/about", "https://a/team"]
+    assert it["locations"] == ["https://a/", "https://a/about", "https://a/team", "https://a/services"]
+    # a different severity or a different set of checks stays a separate item
+    other = dict(f("our #1 rated planner", "https://a/x"), severity="high")
+    assert len(group_findings([f("the best financial advisor", "https://a/"), other])) == 2
 
 
 def test_grouping_keeps_site_level_findings_apart():
@@ -149,6 +167,26 @@ def test_scan_rejects_unknown_registration_value(rules, monkeypatch):
         assert anon.post("/api/scan", json={"url": "a.example", "registration": "finra"}).status_code == 422
 
 
+def test_bare_domain_without_an_address_falls_back_to_www(rules, monkeypatch, db):
+    from app.models import Scan
+
+    def resolve(host):
+        if host == "www.bare.example":
+            return ["93.184.216.34"]
+        if host == "www.private.example":
+            return ["10.0.0.7"]
+        raise netguard.UnsafeURLError("hostname does not resolve")
+
+    monkeypatch.setattr(netguard, "resolve", resolve)
+    with TestClient(app) as anon:
+        r = anon.post("/api/scan", json={"url": "bare.example"})
+        assert r.status_code == 202, r.text
+        assert db.get(Scan, r.json()["id"]).url == "https://www.bare.example/"
+        # the www. host still has to pass the SSRF guard
+        assert anon.post("/api/scan", json={"url": "private.example"}).status_code == 422
+        assert anon.post("/api/scan", json={"url": "nowhere.example"}).status_code == 422
+
+
 # ------------------------------------------------------------------ paste-text mode (item 14, 19)
 
 @pytest.fixture
@@ -251,9 +289,91 @@ def test_social_shoutout_not_flagged_on_website_channel_or_with_disclosures():
     "Thank you to our amazing client Priya for the five-star review!",
 ])
 def test_social_shoutout_phrasings_flagged(text):
+    """Each names the person as the adviser's client, so client status is stated (no TE-1); the
+    compensation and conflicts statements are still missing."""
     from app.rules.text import review_text
     ids = {f.rule_id for f in review_text(text, "paste")}
-    assert {"TE-1", "TE-2", "TE-3"} <= ids
+    assert {"TE-2", "TE-3"} <= ids
+    assert "TE-1" not in ids
+
+
+@pytest.mark.parametrize("text", [
+    "Kind words from Sam: working with this team changed everything for us!",
+    "Client shout-out! \"Marcus changed my life and my budget, I finally feel in control of my money.\"",
+])
+def test_social_shoutout_without_client_status_still_flagged(text):
+    from app.rules.text import review_text
+    assert "TE-1" in {f.rule_id for f in review_text(text, "paste")}
+
+
+# ------------------------------------------------------------------ paste check, Nov 2026 review
+
+TEST_POST = ("Huge thanks to my client Jordan for the 5-star review! 'Marcus helped me retire 5 years early.' "
+             "Up 22% this year with our growth portfolio 🚀")
+
+
+def test_the_reference_post_comes_out_right():
+    fs = review_text(TEST_POST, "paste", {"location": "pasted text"}, use_llm=False)
+    got = {f.rule_id: f for f in fs}
+    assert "TE-1" not in got  # "my client Jordan" states client status
+    assert got["TE-6"].match == "helped me retire 5 years early"
+    assert got["TR-5"].match == "5-star review"
+    pf2 = got["PF-2"]
+    assert "year-to-date" in pf2.title.lower() and "Missing: 1-year, 5-year, 10-year." in pf2.detail
+    assert "PF-1" in got and "net" in got["PF-1"].title.lower()
+
+
+@pytest.mark.parametrize("text,period", [
+    ("Our growth portfolio returned 8% in the 1-year period. Several clients retired 5 years early.", "5-year"),
+    ("Our composite returned 9% over the 1-year period, and our team has 10 years of experience.", "10-year"),
+])
+def test_non_performance_years_are_not_periods(text, period):
+    pf2 = [f for f in review_text(text, "social", None, use_llm=False) if f.rule_id == "PF-2"]
+    assert pf2 and period in pf2[0].detail
+
+
+def test_real_periods_still_count():
+    text = "Our growth composite returned 9% (1-year), 7% (5-year) and 8% (10-year), net of fees, through 12/31/2025."
+    assert not {"PF-1", "PF-2"} & set(rids(text, "social"))
+
+
+@pytest.mark.parametrize("text", [
+    "\"Working with Dana helped me retire early and sleep at night.\" - Chris, client since 2019",
+    "Client shout-out: they doubled my money in three years!",
+    "Thank you Sam for the review! 'My portfolio is up 40% since we started.'",
+])
+def test_outcome_claims_in_testimonials(text):
+    assert "TE-6" in rids(text, "social")
+
+
+@pytest.mark.parametrize("text", [
+    "Want to retire 5 years early? Here are three habits that help.",
+    "We cannot promise you will double your money, and nobody honest can.",
+    "Our guide: how a Roth conversion helped one hypothetical saver plan for taxes.",
+])
+def test_outcome_negatives(text):
+    assert "TE-6" not in rids(text, "social")
+
+
+@pytest.mark.parametrize("text", [
+    "Thank you for the 5-star review, Ana!",
+    "Rated 4.9 out of 5 by our clients",
+    "★★★★★ from another happy family",
+])
+def test_star_ratings_are_possible_third_party_ratings(text):
+    assert "TR-5" in rids(text, "social")
+
+
+@pytest.mark.parametrize("text", [
+    "Named a 2024 Five Star Wealth Manager.",
+    "Thank you for the 5-star review on Google (rating as of June 2025, based on reviews from January 2024 to June 2025). No fee was paid for this rating.",
+])
+def test_star_rating_negatives(text):
+    assert "TR-5" not in rids(text, "social")
+
+
+def test_star_rating_not_raised_on_website_channel():
+    assert "TR-5" not in rids("Thank you for the 5-star review, Ana!", "website")
 
 
 @pytest.mark.parametrize("text", [
@@ -263,3 +383,101 @@ def test_social_shoutout_phrasings_flagged(text):
 def test_social_shoutout_phrasings_not_flagged(text):
     from app.rules.text import review_text
     assert not {f.rule_id for f in review_text(text, "paste")} & {"TE-1", "TE-2", "TE-3"}
+
+
+# ------------------------------------------------------------------ registration from the CRD / ADV link
+
+def test_firm_crds_from_sec_links_not_people():
+    from app.rules.site import firm_crds
+    links = [
+        ("https://adviserinfo.sec.gov/firm/summary/38", "Our firm on the SEC site", "p"),
+        ("https://adviserinfo.sec.gov/individual/summary/7654321", "Advisor record", "p"),
+        ("https://reports.adviserinfo.sec.gov/crs/crs_38.pdf", "Form CRS", "p"),
+        ("https://reports.adviserinfo.sec.gov/reports/ADV/999001/PDF/999001.pdf", "ADV", "p"),
+    ]
+    firm, text = firm_crds(links, "Jane Doe, CRD# 7654321. Firm CRD Number: 38")
+    assert firm == ["38", "999001"]
+    assert text == ["7654321"]
+
+
+def test_registration_settled_by_crd_on_the_sec_roster(db):
+    from app import roster
+    roster.ensure_loaded(db)
+    res = {"url": "https://not-the-roster-domain.example/", "firm_crds": ["38"]}
+    assert crs.known_registration(db, res, res["url"]) == ("sec", "roster_crd")
+    out = crs.annotate_registration(db, res, res["url"])
+    assert out["registration_crd"] == "38" and out["crd_on_sec_roster"] is True
+    assert out["registration_firm"] == "American Investors Co"
+    # a firm record the site links to that is not on the SEC roster: a hint, not a verdict
+    res2 = {"url": "https://small-state-ria.example/", "firm_crds": ["99999999"]}
+    assert crs.known_registration(db, res2, res2["url"]) == (None, None)
+    out2 = crs.annotate_registration(db, res2, res2["url"])
+    assert out2["crd_on_sec_roster"] is False and out2["registration_crd"] == "99999999"
+    # a Form CRS filed on the SEC's adviser site means SEC registration
+    res3 = {"url": "https://x.example/", "form_crs_link": "https://reports.adviserinfo.sec.gov/crs/crs_123.pdf"}
+    assert crs.known_registration(db, res3, res3["url"]) == ("sec", "crs_filing")
+
+
+def test_footer_badge_on_every_page_is_one_item_listing_every_page():
+    body = "<p>" + "We help families plan retirement with care and patience. " * 25 + "</p>"
+    badge = "<p>We are the best financial advisor in Ohio.</p>"
+    nav = '<a href="/about">About</a><a href="/services">Services</a>'
+    page = lambda t: f"<html><head><title>{t} | Acme Wealth</title></head><body>{nav}{body}{badge}</body></html>"
+    pages = {"/": page("Home"), "/about": page("About"), "/services": page("Services")}
+    res = asyncio.run(scan_site("https://firm.example/", fetch=_fetch(pages), use_llm=False)).to_dict()
+    gp = [f for f in res["findings"] if f["rule_id"] == "GP-1"]
+    assert len(gp) == 1 and len(gp[0]["also_at"]) == 2
+    items = [it for it in group_findings(res["findings"]) if it["rule_ids"] == ["GP-1"]]
+    assert len(items) == 1 and len(items[0]["locations"]) == 3
+
+
+# ------------------------------------------------------------------ the reference post, end to end through the API
+
+def test_reference_post_through_the_api(web, tmp_path):
+    import json
+    import os
+
+    r = web.post("/api/scan/text", json={"text": TEST_POST, "channel": "social"})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    if os.environ.get("PLUMB_DUMP_POST"):
+        with open(os.environ["PLUMB_DUMP_POST"], "w") as f:
+            json.dump(d, f, indent=1, ensure_ascii=False)
+    rules = {f["rule_id"] for f in d["findings"]}
+    assert "TE-1" not in rules
+    assert {"TE-2", "TE-3", "TE-6", "TR-5", "PF-1", "PF-2"} <= rules
+    pf2 = next(f for f in d["findings"] if f["rule_id"] == "PF-2")
+    assert "year-to-date" in pf2["detail"] and "Missing: 1-year, 5-year, 10-year." in pf2["detail"]
+    assert not any("5 years" in (f.get("match") or "") and f["rule_id"].startswith("PF") for f in d["findings"])
+    # three things to fix: the review (testimonial + star rating), the outcome quote, the 22% figure
+    assert len(d["items"]) == 3
+    assert all(f.get("short_fix") for f in d["findings"])
+    s = d["suggested"]
+    assert "22% [net of fees, year-to-date through [MM/DD/YYYY]]" in s["text"]
+    assert "1 year [__]%, 5 years [__]%, 10 years [__]%" in s["text"]
+    assert "[Platform] rating as of [date]" in s["text"]
+    assert "current client of" not in s["text"]  # client status is already stated
+    assert "CCO decides" in s["note"]
+    assert "—" not in json.dumps(s)  # no em dashes in the suggested copy
+
+
+def test_clean_post_has_no_suggestion(web):
+    d = web.post("/api/scan/text", json={"text": "Markets were busy this week. Here is what we are reading.", "channel": "social"}).json()
+    assert d["suggested"] is None
+
+
+def test_suggestion_marks_claims_that_cannot_be_disclosed_away():
+    from app.rules import fixpost
+    fs = [f.to_dict() for f in review_text("We guarantee returns of 12% a year for every client.", "social", None, use_llm=False)]
+    s = fixpost.suggest("We guarantee returns of 12% a year for every client.", fs)
+    assert s and "[remove, or keep proof on file: “guarantee”]" in s["text"]
+
+
+def test_every_rule_has_a_one_line_fix_and_a_real_source():
+    from app.rules.catalog import RULES, SHORT_FIX
+    for rid, r in RULES.items():
+        assert SHORT_FIX.get(rid), rid
+        assert len(SHORT_FIX[rid]) <= 80, rid
+        assert r.citation.startswith(("Rule ", "Best practice")), rid
+        for txt in (r.title, r.detail, r.fix, SHORT_FIX[rid]):
+            assert "—" not in txt and " - " not in txt, rid
