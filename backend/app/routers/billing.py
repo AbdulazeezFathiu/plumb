@@ -42,6 +42,8 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(current_ctx), db: DBSession = 
         raise HTTPException(409, "this firm already has an active plan; manage it in the billing portal")
     if body.plan == "founding" and firm.plan != "founding" and founding_taken(db) >= s.FOUNDING_SEATS_LIMIT:
         raise HTTPException(409, "founding places are taken")
+    if body.plan == "founding" and firm.plan != "founding" and not s.founding_open:
+        raise HTTPException(409, "founding pricing has closed")
     price = s.STRIPE_PRICE_MONTHLY if body.plan == "monthly" else s.STRIPE_PRICE_FOUNDING
     base = s.APP_BASE_URL.rstrip("/")
     params = dict(

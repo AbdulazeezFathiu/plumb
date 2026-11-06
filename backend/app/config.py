@@ -23,7 +23,9 @@ class Settings(BaseSettings):
     STRIPE_WEBHOOK_SECRET: str = ""
     STRIPE_PRICE_MONTHLY: str = ""
     STRIPE_PRICE_FOUNDING: str = ""
-    FOUNDING_SEATS_LIMIT: int = 50
+    FOUNDING_SEATS_LIMIT: int = 20
+    # Last day (inclusive, US Eastern) new firms can choose the founding price. Empty = no deadline.
+    FOUNDING_CLOSES: str = "2026-11-30"
     MONTHLY_USD: int = 249
     FOUNDING_USD_PER_YEAR: int = 1990
     GUARANTEE_DAYS: int = 30
@@ -32,6 +34,8 @@ class Settings(BaseSettings):
     MAIL_FROM: str = "Plumb <noreply@plumb.local>"
     # Shown in emails as the human contact; must be a monitored mailbox.
     CONTACT_EMAIL: str = "hello@plumbcompliance.com"
+    # Who is alerted when someone asks for a call (comma separated). Each request is also stored.
+    CALL_ALERT_EMAILS: str = "hello@plumbcompliance.com,solagoke21@gmail.com"
 
     ANTHROPIC_API_KEY: str = ""
     OCR_MODEL: str = "claude-sonnet-5-5"
@@ -55,6 +59,20 @@ class Settings(BaseSettings):
     # TEST ONLY: comma list of `host` or `host:port` the SSRF guard lets through (e.g.
     # "127.0.0.1:8765" for the e2e fixture site). Ignored when ENV=production.
     NETGUARD_ALLOW_HOSTS: str = ""
+
+    @property
+    def founding_open(self) -> bool:
+        """True until the end of FOUNDING_CLOSES in US Eastern time (05:00 UTC the next day)."""
+        if not self.FOUNDING_CLOSES:
+            return True
+        from datetime import date, datetime, time, timedelta, timezone
+
+        end = datetime.combine(date.fromisoformat(self.FOUNDING_CLOSES) + timedelta(days=1), time(5), tzinfo=timezone.utc)
+        return datetime.now(timezone.utc) < end
+
+    @property
+    def call_alert_emails(self) -> list[str]:
+        return [e.strip() for e in self.CALL_ALERT_EMAILS.split(",") if e.strip()]
 
     @property
     def is_production(self) -> bool:

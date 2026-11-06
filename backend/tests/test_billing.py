@@ -35,8 +35,21 @@ def post_event(etype, obj, eid=None):
 
 def test_pricing_public(client):
     p = client.get("/api/pricing").json()
-    assert p == {"monthly_usd": 249, "founding_usd_per_year": 1990, "founding_remaining": 50, "founding_total": 50,
-                 "guarantee_days": 30}
+    assert p == {"monthly_usd": 249, "founding_usd_per_year": 1990, "founding_remaining": 20, "founding_total": 20,
+                 "guarantee_days": 30, "founding_closes": "2026-11-30", "founding_open": p["founding_open"]}
+
+
+def test_founding_closes_after_deadline(client, settings_env):
+    s = settings_env(FOUNDING_CLOSES="2020-01-31")
+    assert s.founding_open is False
+    p = client.get("/api/pricing").json()
+    assert p["founding_open"] is False and p["founding_remaining"] == 0
+    s = settings_env(STRIPE_SECRET_KEY="sk_test_x", STRIPE_PRICE_MONTHLY="price_m", STRIPE_PRICE_FOUNDING="price_f")
+    signup(client)
+    r = client.post("/api/billing/checkout", json={"plan": "founding"})
+    assert r.status_code == 409 and r.json()["detail"] == "founding pricing has closed"
+    assert settings_env(FOUNDING_CLOSES="2999-12-31").founding_open is True
+    assert settings_env(FOUNDING_CLOSES="").founding_open is True
 
 
 def test_billing_not_configured(client):

@@ -15,7 +15,7 @@ from ..config import get_settings
 from ..db import SessionLocal, as_utc, get_db, iso, utcnow
 from ..deps import client_ip
 from ..mail import send_mail
-from ..models import Firm, FunnelEvent, ReportRequest, Scan
+from ..models import CallRequest, Firm, FunnelEvent, ReportRequest, Scan
 from ..netguard import UnsafeURLError, check_url
 from ..ratelimit import hit
 from ..security import ip_hash
@@ -43,9 +43,11 @@ def pricing(db: DBSession = Depends(get_db)):
     return {
         "monthly_usd": s.MONTHLY_USD,
         "founding_usd_per_year": s.FOUNDING_USD_PER_YEAR,
-        "founding_remaining": max(0, s.FOUNDING_SEATS_LIMIT - founding_taken(db)),
+        "founding_remaining": max(0, s.FOUNDING_SEATS_LIMIT - founding_taken(db)) if s.founding_open else 0,
         "founding_total": s.FOUNDING_SEATS_LIMIT,
         "guarantee_days": s.GUARANTEE_DAYS,
+        "founding_closes": s.FOUNDING_CLOSES or None,
+        "founding_open": s.founding_open,
     }
 
 
@@ -198,6 +200,68 @@ def email_report(scan_id: str, body: ReportEmailIn, request: Request, db: DBSess
     funnel.record(db, "report_emailed", props={"scan": scan.id, "findings": n, "ok": sent})
     db.commit()
     return {"ok": True, "sent": sent}
+
+
+# ------------------------------------------------------------------ book a call
+
+class CallRequestIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    firm: str = Field(default="", max_length=200)
+    email: EmailStr
+    phone: str = Field(default="", max_length=40)
+    times: str = Field(default="", max_length=500)
+    timezone: str = Field(default="", max_length=64)
+    topic: str = Field(default="", max_length=2000)
+    source: str = Field(default="", max_length=80)
+    # Honeypot: a hidden field people never fill. Bots do; their request is dropped quietly.
+    website: str = Field(default="", max_length=200)
+
+
+def _one_line(v: str) -> str:
+    return " ".join(v.split())
+
+
+@router.post("/call-request")
+def call_request(body: CallRequestIn, request: Request, db: DBSession = Depends(get_db)):
+    """A visitor asks for a 15-minute call. Stored, then the founder is alerted by email.
+    Plumb replies by hand within one business day; there is no calendar integration."""
+    if body.website.strip():
+        return {"ok": True}
+    who = ip_hash(client_ip(request))
+    if not hit(db, "call-request", who, 5, timedelta(hours=1)):
+        raise HTTPException(429, "limit of 5 requests an hour reached, or write to hello@plumbcompliance.com")
+    s = get_settings()
+    email = str(body.email).strip().lower()
+    row = CallRequest(
+        name=_one_line(body.name), firm=_one_line(body.firm) or None, email=email,
+        phone=_one_line(body.phone) or None, times=body.times.strip() or None,
+        timezone=_one_line(body.timezone) or None, topic=body.topic.strip() or None,
+        source=funnel.clip(body.source, 80), created_at=utcnow(),
+    )
+    db.add(row)
+    db.flush()
+    text = "\n".join([
+        "Someone asked for a 15-minute call on plumbcompliance.com. Reply within one business day.",
+        "",
+        f"Name:      {row.name}",
+        f"Firm:      {row.firm or '-'}",
+        f"Email:     {row.email}",
+        f"Phone:     {row.phone or '-'}",
+        f"Timezone:  {row.timezone or '-'}",
+        f"Times:     {row.times or '-'}",
+        f"From page: {row.source or '-'}",
+        "",
+        "What they want help with:",
+        row.topic or "-",
+        "",
+        f"Request #{row.id}, stored in call_requests. Replying to this email goes to {row.email}.",
+    ])
+    subject = f"Call request: {row.name}" + (f", {row.firm}" if row.firm else "")
+    sent = [send_mail(to, subject, text, reply_to=email) for to in s.call_alert_emails]
+    row.alerted = any(sent)
+    funnel.record(db, "call_requested", props={"where": row.source, "ok": row.alerted})
+    db.commit()
+    return {"ok": True}
 
 
 # ------------------------------------------------------------------ analytics

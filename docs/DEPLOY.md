@@ -2,7 +2,11 @@
 
 Live at https://plumbcompliance.com. This is the procedure for each deploy.
 
-**Pending migration:** `0003` (vendor 72-hour notice evidence; firm `private_fund_aum_150m`,
+**Migration `0004`** (6 Nov 2026): `call_requests` table for the Book-a-call form; additive, applied by AUTO_MIGRATE.
+
+**Legal entity:** the contracting party, address and governing law on /terms, /privacy, /dpa, /vendor-review and /about live in `frontend/src/legal.ts` (placeholders until incorporation).
+
+**Earlier migration:** `0003` (vendor 72-hour notice evidence; firm `private_fund_aum_150m`,
 `sole_access_person`, `profile_updated_at`). It is additive: run it before promoting the release
 that needs it, and the release before it keeps working on the migrated database. After deploying,
 firms' calendars pick up the corrected IARD dates and Form PF / code of ethics rules the next time
@@ -54,7 +58,9 @@ sqlite; the e2e suite has also been run green against Postgres 16 (`E2E_DATABASE
    | `STRIPE_PRICE_MONTHLY` | `price_...` ($249/month recurring) | |
    | `STRIPE_PRICE_FOUNDING` | `price_...` ($1,990/year recurring) | |
    | `STRIPE_WEBHOOK_SECRET` | `whsec_...` from step 5 | Without it the webhook answers 503 and plans never activate. |
-   | `FOUNDING_SEATS_LIMIT` | `50` | Default 50. |
+   | `FOUNDING_SEATS_LIMIT` | `20` | Default 20 (founding offer: first 20 firms). |
+   | `FOUNDING_CLOSES` | `2026-11-30` | Last day (US Eastern) of founding pricing; default 2026-11-30, empty = no deadline. Keep `SITE.foundingCloses` in `frontend/src/seo.ts` in step. |
+   | `CALL_ALERT_EMAILS` | comma list | Who gets "Book a call" alerts. Default hello@ plus the founder's Gmail. |
    | `RESEND_API_KEY` | `re_...` | Password-reset mail. Without it, mail is only logged. |
    | `MAIL_FROM` | `Plumb <noreply@mail.plumbcompliance.com>` | Must be a verified Resend sending domain. |
    | `ANTHROPIC_API_KEY` | optional | Enables the labelled LLM pass on in-app reviews. Deterministic checks work without it. |

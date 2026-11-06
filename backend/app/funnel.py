@@ -22,8 +22,9 @@ CLIENT_EVENTS = {
     "landing_view", "pricing_view", "check_view", "check_started", "report_viewed", "report_cta",
     "report_emailed", "demo_view", "security_view", "vq_download", "signup_started",
     "signup_completed", "plan_click", "plan_view", "checkout_started", "checkout_returned", "contact_click",
+    "call_view", "call_cta", "about_view", "legal_view", "vendor_review_view",
 }
-SERVER_EVENTS = {"scan_created", "scan_finished", "account_created", "checkout_created", "paid", "refunded", "canceled"}
+SERVER_EVENTS = {"scan_created", "scan_finished", "account_created", "checkout_created", "paid", "refunded", "canceled", "call_requested"}
 
 # Props kept per event; values are clipped strings, ints or bools. Anything else is dropped.
 ALLOWED_PROPS = {
