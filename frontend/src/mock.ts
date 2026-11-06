@@ -575,6 +575,22 @@ export async function mockFetch(method: string, rawPath: string, body?: unknown)
   if (path === '/api/pricing')
     return json({ monthly_usd: 249, founding_usd_per_year: 1990, founding_remaining: foundingRemaining, founding_total: 20, guarantee_days: 30, founding_closes: '2026-11-30', founding_open: true });
   if (path === '/api/call-request' && method === 'POST') return json({ ok: true });
+  if (path === '/api/call-slots') {
+    // weekdays 14:00-18:00 UTC, from two days out, 15-minute slots
+    const slots: string[] = [];
+    const d = new Date();
+    d.setUTCHours(0, 0, 0, 0);
+    for (let i = 2; i < 21; i++) {
+      const day = new Date(d.getTime() + i * 86400000);
+      if (day.getUTCDay() === 0 || day.getUTCDay() > 4) continue;
+      for (let m = 14 * 60; m < 18 * 60; m += 15) slots.push(new Date(day.getTime() + m * 60000).toISOString().replace('.000Z', 'Z'));
+    }
+    return json({ slots, slot_minutes: 15, horizon_days: 21, host_timezone: 'Africa/Lagos' });
+  }
+  if (path === '/api/call-booking' && method === 'POST') return json({ ok: true, start: b.start, status: 'booked', email: b.email });
+  if (path.startsWith('/api/call-booking/') && method === 'POST')
+    return json({ ok: true, start: new Date(Date.now() + 3 * 86400000).toISOString(), status: 'cancelled' });
+  if (path.startsWith('/api/call-booking/')) return json({ ok: true, start: new Date(Date.now() + 3 * 86400000).toISOString(), status: 'booked' });
   if (path === '/api/firms/search') {
     const q = (url.searchParams.get('q') || '').toLowerCase();
     return json(q.length < 2 ? [] : ROSTER.filter((f) => f.name.toLowerCase().includes(q) || String(f.crd).startsWith(q)).slice(0, 10));

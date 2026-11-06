@@ -18,7 +18,7 @@ export function CallCta({ where, text = 'Want to ask before you pay? Talk to the
   return (
     <div className="call-cta">
       <p>
-        <b>{text}</b> Fifteen minutes, by phone or video, at a time that suits you. A reply within one business day.
+        <b>{text}</b> Fifteen minutes by video. Pick an open time and the invitation arrives by email straight away.
       </p>
       <CallLink where={where} />
     </div>

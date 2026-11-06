@@ -20,10 +20,12 @@ test('legal, about and vendor pages render and are linked from the footer', asyn
   }
 });
 
-test('book a call: request is accepted and the visitor is told when to expect a reply', async ({ page }) => {
+test('book a call: the fallback request is accepted and the visitor is told when to expect a reply', async ({ page }) => {
   await page.goto('/pricing');
   await page.locator('.call-cta').getByRole('link', { name: 'Book a 15-minute call' }).click();
   await page.waitForURL(/\/call\?from=pricing/);
+  // the slot picker comes first; the free-text request is the "none of these times work" fallback
+  await page.getByRole('button', { name: 'None of these times work?' }).click();
   await page.getByLabel('Your name').fill('Jane Owner');
   await page.getByLabel('Firm', { exact: true }).fill('Owner Advisers LLC');
   await page.getByLabel('Email', { exact: true }).fill('jane@example.com');

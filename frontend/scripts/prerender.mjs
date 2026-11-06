@@ -226,7 +226,7 @@ ${facts}
 - [What examiners ask new RIAs for](${SITE.origin}/new-ria-checklist): a printable checklist for newly registered advisers.
 - [Vendor due-diligence pack](${SITE.origin}/vendor-review): prefilled Regulation S-P service provider questionnaire for the firm's vendor file.
 - [About](${SITE.origin}/about): who runs Plumb and how to reach a person.
-- [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; reply within one business day.
+- [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; pick an open 15-minute slot and get a calendar invitation by email.
 - [Terms of Service](${SITE.origin}/terms), [Privacy Policy](${SITE.origin}/privacy), [Data Processing Addendum](${SITE.origin}/dpa): including 72-hour breach notice, subprocessors, export, retention and continuity terms.
 
 ## Guides

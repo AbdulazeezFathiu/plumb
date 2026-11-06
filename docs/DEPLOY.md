@@ -2,6 +2,17 @@
 
 Live at https://plumbcompliance.com. This is the procedure for each deploy.
 
+**Book a call, slot picker** (6 Nov 2026, migration `0008`, table `call_bookings`, additive): /call lists open
+15-minute slots from `CALL_AVAILABILITY` (default `Mon-Thu 15:00-19:00 Africa/Lagos`; windows separated by `;`, e.g.
+`Mon,Wed 09:00-11:00 Europe/London; Fri 14:00-16:00 America/New_York`), from `CALL_LEAD_BUSINESS_DAYS` (1) business
+days ahead for `CALL_HORIZON_DAYS` (21). The visitor and `CALL_ALERT_EMAILS` get an `.ics` invitation (organizer
+hello@plumbcompliance.com) and a cancel link (`/call?cancel=<token>`); cancelling sends a CANCEL invite and frees the
+slot. Failed alerts are retried on the next booking or request and by `app.booking.run_call_digest(db)` (daily job),
+which also emails hello@ a digest of anything still unalerted and the calls in the next 24 hours. A booking with
+TEST in the name or email is marked `is_test` and left out of the funnel; remove it after a live check with
+`curl -X POST https://plumbcompliance.com/api/admin/call-bookings/delete-test -H "Authorization: Bearer $ADMIN_FUNNEL_TOKEN" -H "X-Requested-With: plumb" -H "Content-Type: application/json" -d '{"email":"<the address used>"}'`
+(only TEST rows are ever deleted). An unreadable `CALL_AVAILABILITY` is logged and the page offers only the request form.
+
 **Migration `0006`** (6 Nov 2026): `firms.ai_prereview` (boolean, default true), the per-firm switch for the optional AI
 pre-review of in-app reviews; additive, applied by AUTO_MIGRATE.
 
@@ -77,6 +88,8 @@ sqlite; the e2e suite has also been run green against Postgres 16 (`E2E_DATABASE
    | `LLM_REVIEWS_PER_FIRM_MONTH` | `200` | Per-firm monthly LLM cap. |
    | `ENABLE_LLM_PUBLIC_SCAN` | `false` | Keep false: the free check stays free to run. |
    | `PUBLIC_SCAN_DAILY_CAP` | `300` | Global free-check cap per UTC day. |
+   | `CALL_AVAILABILITY` | `Mon-Thu 15:00-19:00 Africa/Lagos` | Weekly bookable times on /call (see "Book a call" above). Optional. |
+   | `CALL_HORIZON_DAYS` / `CALL_LEAD_BUSINESS_DAYS` | `21` / `1` | How far ahead slots are shown; minimum notice. Optional. |
    | `ADMIN_FUNNEL_TOKEN` | 64 random hex chars | Bearer token for `GET /api/admin/funnel`. Never commit it. |
    | `SCAN_RATE_PER_HOUR` | `5` | Per-IP free-check limit. |
 

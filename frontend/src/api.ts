@@ -184,6 +184,33 @@ export interface CallRequestIn {
   website: string;
 }
 
+export interface CallSlots {
+  slots: string[]; // UTC instants, ISO with Z
+  slot_minutes: number;
+  horizon_days: number;
+  host_timezone: string | null;
+}
+
+export interface CallBookingIn {
+  start: string;
+  name: string;
+  firm: string;
+  email: string;
+  note: string;
+  timezone: string;
+  source: string;
+  website: string;
+}
+
+export interface CallBooking {
+  ok: boolean;
+  start: string;
+  end?: string;
+  status: 'booked' | 'cancelled';
+  email?: string;
+  timezone?: string | null;
+}
+
 export interface RosterFirm {
   crd: string | number;
   name: string;
@@ -788,6 +815,10 @@ export const api = {
   // public
   pricing: () => request<Pricing>('GET', '/api/pricing', undefined, { quiet: true }),
   callRequest: (b: CallRequestIn) => request<{ ok: boolean }>('POST', '/api/call-request', b, { quiet: true }),
+  callSlots: () => request<CallSlots>('GET', '/api/call-slots', undefined, { quiet: true }),
+  bookCall: (b: CallBookingIn) => request<CallBooking>('POST', '/api/call-booking', b, { quiet: true }),
+  getCallBooking: (token: string) => request<CallBooking>('GET', `/api/call-booking/${enc(token)}`, undefined, { quiet: true }),
+  cancelCall: (token: string) => request<CallBooking>('POST', `/api/call-booking/${enc(token)}/cancel`, undefined, { quiet: true }),
   scan: (url: string, registration?: Registration | null) =>
     request<{ id: string }>('POST', '/api/scan', registration ? { url, registration } : { url }),
   checkText: (text: string, channel: TextChannel) =>

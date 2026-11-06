@@ -216,8 +216,8 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
         </div>
         <div className="call-cta">
           <p>
-            <b>Questions before you pay? Talk to the founder.</b> A 15-minute call at a time that suits you, with a reply within
-            one business day. Or write to{' '}
+            <b>Questions before you pay? Talk to the founder.</b> Pick an open 15-minute slot and the invitation arrives by email
+            straight away. Or write to{' '}
             <a href={mailto('A question before signing up')} onClick={() => track('contact_click', { where: 'pricing' })}>
               {CONTACT_EMAIL}
             </a>
