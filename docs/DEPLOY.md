@@ -2,6 +2,15 @@
 
 Live at https://plumbcompliance.com. This is the procedure for each deploy.
 
+**Migration `0007`** (6 Nov 2026, trust and security): two-step sign-in columns on `users`
+(`mfa_secret`, `mfa_pending_secret`, `mfa_enabled_at`, `mfa_last_step`), table `mfa_recovery_codes`; firm settings
+`require_mfa`, `fingerprint_email`, `fingerprint_last_seq`, `fingerprint_last_sent_at`; tables `fingerprint_emails` and
+`cron_runs`; `firms.ai_prereview` server default becomes false (new firms start with AI processing off; existing firms keep
+their value). Additive: run it before promoting the release that needs it. New Production env vars, already set on the
+project: `CRON_SECRET`, `BACKUP_ENCRYPTION_KEY` (both sensitive) and `BLOB_READ_WRITE_TOKEN` (from the connected private Blob
+store `plumb-backups`). The daily cron (`vercel.json`, `0 7 * * *`) calls `GET /api/cron/daily`: nightly encrypted backup
+and the daily fingerprint email. See docs/BACKUP.md. Operator copy of the secrets: `~/.config/plumb/backup.env`.
+
 **Migration `0006`** (6 Nov 2026): `firms.ai_prereview` (boolean, default true), the per-firm switch for the optional AI
 pre-review of in-app reviews; additive, applied by AUTO_MIGRATE.
 
@@ -79,6 +88,9 @@ sqlite; the e2e suite has also been run green against Postgres 16 (`E2E_DATABASE
    | `PUBLIC_SCAN_DAILY_CAP` | `300` | Global free-check cap per UTC day. |
    | `ADMIN_FUNNEL_TOKEN` | 64 random hex chars | Bearer token for `GET /api/admin/funnel`. Never commit it. |
    | `SCAN_RATE_PER_HOUR` | `5` | Per-IP free-check limit. |
+   | `CRON_SECRET` | 64 random hex chars | Vercel Cron sends it as `Authorization: Bearer`. Unset = `/api/cron/daily` is 404. |
+   | `BACKUP_ENCRYPTION_KEY` | base64 of 32 random bytes | Nightly backup encryption key (docs/BACKUP.md). Operator keeps a copy offline. |
+   | `BLOB_READ_WRITE_TOKEN` | from the Blob store | Injected when the private store `plumb-backups` is connected to the project. |
 
    Set automatically on Vercel, do not set by hand: `VERCEL` (makes scans run inline and trusts
    Vercel's forwarded client IP), `AUTO_MIGRATE` (defaults to off on Vercel).

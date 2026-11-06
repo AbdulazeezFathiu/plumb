@@ -80,6 +80,10 @@ def get_firm(ctx: Ctx = Depends(current_ctx)):
 def patch_firm(body: FirmPatch, ctx: Ctx = Depends(writable_ctx), db: DBSession = Depends(get_db)):
     firm = ctx.firm
     changes = body.model_dump(exclude_unset=True)
+    # Sending firm content to an AI provider is the owner's decision.
+    if changes.get("ai_prereview") is not None and bool(changes["ai_prereview"]) != bool(firm.ai_prereview) \
+            and ctx.role != "owner":
+        raise HTTPException(403, "only the firm's owner can turn AI processing on or off")
     # Fields that may be cleared with null; the rest ignore null.
     nullable = {"crd", "website", "custody_exam_date", "annual_review_date"}
     month = changes.get("fiscal_year_end_month") or firm.fiscal_year_end_month
@@ -265,14 +269,15 @@ def _record_review(db: DBSession, ctx: Ctx, title: str, channel: str, url: str |
     return review_to_dict(db, r)
 
 
-async def _read_upload(file: UploadFile) -> tuple[bytes, str, str]:
-    """(bytes, kind, extracted text) or a plain-English HTTP error. Nothing is stored."""
+async def _read_upload(file: UploadFile, firm: Firm) -> tuple[bytes, str, str]:
+    """(bytes, kind, extracted text) or a plain-English HTTP error. Nothing is stored. Screenshots
+    go to the AI provider for their text only when the firm has AI processing on."""
     limit = get_settings().MAX_UPLOAD_BYTES
     data = await file.read(limit + 1)
     if len(data) > limit:
         raise HTTPException(413, f"that file is larger than {limit // (1024 * 1024)} MB")
     try:
-        kind, text = await run_in_threadpool(extract, data, file.filename or "")
+        kind, text = await run_in_threadpool(extract, data, file.filename or "", bool(firm.ai_prereview))
     except ExtractionError as e:
         raise HTTPException(422, str(e))
     return data, kind, text[:MAX_CONTENT_CHARS]
@@ -291,7 +296,7 @@ async def create_review_from_file(
     be read never leaves an empty review in the record."""
     if supersedes_id is not None:
         _get_review(db, ctx, supersedes_id)
-    data, kind, text = await _read_upload(file)
+    data, kind, text = await _read_upload(file, ctx.firm)
     use_llm = _llm_allowed(db, ctx.firm.id)
     findings = await _run_review(text, channel, None, use_llm)
     name = (file.filename or f"upload.{kind}")[:255]
@@ -337,7 +342,7 @@ async def upload_review_content(review_id: int, file: UploadFile = File(...), ct
     r = _get_review(db, ctx, review_id)
     if r.decision is not None:
         raise HTTPException(409, "this review is already decided and cannot be changed; create a new version")
-    data, kind, text = await _read_upload(file)
+    data, kind, text = await _read_upload(file, ctx.firm)
     use_llm = _llm_allowed(db, ctx.firm.id)
     findings = await _run_review(text, r.channel, r.url, use_llm)
     file_sha = hashlib.sha256(data).hexdigest()

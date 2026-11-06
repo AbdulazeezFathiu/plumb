@@ -162,6 +162,17 @@ Auth:
 - `POST /api/auth/login {email, password}`; `POST /api/auth/logout`; `GET /api/auth/me`
 - `POST /api/auth/forgot {email}`; `POST /api/auth/reset {token, password}` (mail via Resend when
   `RESEND_API_KEY` set, else logged)
+- Two-step sign-in (TOTP, `backend/app/mfa.py`): login returns `{mfa_required: true}` when the user has
+  it on, then `POST /api/auth/login/mfa {code}` (authenticator or one-time recovery code; 5 wrong
+  codes per user per 15 min). `GET /api/auth/mfa`, `POST /api/auth/mfa/setup` (secret, otpauth URI,
+  QR SVG), `/mfa/enable {code}` (returns 10 recovery codes once), `/mfa/disable {code}`,
+  `/mfa/recovery-codes {code}`. Owner: `PATCH /api/firm/security {require_mfa?, fingerprint_email?}`;
+  with `require_mfa`, users without it get 403 on everything but `/api/auth/me` and `/api/auth/mfa*`
+  until they enrol. Enable, disable, recovery-code use and setting changes go into the evidence chain.
+
+Cron: `GET /api/cron/daily` (Bearer `CRON_SECRET`), one daily dispatcher: nightly encrypted backup to
+private Vercel Blob (docs/BACKUP.md) and the daily fingerprint email (`backend/app/fingerprint.py`;
+`GET /api/fingerprints`, `POST /api/fingerprint/unsubscribe`).
 
 Public:
 - `POST /api/scan {url}` -> `{id}` (rate limit 5/hour/IP); `GET /api/scan/{id}` -> ScanResult

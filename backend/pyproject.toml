@@ -19,6 +19,8 @@ dependencies = [
     "python-multipart>=0.0.9",
     "psycopg[binary]>=3.2",
     "anthropic>=2.3.0",
+    "cryptography>=43",
+    "segno>=1.6",
 ]
 
 [dependency-groups]

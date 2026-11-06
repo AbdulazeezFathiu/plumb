@@ -141,9 +141,28 @@ def test_upload_rejects_unknown_and_image_without_key(client, paid):
     r = client.post(f"/api/reviews/{rv['id']}/upload", files={"file": ("x.exe", b"MZ\x90\x00", "application/x")})
     assert r.status_code == 422
     png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+    # AI processing is off for a new firm: the screenshot is refused, never sent to the AI provider.
+    r = client.post(f"/api/reviews/{rv['id']}/upload", files={"file": ("x.png", png, "image/png")})
+    detail = r.json()["detail"]
+    assert r.status_code == 422 and "off for your firm" in detail and "Turn on AI processing" in detail
+    # AI on but no key configured on the server: a plain message, no env var names.
+    client.patch("/api/firm", json={"ai_prereview": True})
     r = client.post(f"/api/reviews/{rv['id']}/upload", files={"file": ("x.png", png, "image/png")})
     detail = r.json()["detail"]
     assert r.status_code == 422 and "cannot read text from images" in detail and "ANTHROPIC" not in detail
+
+
+def test_screenshot_not_sent_to_ai_when_switch_off(client, paid, settings_env, monkeypatch):
+    import httpx
+
+    settings_env(ANTHROPIC_API_KEY="sk-test")
+    calls = []
+    monkeypatch.setattr(httpx, "post", lambda *a, **k: calls.append(a) or (_ for _ in ()).throw(AssertionError("sent")))
+    rv = make_review(client, content_text=None)
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
+    r = client.post(f"/api/reviews/{rv['id']}/upload", files={"file": ("x.png", png, "image/png")})
+    assert r.status_code == 422 and "off for your firm" in r.json()["detail"]
+    assert calls == []
 
 
 def test_review_from_file_in_one_step(client, paid, rules):
@@ -196,6 +215,7 @@ def test_review_by_url_fetches_and_scans(client, paid, rules, monkeypatch):
 
 def test_llm_monthly_cap(client, paid, rules, settings_env, db):
     settings_env(ANTHROPIC_API_KEY="sk-test", LLM_REVIEWS_PER_FIRM_MONTH=2)
+    client.patch("/api/firm", json={"ai_prereview": True})
     for _ in range(3):
         make_review(client, content_text="hello")
     assert [c["use_llm"] for c in rules.review_calls] == [True, True, False]
@@ -205,7 +225,13 @@ def test_llm_monthly_cap(client, paid, rules, settings_env, db):
 
 def test_ai_prereview_switch(client, paid, rules, settings_env):
     settings_env(ANTHROPIC_API_KEY="sk-test")
-    assert client.get("/api/firm").json()["ai_prereview"] is True  # on by default
+    assert client.get("/api/firm").json()["ai_prereview"] is False  # off by default for new firms
+    make_review(client, content_text="hello")
+    assert rules.review_calls[-1]["use_llm"] is False
+    r = client.patch("/api/firm", json={"ai_prereview": True})
+    assert r.status_code == 200 and r.json()["ai_prereview"] is True
+    make_review(client, content_text="on now")
+    assert rules.review_calls[-1]["use_llm"] is True
     r = client.patch("/api/firm", json={"ai_prereview": False})
     assert r.status_code == 200 and r.json()["ai_prereview"] is False
     make_review(client, content_text="hello")
@@ -213,6 +239,24 @@ def test_ai_prereview_switch(client, paid, rules, settings_env):
     client.patch("/api/firm", json={"ai_prereview": True})
     make_review(client, content_text="hello again")
     assert rules.review_calls[-1]["use_llm"] is True
+
+
+def test_only_owner_switches_ai_processing(client, paid):
+    import re
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    inv = client.post("/api/team/invites", json={"email": "member@example.com", "role": "member"})
+    token = re.search(r"token=([^&]+)", inv.json()["link"]).group(1)
+    with TestClient(app, headers={"X-Requested-With": "plumb"}) as other:
+        assert other.post(f"/api/invites/{token}/accept", json={"password": "a long enough password"}).status_code == 201
+        r = other.patch("/api/firm", json={"ai_prereview": True})
+        assert r.status_code == 403 and "owner" in r.json()["detail"]
+        # Saving the profile with the switch unchanged is fine.
+        assert other.patch("/api/firm", json={"ai_prereview": False, "website": "example.com"}).status_code == 200
+    assert client.patch("/api/firm", json={"ai_prereview": True}).json()["ai_prereview"] is True
 
 
 def test_engine_unavailable_is_503(client, paid, monkeypatch):

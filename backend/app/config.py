@@ -64,6 +64,18 @@ class Settings(BaseSettings):
     # "127.0.0.1:8765" for the e2e fixture site). Ignored when ENV=production.
     NETGUARD_ALLOW_HOSTS: str = ""
 
+    # Daily dispatcher (GET /api/cron/daily). Vercel Cron sends `Authorization: Bearer $CRON_SECRET`.
+    # Unset = the endpoint is off (404).
+    CRON_SECRET: str = ""
+    # Nightly encrypted backup: base64 of 32 random bytes (AES-256-GCM). The operator keeps a copy
+    # offline; without it a backup cannot be read. Unset = the backup job reports "not configured".
+    BACKUP_ENCRYPTION_KEY: str = ""
+    # Private Vercel Blob store read-write token (injected when the store is connected to the project).
+    BLOB_READ_WRITE_TOKEN: str = ""
+    BACKUP_KEEP_DAYS: int = 30
+    # Two-step sign-in: name shown in authenticator apps.
+    MFA_ISSUER: str = "Plumb"
+
     @property
     def founding_closes_at(self):
         """The moment founding pricing closes to new firms (end of FOUNDING_CLOSES, US Eastern), or None."""
