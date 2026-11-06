@@ -18,17 +18,35 @@ def rids(text, channel="website"):
 
 # ------------------------------------------------------------------ grouping (item 15)
 
-def test_two_awards_two_rules_each_are_two_items():
+def test_two_awards_missing_the_same_disclosures_are_one_item_with_two_places():
     page = ("Investopedia 100 Top Financial Advisors 2023\n" + "We plan for young professionals. " * 20 + "\n"
             "InvestmentNews 40 Under 40 2017\n" + "Fee-only, flat-fee planning. " * 20)
     fs = [f.to_dict() for f in review_text(page, "website", {"location": "https://a.example/"}, use_llm=False)]
     tr = [f for f in fs if f["rule_id"].startswith("TR-")]
     assert len(tr) >= 4  # e.g. TR-2 + TR-4 for each award
     items = group_findings(tr)
-    assert len(items) == 2
-    assert all(len(it["findings"]) >= 2 for it in items)
-    assert all(it["title"] == "Award or rating shown without the required disclosures" for it in items)
-    assert item_counts(items)["high"] == 2
+    assert len(items) == 1
+    it = items[0]
+    assert len(it["findings"]) >= 2 and it["title"] == "Award or rating shown without the required disclosures"
+    assert [o["excerpt"].split(" ")[0] for o in it["occurrences"]] == ["Investopedia", "InvestmentNews"]
+    assert item_counts(items)["high"] == 1
+
+
+def test_same_rule_on_several_pages_is_one_item_listing_the_pages():
+    f = lambda ex, loc, also=(): {"rule_id": "GP-1", "severity": "medium", "title": "Superlative", "excerpt": ex,
+                                  "location": loc, "also_at": list(also), "match": None}
+    items = group_findings([
+        f("the best financial advisor in Ohio", "https://a/", ["https://a/about", "https://a/team"]),
+        f("Ohio's best wealth managers", "https://a/services"),
+    ])
+    assert len(items) == 1
+    it = items[0]
+    assert len(it["occurrences"]) == 2
+    assert it["occurrences"][0]["locations"] == ["https://a/", "https://a/about", "https://a/team"]
+    assert it["locations"] == ["https://a/", "https://a/about", "https://a/team", "https://a/services"]
+    # a different severity or a different set of checks stays a separate item
+    other = dict(f("our #1 rated planner", "https://a/x"), severity="high")
+    assert len(group_findings([f("the best financial advisor", "https://a/"), other])) == 2
 
 
 def test_grouping_keeps_site_level_findings_apart():
@@ -263,3 +281,49 @@ def test_social_shoutout_phrasings_flagged(text):
 def test_social_shoutout_phrasings_not_flagged(text):
     from app.rules.text import review_text
     assert not {f.rule_id for f in review_text(text, "paste")} & {"TE-1", "TE-2", "TE-3"}
+
+
+# ------------------------------------------------------------------ registration from the CRD / ADV link
+
+def test_firm_crds_from_sec_links_not_people():
+    from app.rules.site import firm_crds
+    links = [
+        ("https://adviserinfo.sec.gov/firm/summary/38", "Our firm on the SEC site", "p"),
+        ("https://adviserinfo.sec.gov/individual/summary/7654321", "Advisor record", "p"),
+        ("https://reports.adviserinfo.sec.gov/crs/crs_38.pdf", "Form CRS", "p"),
+        ("https://reports.adviserinfo.sec.gov/reports/ADV/999001/PDF/999001.pdf", "ADV", "p"),
+    ]
+    firm, text = firm_crds(links, "Jane Doe, CRD# 7654321. Firm CRD Number: 38")
+    assert firm == ["38", "999001"]
+    assert text == ["7654321"]
+
+
+def test_registration_settled_by_crd_on_the_sec_roster(db):
+    from app import roster
+    roster.ensure_loaded(db)
+    res = {"url": "https://not-the-roster-domain.example/", "firm_crds": ["38"]}
+    assert crs.known_registration(db, res, res["url"]) == ("sec", "roster_crd")
+    out = crs.annotate_registration(db, res, res["url"])
+    assert out["registration_crd"] == "38" and out["crd_on_sec_roster"] is True
+    assert out["registration_firm"] == "American Investors Co"
+    # a firm record the site links to that is not on the SEC roster: a hint, not a verdict
+    res2 = {"url": "https://small-state-ria.example/", "firm_crds": ["99999999"]}
+    assert crs.known_registration(db, res2, res2["url"]) == (None, None)
+    out2 = crs.annotate_registration(db, res2, res2["url"])
+    assert out2["crd_on_sec_roster"] is False and out2["registration_crd"] == "99999999"
+    # a Form CRS filed on the SEC's adviser site means SEC registration
+    res3 = {"url": "https://x.example/", "form_crs_link": "https://reports.adviserinfo.sec.gov/crs/crs_123.pdf"}
+    assert crs.known_registration(db, res3, res3["url"]) == ("sec", "crs_filing")
+
+
+def test_footer_badge_on_every_page_is_one_item_listing_every_page():
+    body = "<p>" + "We help families plan retirement with care and patience. " * 25 + "</p>"
+    badge = "<p>We are the best financial advisor in Ohio.</p>"
+    nav = '<a href="/about">About</a><a href="/services">Services</a>'
+    page = lambda t: f"<html><head><title>{t} | Acme Wealth</title></head><body>{nav}{body}{badge}</body></html>"
+    pages = {"/": page("Home"), "/about": page("About"), "/services": page("Services")}
+    res = asyncio.run(scan_site("https://firm.example/", fetch=_fetch(pages), use_llm=False)).to_dict()
+    gp = [f for f in res["findings"] if f["rule_id"] == "GP-1"]
+    assert len(gp) == 1 and len(gp[0]["also_at"]) == 2
+    items = [it for it in group_findings(res["findings"]) if it["rule_ids"] == ["GP-1"]]
+    assert len(items) == 1 and len(items[0]["locations"]) == 3

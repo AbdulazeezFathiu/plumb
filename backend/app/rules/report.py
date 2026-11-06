@@ -41,7 +41,19 @@ def _group_title(fs: list[dict]) -> str:
     return fs[0].get("title") or ""
 
 
+def _locs(f: dict) -> list[str]:
+    out = []
+    for loc in [f.get("location")] + list(f.get("also_at") or []):
+        if loc and loc not in out:
+            out.append(loc)
+    return out
+
+
 def group_findings(findings: list[dict] | None) -> list[dict[str, Any]]:
+    """Two passes. First, one item per thing on the page (same excerpt, same place). Then items that
+    raise exactly the same checks at the same severity are folded into ONE item with several
+    occurrences (the same superlative on four pages, three testimonials missing the same
+    disclosures): the reader fixes one kind of problem, in the places listed."""
     groups: dict[tuple, list[dict]] = {}
     order: list[tuple] = []
     for f in findings or []:
@@ -52,11 +64,16 @@ def group_findings(findings: list[dict] | None) -> list[dict[str, Any]]:
             groups[k] = []
             order.append(k)
         groups[k].append(f)
-    items = []
+    singles = []
     for k in order:
         fs = sorted(groups[k], key=lambda f: (_RANK.get(f.get("severity"), 9), f.get("rule_id") or ""))
         head = fs[0]
-        items.append({
+        locs: list[str] = []
+        for f in fs:
+            for loc in _locs(f):
+                if loc not in locs:
+                    locs.append(loc)
+        singles.append({
             "severity": head.get("severity") or "low",
             "title": _group_title(fs),
             "excerpt": head.get("excerpt"),
@@ -66,7 +83,26 @@ def group_findings(findings: list[dict] | None) -> list[dict[str, Any]]:
             "conditional": any(f.get("conditional") for f in fs),
             "source": "llm" if all(f.get("source") == "llm" for f in fs) else "deterministic",
             "findings": fs,
+            "_locs": locs,
         })
+    merged: dict[tuple, dict] = {}
+    items: list[dict] = []
+    for it in singles:
+        sig = (tuple(sorted(it["rule_ids"])), it["severity"], it["source"])
+        occ = {"excerpt": it["excerpt"], "match": it["match"], "locations": it.pop("_locs")}
+        if it["excerpt"] and sig in merged:
+            host = merged[sig]
+            host["occurrences"].append(occ)
+            for loc in occ["locations"]:
+                if loc not in host["locations"]:
+                    host["locations"].append(loc)
+            host["conditional"] = host["conditional"] or it["conditional"]
+            continue
+        it["occurrences"] = [occ]
+        it["locations"] = list(occ["locations"])
+        if it["excerpt"]:
+            merged[sig] = it
+        items.append(it)
     items.sort(key=lambda it: (_RANK.get(it["severity"], 9), it["rule_ids"][0] or ""))
     return items
 
@@ -87,7 +123,8 @@ def read_coverage(result: dict | None) -> dict[str, Any]:
     cov: dict[str, Any] = {"pages_ok": len(ok), "pages_failed": len(failed), "chars": chars, "level": "ok", "reason": None}
     if not ok:
         cov["level"] = "none"
-        cov["reason"] = "blocked" if re.search(r"bot|blocked|403|captcha", str(r.get("error") or ""), re.I) else "unreadable"
+        err = str(r.get("error") or "")
+        cov["reason"] = ("robots" if "robots.txt" in err else "blocked" if re.search(r"bot|blocked|refused|403|429|captcha", err, re.I) else "unreadable")
         return cov
     if r.get("thin_content"):
         cov["level"] = "limited"

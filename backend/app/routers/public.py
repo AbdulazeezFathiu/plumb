@@ -93,6 +93,7 @@ async def run_scan(scan_id: str, declared: str | None = None) -> None:
                 reg, src = crs.known_registration(db, result, scan.url, declared)
                 result = crs.apply_registration(result, reg, src)
                 result["registration_declared"] = declared
+                result = crs.annotate_registration(db, result, scan.url)
                 result = crs.annotate_firm_name(db, result, scan.url)
             scan.result = result
             scan.status = "done"
