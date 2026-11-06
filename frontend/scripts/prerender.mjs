@@ -72,6 +72,13 @@ const PAGE_SRC = {
   '/security': ['src/pages/Security.tsx'],
   '/demo': ['src/pages/Demo.tsx'],
   '/guides': ['src/pages/Guides.tsx'],
+  '/about': ['src/pages/About.tsx'],
+  '/terms': ['src/pages/Legal.tsx'],
+  '/privacy': ['src/pages/Legal.tsx'],
+  '/dpa': ['src/pages/Legal.tsx'],
+  '/vendor-review': ['src/pages/VendorReview.tsx'],
+  '/call': ['src/pages/CallRequest.tsx'],
+  '/new-ria-checklist': ['src/pages/NewRiaChecklist.tsx'],
 };
 const srcFor = (url) => PAGE_SRC[url] ?? (url.startsWith('/guides/') ? PAGE_SRC['/guides'] : []);
 
@@ -178,12 +185,13 @@ const facts = `## Key facts
 - Reg S-P vendor register: service providers that touch customer information, due diligence date, the evidence that the provider will notify the firm within 72 hours of a breach (contract, the vendor's published terms, a written attestation, or none yet; the rule requires oversight, not a contract), next review date. Regulation S-P amendments apply to smaller entities from 3 June 2026.
 - Exam binder export: one ZIP with a printable index, CSVs of every register, the review log with content, and the hash chain with its verification result. Always available, including after cancelling.
 - Free website check (${SITE.origin}/check): reads up to 8 pages of an adviser website and reports testimonials, third-party ratings, performance figures and the Form CRS link against the SEC Division of Examinations risk alert of 16 December 2025. No account. Automated checks; "no issues found" does not mean compliant.
-- Contact: hello@plumbcompliance.com
+- Contact: hello@plumbcompliance.com, or book a 15-minute call at ${SITE.origin}/call
+- Founder: Subomi Olagoke (${SITE.origin}/about). Plumb is currently operated by its founder, pending US incorporation.
 - Client data: none. Plumb holds no client names, account numbers, SSNs or holdings.
 
 ## Pricing (checked ${SITE.reviewed})
 
-- Founding: ${usd(SITE.foundingUsdPerYear)} a year, prepaid, for the first ${SITE.foundingSeats} firms; price locked while subscribed.
+- Founding: ${usd(SITE.foundingUsdPerYear)} a year, prepaid, for the first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}; price locked while subscribed.
 - Monthly: ${usd(SITE.monthlyUsd)} a month, no commitment.
 - Both plans include everything, for one firm. Paid at signup by card (Stripe). ${SITE.guaranteeDays}-day money-back guarantee. No free trial; the website check is the free part.
 - For comparison (reported ranges, October 2026, confirm with each vendor): compliance consultants about $8,000 to $15,000 a year; RIA in a Box about $350 to $900 a month; Smartria about $200 to $500 a month. Those include services Plumb does not offer (advice, policies and procedures, mock exams).
@@ -197,7 +205,7 @@ const llms = `# Plumb
 
 > ${about}
 
-Website: ${SITE.origin}. Pricing: ${usd(SITE.foundingUsdPerYear)} a year (Founding, first ${SITE.foundingSeats} firms) or ${usd(SITE.monthlyUsd)} a month, ${SITE.guaranteeDays}-day money back, free website check at ${SITE.origin}/check. Full text of this site in one file: ${SITE.origin}/llms-full.txt
+Website: ${SITE.origin}. Pricing: ${usd(SITE.foundingUsdPerYear)} a year (Founding, first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}) or ${usd(SITE.monthlyUsd)} a month, ${SITE.guaranteeDays}-day money back, free website check at ${SITE.origin}/check. Full text of this site in one file: ${SITE.origin}/llms-full.txt
 
 ${facts}
 ## Pages
@@ -208,6 +216,11 @@ ${facts}
 - [Security and data handling](${SITE.origin}/security): what Plumb stores and where, encryption, access, breach notice, export and deletion; vendor due-diligence answers for a Reg S-P file.
 - [Sample record](${SITE.origin}/demo): the record Plumb keeps for a made-up two-person adviser, as an examiner would see it.
 - [Guides](${SITE.origin}/guides): dated, sourced answers for small RIAs.
+- [What examiners ask new RIAs for](${SITE.origin}/new-ria-checklist): a printable checklist for newly registered advisers.
+- [Vendor due-diligence pack](${SITE.origin}/vendor-review): prefilled Regulation S-P service provider questionnaire for the firm's vendor file.
+- [About](${SITE.origin}/about): who built Plumb (Subomi Olagoke, founder) and how to reach a person.
+- [Book a 15-minute call](${SITE.origin}/call): ask the founder before you decide; reply within one business day.
+- [Terms of Service](${SITE.origin}/terms), [Privacy Policy](${SITE.origin}/privacy), [Data Processing Addendum](${SITE.origin}/dpa): including 72-hour breach notice, subprocessors, export, retention and continuity terms.
 
 ## Guides
 

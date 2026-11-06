@@ -206,7 +206,7 @@ let firm: Firm = {
   created_at: ago(46),
 };
 let signedIn = !flags.out;
-let foundingRemaining = 43;
+let foundingRemaining = 17;
 
 const chain: EvidenceEvent[] = [];
 async function append(kind: string, summary: string, payload: Record<string, unknown>, at?: string) {
@@ -573,7 +573,8 @@ export async function mockFetch(method: string, rawPath: string, body?: unknown)
   // ---------------------------------------------------------------- public
   if (path === '/api/health') return json({ ok: true });
   if (path === '/api/pricing')
-    return json({ monthly_usd: 249, founding_usd_per_year: 1990, founding_remaining: foundingRemaining, founding_total: 50, guarantee_days: 30 });
+    return json({ monthly_usd: 249, founding_usd_per_year: 1990, founding_remaining: foundingRemaining, founding_total: 20, guarantee_days: 30, founding_closes: '2026-11-30', founding_open: true });
+  if (path === '/api/call-request' && method === 'POST') return json({ ok: true });
   if (path === '/api/firms/search') {
     const q = (url.searchParams.get('q') || '').toLowerCase();
     return json(q.length < 2 ? [] : ROSTER.filter((f) => f.name.toLowerCase().includes(q) || String(f.crd).startsWith(q)).slice(0, 10));

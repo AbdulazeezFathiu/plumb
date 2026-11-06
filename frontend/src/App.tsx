@@ -12,6 +12,13 @@ const Report = lazyRoute(() => import('./pages/Report'), 'default');
 const PricingPage = lazyRoute(() => import('./pages/Pricing'), 'default');
 const Security = lazyRoute(() => import('./pages/Security'), 'default');
 const Demo = lazyRoute(() => import('./pages/Demo'), 'default');
+const About = lazyRoute(() => import('./pages/About'), 'default');
+const Terms = lazyRoute(() => import('./pages/Legal'), 'Terms');
+const Privacy = lazyRoute(() => import('./pages/Legal'), 'Privacy');
+const Dpa = lazyRoute(() => import('./pages/Legal'), 'Dpa');
+const VendorReview = lazyRoute(() => import('./pages/VendorReview'), 'default');
+const CallRequest = lazyRoute(() => import('./pages/CallRequest'), 'default');
+const NewRiaChecklist = lazyRoute(() => import('./pages/NewRiaChecklist'), 'default');
 const GuidesIndex = lazyRoute(() => import('./pages/Guides'), 'GuidesIndex');
 const GuidePage = lazyRoute(() => import('./pages/Guides'), 'GuidePage');
 const Signup = lazyRoute(() => import('./pages/Auth'), 'Signup');
@@ -43,6 +50,13 @@ function routesFor(pathname: string): LazyRoute[] {
   if (p === '/pricing') return [PricingPage];
   if (p === '/security') return [Security];
   if (p === '/demo') return [Demo];
+  if (p === '/about') return [About];
+  if (p === '/terms') return [Terms];
+  if (p === '/privacy') return [Privacy];
+  if (p === '/dpa') return [Dpa];
+  if (p === '/vendor-review') return [VendorReview];
+  if (p === '/call') return [CallRequest];
+  if (p === '/new-ria-checklist') return [NewRiaChecklist];
   if (p === '/guides') return [GuidesIndex];
   if (p.startsWith('/guides/')) return [GuidePage];
   if (p === '/signup' || p === '/login' || p === '/forgot' || p === '/reset') return [Signup];
@@ -61,7 +75,7 @@ export function preloadFor(pathname: string): Promise<unknown> {
 /** Build-time prerender: every chunk loaded, so renderToString never suspends. */
 export function preloadAll(): Promise<unknown> {
   return Promise.all(
-    [Landing, Check, Report, PricingPage, Security, Demo, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
+    [Landing, Check, Report, PricingPage, Security, Demo, About, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
       r.preload(),
     ),
   );
@@ -197,6 +211,13 @@ export function AppRoutes() {
             <Route path="/pricing" element={<PricingPage />} />
             <Route path="/security" element={<Security />} />
             <Route path="/demo" element={<Demo />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/terms" element={<Terms />} />
+            <Route path="/privacy" element={<Privacy />} />
+            <Route path="/dpa" element={<Dpa />} />
+            <Route path="/vendor-review" element={<VendorReview />} />
+            <Route path="/call" element={<CallRequest />} />
+            <Route path="/new-ria-checklist" element={<NewRiaChecklist />} />
             <Route path="/guides" element={<GuidesIndex />} />
             <Route path="/guides/:slug" element={<GuidePage />} />
             <Route path="/signup" element={<Signup />} />

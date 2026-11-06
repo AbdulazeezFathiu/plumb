@@ -5,6 +5,8 @@ import { ChainLog } from '../components/ChainLog';
 import { CompareSection, Faq, PricingSection } from '../components/Sections';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { CONTACT_EMAIL, mailto } from '../contact';
+import { CallCta, CallLink } from '../components/CallCta';
+import { FOUNDER_STORY, LEGAL } from '../legal';
 import { track } from '../track';
 import '../styles/convert.css';
 
@@ -53,7 +55,7 @@ export default function Landing() {
           <h1>The compliance record an examiner asks for, kept straight.</h1>
           <p className="lede">
             For the adviser who owns the firm and is also its Chief Compliance Officer. Plumb keeps the marketing review log,
-            the registers and the calendar that the Marketing Rule and the books and records rule expect, and can prove that none
+            the registers and the calendar that the Marketing Rule and the books and records rule expect, and shows if any
             of it was changed after the fact.
           </p>
           <div className="actions">
@@ -65,6 +67,12 @@ export default function Landing() {
             </Link>
           </div>
           <p className="hero-note">Free check · about a minute · no account · $1,990 a year founding, 30 days money back</p>
+          <p className="hero-note founder-note">
+            Built by <Link to="/about">{LEGAL.founder}, founder</Link> ·{' '}
+            <CallLink where="landing-hero" className="inline-link">
+              Book a 15-minute call
+            </CallLink>
+          </p>
         </div>
         <div className="wrap">
           <div className="ruler" aria-hidden="true" />
@@ -85,10 +93,10 @@ export default function Landing() {
           <div className="split">
             <div>
               <span className="eyebrow">01 / The record</span>
-              <h2>Provably unedited.</h2>
+              <h2>Tamper-evident.</h2>
               <p className="lede" style={{ marginBottom: 22 }}>
                 An examiner does not only ask whether you reviewed your marketing. They ask to see the review, the version you
-                reviewed and when you decided. A spreadsheet can say anything. This log can show it has not been changed.
+                reviewed and when you decided. A spreadsheet can say anything. This log shows if anything in it has been changed.
               </p>
               <p className="quiet" style={{ fontSize: 15.5 }}>
                 Every decision is stored with a fingerprint of the exact content reviewed, who decided and when. Each entry also
@@ -272,7 +280,10 @@ export default function Landing() {
               <h3>Plumb is for</h3>
               <ul className="ledger plain" style={{ marginTop: 16 }}>
                 <li>One to five person advisers, SEC or state registered, with retail clients.</li>
-                <li>New SEC registrants setting up their books and records for the first time.</li>
+                <li>
+                  New SEC registrants setting up their books and records for the first time. See{' '}
+                  <Link to="/new-ria-checklist">what examiners ask new RIAs for</Link>.
+                </li>
                 <li>Owners who know the rules and need the record kept, not a lecture.</li>
                 <li>Firms paying a consultant mostly to keep the binder tidy.</li>
               </ul>
@@ -336,12 +347,24 @@ export default function Landing() {
           </div>
           <p className="trust-ask">
             Still have a question? <a href={mailto('A question about Plumb')} onClick={() => track('contact_click', { where: 'landing' })}>Write to {CONTACT_EMAIL}</a>.
-            Refund requests and anything about your account are handled by a person.
+            Refund requests and anything about your account are handled by a person. The contract terms are plain too:{' '}
+            <Link to="/terms">Terms</Link>, <Link to="/dpa">Data Processing Addendum</Link> and a prefilled{' '}
+            <Link to="/vendor-review">vendor due-diligence pack</Link>.
           </p>
+
+          <div className="founder" id="founder">
+            <span className="label">Who you are dealing with</span>
+            <h3>Built by {LEGAL.founder}, founder.</h3>
+            <p>{FOUNDER_STORY}</p>
+            <p className="quiet">
+              <Link to="/about">More about Plumb</Link> · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+            </p>
+          </div>
+          <CallCta where="landing-founder" />
         </div>
       </section>
 
-      <PricingSection eyebrow="07 / Pricing" into={{ top: '#f5f4f2', bottom: '#f5f4f2' }} />
+      <PricingSection eyebrow="07 / Pricing" into={{ top: '#f5f4f2', bottom: '#f5f4f2' }} where="landing" />
       <CompareSection eyebrow="08 / What this replaces" />
 
       {/* ------------------------------------------------------------ faq */}

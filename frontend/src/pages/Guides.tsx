@@ -52,7 +52,7 @@ function GuideCta() {
         <InlineCheck />
         <p className="note" style={{ marginTop: 14 }}>
           Automated checks, not legal advice. <Link to="/pricing">Plumb pricing</Link>: $249 a month, or $1,990 a year for the first
-          50 firms.
+          20 firms until 30 November 2026.
         </p>
       </div>
     </section>

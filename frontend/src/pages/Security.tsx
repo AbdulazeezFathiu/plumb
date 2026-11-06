@@ -4,12 +4,13 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
+import { CallCta } from '../components/CallCta';
 import { CONTACT_EMAIL, mailto } from '../contact';
 import { track } from '../track';
 import '../styles/convert.css';
 import { QUESTIONNAIRE } from '../securityFaq';
 
-const REVIEWED = '30 October 2026';
+const REVIEWED = '6 November 2026';
 
 
 function questionnaireText(): string {
@@ -90,7 +91,11 @@ export default function Security() {
               </button>
             </div>
           </div>
-          <p className="quiet">Reviewed {REVIEWED}. If your questionnaire asks something not covered here, send it over.</p>
+          <p className="quiet">
+            Reviewed {REVIEWED}. If your questionnaire asks something not covered here, send it over. The fuller, printable{' '}
+            <Link to="/vendor-review">vendor due-diligence pack</Link> covers subprocessors, backups and continuity too, and the{' '}
+            <Link to="/dpa">Data Processing Addendum</Link> makes the commitments contractual.
+          </p>
 
           <dl className="vq">
             {QUESTIONNAIRE.map((x) => (
@@ -108,6 +113,7 @@ export default function Security() {
             </a>
             . Or see <Link to="/demo">a sample record</Link> to know exactly what kind of data goes in.
           </p>
+          <CallCta where="security" text="Rather go through it on a call?" />
         </div>
       </section>
       <SiteFooter />

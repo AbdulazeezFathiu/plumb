@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { CONTACT_EMAIL } from '../contact';
+import { LEGAL } from '../legal';
 import { Wordmark } from './Mark';
 
 export function Scaffold() {
@@ -65,22 +66,28 @@ export function SiteFooter() {
             <Link to="/guides">Guides</Link>
           </div>
           <div>
-            <h2>Account</h2>
+            <h2>Company</h2>
+            <Link to="/about">About the founder</Link>
+            <Link to="/call">Book a 15-minute call</Link>
+            <Link to="/vendor-review">Vendor review pack</Link>
+            <Link to="/new-ria-checklist">New RIA exam checklist</Link>
             <Link to="/signup">Create an account</Link>
             <Link to="/login">Sign in</Link>
-            <Link to="/forgot">Reset password</Link>
           </div>
           <div>
-            <h2>Rules cited</h2>
-            <span>Rule 206(4)-1</span>
-            <span>Rule 204-2</span>
-            <span>Rule 206(4)-7</span>
-            <span>Regulation S-P</span>
+            <h2>Legal</h2>
+            <Link to="/terms">Terms of Service</Link>
+            <Link to="/privacy">Privacy Policy</Link>
+            <Link to="/dpa">Data Processing Addendum</Link>
+            <Link to="/dpa#subprocessors">Subprocessors</Link>
           </div>
         </div>
         <p className="disclaimer">{DISCLAIMER}</p>
         <div className="colophon">
-          <span>Plumb · true, exactly vertical</span>
+          <span>
+            © 2026 {LEGAL.entity}
+            {LEGAL.address ? `, ${LEGAL.address}` : ''} · built by {LEGAL.founder}, founder
+          </span>
           <span>Built to hold no client account data</span>
         </div>
       </div>

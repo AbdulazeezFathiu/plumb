@@ -90,6 +90,21 @@ export interface Pricing {
   founding_remaining: number;
   founding_total?: number;
   guarantee_days: number;
+  /** Last day (YYYY-MM-DD, US Eastern) the founding price is open to new firms. */
+  founding_closes?: string | null;
+  founding_open?: boolean;
+}
+
+export interface CallRequestIn {
+  name: string;
+  firm: string;
+  email: string;
+  phone: string;
+  times: string;
+  timezone: string;
+  topic: string;
+  source: string;
+  website: string;
 }
 
 export interface RosterFirm {
@@ -530,6 +545,7 @@ export const api = {
 
   // public
   pricing: () => request<Pricing>('GET', '/api/pricing', undefined, { quiet: true }),
+  callRequest: (b: CallRequestIn) => request<{ ok: boolean }>('POST', '/api/call-request', b, { quiet: true }),
   scan: (url: string) => request<{ id: string }>('POST', '/api/scan', { url }),
   getScan: (id: string) => request<Json>('GET', `/api/scan/${enc(id)}`, undefined, { quiet: true }).then(toScan),
   emailReport: (id: string, email: string) =>

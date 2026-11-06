@@ -282,7 +282,7 @@ export default function Demo() {
               <span className="eyebrow">Your firm's record</span>
               <h3>Start keeping this for your firm today.</h3>
               <p className="quiet">
-                ${p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 50} firms, or ${p.monthly_usd} a
+                ${p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 20} firms, or ${p.monthly_usd} a
                 month. Paid at signup, {p.guarantee_days} days money back, export everything any time.
               </p>
             </div>

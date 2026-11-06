@@ -534,7 +534,7 @@ export function Billing() {
           <div className="plan-pick">
             <div className={'frame' + (preferred !== 'monthly' ? ' preferred' : '')}>
               <div className="sheet plan-card">
-                <span className="eyebrow">Founding · first {pricing.founding_total ?? 50} firms</span>
+                <span className="eyebrow">Founding · first {pricing.founding_total ?? 20} firms · closes 30 Nov 2026</span>
                 <div className="plan-price">
                   ${pricing.founding_usd_per_year.toLocaleString()}
                   <small> a year</small>
@@ -542,13 +542,13 @@ export function Billing() {
                 <p className="muted">
                   About ${perMonth} a month. Locked for as long as you stay. Saves ${saves.toLocaleString()} a year against monthly.
                 </p>
-                {pricing.founding_remaining >= 0 && (pricing.founding_total ?? 50) - pricing.founding_remaining >= SHOW_PLACES_FROM && (
+                {pricing.founding_remaining >= 0 && (pricing.founding_total ?? 20) - pricing.founding_remaining >= SHOW_PLACES_FROM && (
                   <p className="places-line">
-                    {pricing.founding_remaining} of {pricing.founding_total ?? 50} places left
+                    {pricing.founding_remaining} of {pricing.founding_total ?? 20} places left
                   </p>
                 )}
                 <button className="button" onClick={() => go('founding')} disabled={!!busy || pricing.founding_remaining === 0}>
-                  {busy === 'founding' ? 'Opening checkout' : pricing.founding_remaining === 0 ? 'Founding places taken' : 'Pay $' + pricing.founding_usd_per_year.toLocaleString() + ' a year'}
+                  {busy === 'founding' ? 'Opening checkout' : pricing.founding_open === false ? 'Founding pricing has closed' : pricing.founding_remaining === 0 ? 'Founding places taken' : 'Pay $' + pricing.founding_usd_per_year.toLocaleString() + ' a year'}
                 </button>
               </div>
             </div>

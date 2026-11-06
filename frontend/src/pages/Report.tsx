@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api, ApiError, fmtDateTime, type Finding, type ScanResult, type Severity } from '../api';
+import { CallLink } from '../components/CallCta';
 import { Wordmark } from '../components/Mark';
 import { DISCLAIMER, Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { usePricing } from '../components/Sections';
@@ -125,6 +126,18 @@ function EmailReport({ id }: { id: string }) {
   );
 }
 
+/* What a first exam usually asks a small adviser for beyond the website. General information. */
+const EXAM_ASKS: { what: string; detail: string; cite: string; plumb?: boolean }[] = [
+  { what: 'Marketing review records.', detail: 'Each advertisement, who reviewed it, when, and the version approved.', cite: 'Rule 206(4)-1, Rule 204-2(a)(11)', plumb: true },
+  { what: 'Testimonial, endorsement and rating files.', detail: 'Disclosures, promoter agreements and the date, period and provider of each rating.', cite: 'Rule 206(4)-1(b), (c)', plumb: true },
+  { what: 'Written compliance policies and procedures,', detail: 'and evidence of the annual review of them.', cite: 'Rule 206(4)-7' },
+  { what: 'Code of ethics,', detail: 'with personal holdings and transaction reports from access persons.', cite: 'Rule 204A-1' },
+  { what: 'Form ADV and Form CRS,', detail: 'current, filed on time and delivered to clients.', cite: 'Rules 204-1, 204-3, 204-5' },
+  { what: 'Reg S-P program,', detail: 'including incident response and the list of service providers with due diligence and 72-hour breach notice.', cite: 'Regulation S-P, as amended 2024', plumb: true },
+  { what: 'Compliance calendar,', detail: 'showing filings and reviews done on time.', cite: 'Rules 204-1, 206(4)-7', plumb: true },
+  { what: 'Books and records,', detail: 'kept for the required period and produced promptly.', cite: 'Rule 204-2', plumb: true },
+];
+
 function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host: string; attention: number }) {
   const p = usePricing();
   const signup = `/signup?plan=founding&from=report&scan=${encodeURIComponent(id)}`;
@@ -161,34 +174,54 @@ function NextStep({ r, id, host, attention }: { r: ScanResult; id: string; host:
         </>
       ) : (
         <>
-          <h2>Nothing on the usual list. The record is the other half.</h2>
+          <h2>
+            {r.findings.length === 0
+              ? 'Your site passed the public checks. Here is what an examiner will still ask a new RIA for.'
+              : 'Nothing serious on the public checks. Here is what an examiner will still ask a new RIA for.'}
+          </h2>
           <p className="quiet">
-            These checks found none of the common website problems{r.findings.length ? ' beyond best practice' : ''}. That is not
-            the same as compliant, and the website is only part of what an examiner asks a small adviser for. They also ask
-            for the record behind it:
+            These checks found {r.findings.length === 0 ? 'none of the common website problems' : 'only best-practice notes'}{' '}
+            on the pages they read. That is not the same as compliant, and the website is the part an examiner sees first, not
+            the part they spend the exam on. In a first exam they usually ask for documents and records like these:
           </p>
-          <ul className="steps plain">
-            <li>a dated review of each piece of marketing, with the version you approved;</li>
-            <li>the annual compliance review under Rule 206(4)-7, with evidence of what was done;</li>
-            <li>your Reg S-P service provider list, with due diligence and breach notice terms.</li>
+          <ul className="exam-list">
+            {EXAM_ASKS.map((x) => (
+              <li key={x.what}>
+                <span className="box" aria-hidden="true" />
+                <span>
+                  <b>{x.what}</b> {x.detail} <span className="cite">{x.cite}</span>
+                  {x.plumb && <span className="kept">Plumb keeps this</span>}
+                </span>
+              </li>
+            ))}
           </ul>
+          <p className="quiet">
+            The full list, printable, with sources: <Link to="/new-ria-checklist" onClick={cta('checklist')}>what examiners ask new RIAs for</Link>.
+            Not sure where your firm stands on any of these?{' '}
+            <CallLink where="report-clean" className="inline-link">Book a 15-minute call</CallLink> and walk through it with the founder.
+          </p>
         </>
       )}
       <div className="actions" style={{ justifyContent: 'flex-start' }}>
         <Link className="button" to={signup} onClick={cta('signup')}>
           Keep the record in Plumb
         </Link>
-        <Link className="button outline" to="/demo?from=report" onClick={cta('demo')}>
-          See a sample record
-        </Link>
+        {attention > 0 ? (
+          <Link className="button outline" to="/demo?from=report" onClick={cta('demo')}>
+            See a sample record
+          </Link>
+        ) : (
+          <CallLink where="report-clean-cta" />
+        )}
       </div>
       <p className="note next-terms">
-        ${p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 50} firms, or $
+        ${p.founding_usd_per_year.toLocaleString('en-US')} a year for the first {p.founding_total ?? 20} firms, or $
         {p.monthly_usd} a month. Paid at signup, {p.guarantee_days} days money back, export everything any time.
       </p>
       <p className="ask">
         A question about a finding? Write to <a href={ask} onClick={cta('ask')}>{CONTACT_EMAIL}</a>, usually answered the same day.
-        Anything about an account or a refund is handled by a person.
+        Anything about an account or a refund is handled by a person. Or{' '}
+        <CallLink where="report" className="inline-link">book a 15-minute call</CallLink>.
       </p>
     </div>
   );
@@ -337,18 +370,6 @@ export default function Report() {
                   </div>
 
                   <NextStep r={r} id={id} host={host} attention={attention} />
-
-                  {r.findings.length === 0 && (
-                    <div className="frame" style={{ marginTop: 32 }}>
-                      <div className="sheet">
-                        <h3 style={{ marginTop: 0 }}>No issues found by these checks.</h3>
-                        <p className="quiet" style={{ marginBottom: 0 }}>
-                          That is not the same as compliant. The checks read {r.pages.length} pages and look for the common
-                          problems in the December 2025 alert; they do not review everything an examiner might.
-                        </p>
-                      </div>
-                    </div>
-                  )}
 
                   {ORDER.filter((s) => counts[s] > 0).map((s) => (
                     <div className="finding-group" key={s}>

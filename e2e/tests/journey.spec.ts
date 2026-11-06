@@ -29,6 +29,7 @@ let page: Page;
 let firmId = 0;
 let reportId = '';
 let foundingBefore = 0;
+let foundingTotal = 20;
 let firstReviewId = 0;
 let subscriptionObj: Record<string, any> = {};
 let paidForReal = false;
@@ -43,6 +44,7 @@ test.afterAll(async () => ctx?.close());
 test('landing loads and pricing shows founding places from /api/pricing', async () => {
   const pricing = await (await page.request.get('/api/pricing')).json();
   foundingBefore = pricing.founding_remaining;
+  foundingTotal = pricing.founding_total;
   expect(pricing.founding_total).toBeGreaterThan(0);
 
   await page.goto('/');
@@ -102,7 +104,7 @@ test('signup with firm typeahead from the SEC roster lands on the plan picker', 
 
   await page.waitForURL(/\/app\/billing/);
   await expect(page.getByRole('heading', { name: 'Choose a plan' })).toBeVisible();
-  if (50 - foundingBefore >= 5) await expect(page.getByText(`${foundingBefore} of 50 places left`)).toBeVisible();
+  if (foundingTotal - foundingBefore >= 5) await expect(page.getByText(`${foundingBefore} of ${foundingTotal} places left`)).toBeVisible();
   await shot(page, 'plan-picker');
 
   const me = await (await page.request.get('/api/auth/me')).json();

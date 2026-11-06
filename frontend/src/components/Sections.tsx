@@ -5,6 +5,15 @@ import { api, type Pricing } from '../api';
 import { CONTACT_EMAIL, mailto } from '../contact';
 import { track } from '../track';
 import { Break } from './Break';
+import { CallLink } from './CallCta';
+
+/** "30 November 2026" from "2026-11-30" (no Date, so server and browser render the same). */
+export function longDay(iso: string | null | undefined): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return '';
+  const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  return `${Number(m[3])} ${months[Number(m[2]) - 1]} ${m[1]}`;
+}
 
 /* Show the founding-places counter only once some are taken: "50 of 50 left" reads as "nobody
    has bought this", which is true but not useful. The cap itself is always stated. */
@@ -14,7 +23,9 @@ const DEFAULT_PRICING: Pricing = {
   monthly_usd: 249,
   founding_usd_per_year: 1990,
   founding_remaining: -1,
-  founding_total: 50,
+  founding_total: 20,
+  founding_closes: '2026-11-30',
+  founding_open: true,
   guarantee_days: 30,
 };
 
@@ -31,14 +42,16 @@ export function usePricing(): Pricing {
 
 const usd = (n: number) => '$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
-export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae6', bottom: '#f5f4f2' } }: { eyebrow?: string; into?: { top: string; bottom: string } }) {
+export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae6', bottom: '#f5f4f2' }, where = 'pricing' }: { eyebrow?: string; into?: { top: string; bottom: string }; where?: string }) {
   const p = usePricing();
   const yearOfMonthly = p.monthly_usd * 12;
   const saves = yearOfMonthly - p.founding_usd_per_year;
   const perMonth = Math.round(p.founding_usd_per_year / 12);
-  const total = p.founding_total ?? 50;
+  const total = p.founding_total ?? 20;
   const left = p.founding_remaining;
   const taken = left >= 0 ? total - left : 0;
+  const closes = longDay(p.founding_closes);
+  const open = p.founding_open !== false;
   const pick = (plan: string) => () => track('plan_click', { plan, where: typeof window !== 'undefined' ? window.location.pathname : '' });
 
   return (
@@ -48,22 +61,28 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
       <div className="wrap">
         <span className="eyebrow">{eyebrow}</span>
         <h2>One plan. Two ways to pay.</h2>
-        <p className="lede" style={{ marginBottom: 56 }}>
+        <p className="lede" style={{ marginBottom: 28 }}>
           Everything in Plumb, for one firm. No setup fee, no per-user charge, and no tier that holds back the export. You pay
           when you sign up, and the free website check needs no account at all.
         </p>
+        {open && closes && (
+          <p className="founding-deadline">
+            <b>Founding pricing: first {total} firms, closes {closes}.</b> After that, new firms pay monthly.
+          </p>
+        )}
 
         <div className="two">
           <div className="frame">
             <div className="sheet price-sheet feature">
-              <span className="eyebrow">Founding · first {total} firms</span>
+              <span className="eyebrow">Founding · first {total} firms{closes ? ` · until ${closes.replace(/ \d{4}$/, '')}` : ''}</span>
               <div className="figure">
                 <span className="n">{usd(p.founding_usd_per_year)}</span>
                 <p>a year, prepaid · about {usd(perMonth)} a month</p>
               </div>
               <p className="lead-in">
-                For the first {total} firms only. Your price stays at {usd(p.founding_usd_per_year)} for as long as you stay
-                subscribed; once {total} firms have joined, the founding price closes to new firms.
+                For the first {total} firms only, until {closes || 'the places are taken'}. Your price stays at{' '}
+                {usd(p.founding_usd_per_year)} for as long as you stay subscribed; once {total} firms have joined, or after that
+                date, the founding price closes to new firms.
               </p>
               {left >= 0 && taken >= SHOW_PLACES_FROM && (
                 <div className="places" aria-label={`${left} of ${total} founding places left`}>
@@ -86,9 +105,15 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
                   Price <b>locked while subscribed</b>
                 </li>
               </ul>
-              <Link className="button" to="/signup?plan=founding" onClick={pick('founding')}>
-                Start with Founding
-              </Link>
+              {open ? (
+                <Link className="button" to="/signup?plan=founding" onClick={pick('founding')}>
+                  Start with Founding
+                </Link>
+              ) : (
+                <span className="button disabled" aria-disabled="true">
+                  Founding pricing has closed
+                </span>
+              )}
               <p className="risk-line">Card via Stripe · {p.guarantee_days} days money back · export any time</p>
             </div>
           </div>
@@ -128,12 +153,21 @@ export function PricingSection({ eyebrow = '06 / Pricing', into = { top: '#eceae
             conditions. Cancelling never locks you out: your records stay readable and exportable.
           </p>
         </div>
+        <div className="call-cta">
+          <p>
+            <b>Questions before you pay? Talk to the founder.</b> A 15-minute call at a time that suits you, with a reply within
+            one business day. Or write to{' '}
+            <a href={mailto('A question before signing up')} onClick={() => track('contact_click', { where: 'pricing' })}>
+              {CONTACT_EMAIL}
+            </a>
+            .
+          </p>
+          <CallLink where={where} />
+        </div>
         <p className="pricing-ask">
-          No free trial: the website check is the free part. Questions before you pay?{' '}
-          <a href={mailto('A question before signing up')} onClick={() => track('contact_click', { where: 'pricing' })}>
-            Write to {CONTACT_EMAIL}
-          </a>
-          . Refund requests and anything about your account are handled by a person. Data handling and Reg S-P vendor answers are on the <Link to="/security">security page</Link>.
+          No free trial: the website check is the free part. Refund requests and anything about your account are handled by a
+          person. For your vendor file: the <Link to="/vendor-review">vendor due-diligence pack</Link>, the{' '}
+          <Link to="/dpa">Data Processing Addendum</Link> and the <Link to="/security">security page</Link>.
         </p>
       </div>
     </section>
@@ -235,7 +269,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Is Plumb a service provider for Reg S-P purposes?',
-    a: 'Treat it as one and put it on your vendor list: it is the cautious answer, and it is what an examiner would expect to see. The security page answers the usual due-diligence questions (what is stored, where, who can see it, encryption, breach notice, export and deletion) and offers them as a file for your vendor records.',
+    a: 'Treat it as one and put it on your vendor list: it is the cautious answer, and it is what an examiner would expect to see. The vendor due-diligence pack at plumbcompliance.com/vendor-review answers the usual questions (what is stored, where, who can see it, encryption, subprocessors, 72-hour breach notice, backups, export and continuity) and prints for your vendor records, and the Data Processing Addendum makes the commitments contractual.',
   },
   {
     q: 'Can I ask questions before paying?',
@@ -247,7 +281,11 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: 'Who built it?',
-    a: 'A small independent software company. We are engineers, not lawyers or compliance consultants, which is why Plumb keeps records and cites rules rather than giving opinions. Write to hello@plumbcompliance.com; refund requests and anything about your account are handled by a person.',
+    a: 'Subomi Olagoke, the founder, a software builder who made Plumb for one to five person RIAs after studying the SEC Marketing Rule risk alert and new-registrant exam findings. He is an engineer, not a lawyer or compliance consultant, which is why Plumb keeps records and cites rules rather than giving opinions. Write to hello@plumbcompliance.com or book a 15-minute call at plumbcompliance.com/call.',
+  },
+  {
+    q: 'What are the contract terms?',
+    a: 'The Terms of Service and the Data Processing Addendum at plumbcompliance.com/terms and /dpa apply to every account. They include 72-hour breach notice to your firm, the subprocessor list, a full export at any time, records produced on request even after you cancel, and what happens if Plumb shuts down. A prefilled vendor due-diligence pack for your Reg S-P file is at plumbcompliance.com/vendor-review.',
   },
 ];
 

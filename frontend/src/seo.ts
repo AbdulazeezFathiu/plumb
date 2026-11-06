@@ -7,7 +7,9 @@
 import { FAQ } from './components/Sections';
 import { CONTACT_EMAIL } from './contact';
 import { GUIDES, guideBySlug } from './guides';
+import { LEGAL } from './legal';
 import { QUESTIONNAIRE } from './securityFaq';
+import { VENDOR_SECTIONS } from './vendorReview';
 
 export const SITE = {
   name: 'Plumb',
@@ -17,10 +19,13 @@ export const SITE = {
     'Plumb keeps the compliance record an examiner asks for, for the one to five person SEC or state registered investment adviser where the owner is also the CCO: a Marketing Rule review log, a tamper-evident evidence chain, promoters and ratings register, compliance calendar, Reg S-P vendor register and an exam binder export.',
   monthlyUsd: 249,
   foundingUsdPerYear: 1990,
-  foundingSeats: 50,
+  foundingSeats: 20,
+  /** Founding pricing closes to new firms after this day (must match FOUNDING_CLOSES in the backend). */
+  foundingCloses: '2026-11-30',
+  foundingClosesLong: '30 November 2026',
   guaranteeDays: 30,
   /** Date the facts on the public pages (prices, rules, competitors) were last checked. */
-  reviewed: '2026-10-30',
+  reviewed: '2026-11-06',
 };
 
 export interface Head {
@@ -47,6 +52,8 @@ const organization = {
   image: `${SITE.origin}/og.png`,
   description: SITE.description,
   email: CONTACT_EMAIL,
+  founder: { '@type': 'Person', name: LEGAL.founder, jobTitle: 'Founder', url: `${SITE.origin}/about` },
+  foundingDate: '2026-10',
   contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: CONTACT_EMAIL, availableLanguage: 'en' },
 };
 
@@ -84,7 +91,7 @@ const software = {
   offers: [
     {
       '@type': 'Offer',
-      name: 'Founding (first 50 firms, price locked while subscribed)',
+      name: `Founding (first ${SITE.foundingSeats} firms, closes ${SITE.foundingClosesLong}, price locked while subscribed)`,
       price: String(SITE.foundingUsdPerYear),
       priceCurrency: 'USD',
       priceSpecification: {
@@ -96,6 +103,7 @@ const software = {
       },
       url: `${SITE.origin}/pricing`,
       availability: 'https://schema.org/LimitedAvailability',
+      validThrough: SITE.foundingCloses,
     },
     {
       '@type': 'Offer',
@@ -162,7 +170,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Pricing · Plumb: $249 a month or $1,990 a year',
       description:
-        'Plumb costs $249 a month, or $1,990 a year prepaid for the first 50 firms (price locked). Everything included, 30 days money back, no free trial, free website check.',
+        'Plumb costs $249 a month, or $1,990 a year prepaid for the first 20 firms until 30 November 2026 (price locked). Everything included, 30 days money back, free website check, or book a 15-minute call.',
       path,
       ogType: 'website',
       jsonLd: graph(software, faqPage(FAQ, '/pricing'), crumbs([['Plumb', '/'], ['Pricing', '/pricing']])),
@@ -254,6 +262,68 @@ export function headFor(pathname: string): Head {
       ),
     };
   }
+  const page = (title: string, description: string, name: string, extra: object[] = []): Head => ({
+    title,
+    description,
+    path,
+    ogType: 'website',
+    jsonLd: graph(
+      {
+        '@type': 'WebPage',
+        '@id': `${SITE.origin}${path}#page`,
+        name,
+        url: `${SITE.origin}${path}`,
+        publisher: { '@id': ORG_ID },
+        dateModified: SITE.reviewed,
+      },
+      ...extra,
+      crumbs([['Plumb', '/'], [name, path]]),
+    ),
+  });
+  if (path === '/about')
+    return page(
+      'About Plumb · built by Subomi Olagoke, founder',
+      'Plumb is built by Subomi Olagoke, a software builder who made it for one to five person RIAs after studying the SEC Marketing Rule risk alert and new-registrant exam findings. Talk to the founder directly.',
+      'About Plumb',
+      [{ '@type': 'Person', name: LEGAL.founder, jobTitle: 'Founder', worksFor: { '@id': ORG_ID }, email: CONTACT_EMAIL }],
+    );
+  if (path === '/terms')
+    return page(
+      'Terms of Service · Plumb',
+      'Plumb Terms of Service: record-keeping software, not legal advice, your CCO decides; plans, renewal, 30-day money-back guarantee and refunds, export, limitation of liability.',
+      'Terms of Service',
+    );
+  if (path === '/privacy')
+    return page(
+      'Privacy Policy · Plumb',
+      'What Plumb collects, why, who processes it, where it is stored (US East), how long it is kept, and how to see, correct or delete it. No advertising cookies, no selling of data.',
+      'Privacy Policy',
+    );
+  if (path === '/dpa')
+    return page(
+      'Data Processing Addendum and Reg S-P service provider terms · Plumb',
+      'Plumb DPA: 72-hour breach notice to the firm, subprocessor list, full indexed export, records produced on request after cancellation, retention and deletion, and what happens if Plumb shuts down.',
+      'Data Processing Addendum',
+    );
+  if (path === '/vendor-review')
+    return page(
+      'Vendor due-diligence pack for your Reg S-P file · Plumb',
+      'Prefilled answers to a small RIA Regulation S-P vendor questionnaire: data held, US East hosting, encryption, access, subprocessors, 72-hour breach notice, backups, export and continuity. Printable.',
+      'Vendor due-diligence pack',
+      [faqPage(VENDOR_SECTIONS.flatMap((x) => x.items), '/vendor-review')],
+    );
+  if (path === '/call')
+    return page(
+      'Book a 15-minute call with the founder · Plumb',
+      'Ask whether Plumb fits your firm, walk through your website check, or go over vendor questions with the founder. Tell us when suits you; a reply within one business day.',
+      'Book a call',
+    );
+  if (path === '/new-ria-checklist')
+    return page(
+      'What SEC examiners ask newly registered advisers for: a checklist · Plumb',
+      'A printable checklist for 1 to 5 person SEC-registered advisers: what a first SEC exam asks for (compliance program, Form ADV and CRS, marketing, code of ethics, custody, Reg S-P), with sources. Not legal advice.',
+      'New RIA exam checklist',
+    );
   const m = /^\/guides\/([^/]+)$/.exec(path);
   const g = m ? guideBySlug(m[1]) : undefined;
   if (g) {
@@ -298,7 +368,10 @@ export function headFor(pathname: string): Head {
 
 /** Every public, indexable route, in sitemap order. */
 export function publicRoutes(): string[] {
-  return ['/', '/pricing', '/check', '/security', '/demo', '/guides', ...GUIDES.map((g) => `/guides/${g.meta.slug}`)];
+  return [
+    '/', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/call', '/new-ria-checklist', '/guides',
+    ...GUIDES.map((g) => `/guides/${g.meta.slug}`), '/terms', '/privacy', '/dpa',
+  ];
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

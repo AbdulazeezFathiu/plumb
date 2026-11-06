@@ -16,7 +16,7 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Where is it hosted, and which subprocessors are used?',
-    a: 'Application: Vercel. Database: Postgres from Neon. Payments: Stripe (Plumb never sees or stores card numbers). Transactional email such as password resets: Resend. Optional AI-assisted pre-review of marketing text: Anthropic, only when that feature is switched on; under Anthropic commercial terms, API inputs are not used to train models by default.',
+    a: 'Everything runs in the United States, US East. Application: Vercel. Database: Postgres from Neon. Payments: Stripe (Plumb never sees or stores card numbers). Transactional email such as password resets: Resend. Optional AI-assisted pre-review of marketing text: Anthropic; under Anthropic commercial terms, API inputs are not used to train models. Support mail: Apple iCloud Mail; call requests are also copied to the founder\'s Gmail. The full list, with what each holds, is at plumbcompliance.com/dpa#subprocessors.',
   },
   {
     q: 'Is data encrypted?',
@@ -28,11 +28,11 @@ export const QUESTIONNAIRE: { q: string; a: string }[] = [
   },
   {
     q: 'Who at Plumb can access firm data?',
-    a: 'Access to production data is limited to the person who operates Plumb, and is used only to keep the service running or when a firm asks for help.',
+    a: 'Access to production data is limited to the person who operates Plumb, the founder, and is used only to keep the service running or when a firm asks for help. The founder works from outside the United States and reaches the systems remotely over encrypted connections; the data stays in the US region.',
   },
   {
     q: 'How would you notify us of a security incident?',
-    a: 'If we become aware of unauthorized access to a firm\'s data, we notify the firm\'s account owner by email as soon as possible and no later than 72 hours after becoming aware, with what we know at that point, and follow up as we learn more.',
+    a: 'If we become aware of unauthorized access to a firm\'s data, we notify the firm\'s account owner by email as soon as possible and no later than 72 hours after becoming aware, with what we know at that point, and follow up as we learn more. This is a contractual term in the Data Processing Addendum (plumbcompliance.com/dpa).',
   },
   {
     q: 'Can records be altered or back-dated?',

@@ -4,6 +4,7 @@ import { track } from '../track';
 import '../styles/convert.css';
 import { CompareSection, Faq, PricingSection } from '../components/Sections';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
+import { CallLink } from '../components/CallCta';
 
 export default function PricingPage() {
   useEffect(() => track('pricing_view', {}, true), []);
@@ -14,10 +15,12 @@ export default function PricingPage() {
       <section className="marked" style={{ paddingBottom: 72 }}>
         <div className="wrap">
           <span className="eyebrow">Pricing</span>
-          <h1>$249 a month, or $1,990 a year for the first 50 firms.</h1>
+          <h1>$249 a month, or $1,990 a year for the first 20 firms.</h1>
           <p className="lede" style={{ marginBottom: 0 }}>
-            One firm, everything included, paid at signup with 30 days money back. The website check stays free and needs no
-            account, and you can look around a <Link to="/demo">sample record</Link> before you decide.
+            One firm, everything included, paid at signup with 30 days money back. Founding pricing closes 30 November 2026. The
+            website check stays free and needs no account, you can look around a <Link to="/demo">sample record</Link>, and you
+            can <CallLink where="pricing-hero" className="inline-link">book a 15-minute call</CallLink> with the founder before you
+            decide.
           </p>
         </div>
       </section>
@@ -29,7 +32,8 @@ export default function PricingPage() {
           <Faq />
           <div className="actions" style={{ justifyContent: 'flex-start', marginTop: 40 }}>
             <Link className="button" to="/signup">Create an account</Link>
-            <Link className="button outline" to="/check">Check your website free</Link>
+            <CallLink where="pricing-faq" />
+            <Link className="button link" to="/check">Check your website free</Link>
           </div>
         </div>
       </section>

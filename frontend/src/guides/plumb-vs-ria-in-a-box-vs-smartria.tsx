@@ -52,8 +52,8 @@ export default function Body() {
         four broad options: a compliance consultant, a full compliance platform such as{' '}
         <a href="https://www.comply.com/products/comply-ria/">Comply for RIA</a> (formerly RIA in a Box) or{' '}
         <a href="https://smart-ria.com/">Smartria</a>, a focused tool such as Plumb, or spreadsheets and a
-        shared drive. Only Plumb's price is published: $249 a month, or $1,990 a year for the first 50
-        founding firms. For the others we give reported ranges from our own research, which you must confirm
+        shared drive. Only Plumb's price is published: $249 a month, or $1,990 a year for the first 20
+        founding firms (founding pricing closes 30 November 2026). For the others we give reported ranges from our own research, which you must confirm
         with the vendor.
       </p>
 

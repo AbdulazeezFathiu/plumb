@@ -125,3 +125,100 @@
 @media (prefers-reduced-motion: reduce) {
   .report-skeleton .sk { animation: none; }
 }
+
+/* ------------------------------------------- trust pages (6 Nov 2026) */
+.founding-deadline {
+  display: inline-block;
+  margin: 0 0 40px;
+  padding: 10px 14px;
+  border: 1px solid var(--hair);
+  background: var(--lime);
+  color: #121213;
+  font-size: 15px;
+}
+.founding-deadline b { font-weight: 600; }
+.button.disabled { opacity: 0.5; pointer-events: none; }
+.inline-link { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+
+.call-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+  flex-wrap: wrap;
+  margin: 32px 0 0;
+  padding: 18px 20px;
+  border: 1px solid var(--hair);
+}
+.call-cta p { margin: 0; font-size: 15px; color: var(--quiet); max-width: 62ch; }
+.call-cta p b { color: var(--ink); font-weight: 600; }
+.call-cta a { color: var(--ink); }
+.call-cta .button { flex: 0 0 auto; }
+
+.hero-note.founder-note { margin-top: 6px; }
+.hero-note.founder-note a { color: var(--ink); }
+
+.founder { margin-top: 48px; padding: 24px 0 0; border-top: 1px solid var(--hair); max-width: 74ch; }
+.founder .label { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.founder h3 { font-size: 19px; margin: 6px 0 12px; }
+.founder p { font-size: 15.5px; margin: 0 0 10px; }
+.founder a { color: var(--ink); }
+
+.exam-list { list-style: none; margin: 4px 0 18px; padding: 0; display: grid; gap: 10px; font-size: 15px; }
+.exam-list li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; align-items: start; }
+.exam-list .box, .prose .checklist .box {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  margin-top: 4px;
+  border: 1px solid var(--ink);
+  font-size: 10px;
+  line-height: 11px;
+  text-align: center;
+}
+.exam-list b { font-weight: 600; }
+.exam-list .cite { display: inline-block; margin-left: 4px; font-family: var(--mono); font-size: 11.5px; color: var(--quiet); }
+.exam-list .kept {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: var(--lime);
+  color: #121213;
+}
+.prose .checklist { list-style: none; padding-left: 0; }
+.prose .checklist li { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 10px; }
+
+.call-form .call-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+.call-form textarea { resize: vertical; }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
+.legal-entity { font-size: 14px; margin: 18px 0 0; }
+.table-scroll { overflow-x: auto; margin: 0 0 24px; }
+.legal-table { min-width: 640px; font-size: 14px; }
+.legal-table td, .legal-table th { vertical-align: top; }
+
+.vr-summary li { gap: 16px; }
+.vr-summary li b { text-align: right; max-width: 60%; }
+.vr-section { margin-top: 48px; break-inside: auto; }
+.vr-section h2 { font-size: 20px; margin: 0; }
+.vr-sign { margin: 48px 0 24px; padding-top: 16px; border-top: 1px solid var(--ink); }
+.vr-sign p { margin: 0 0 22px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.vr-sign div { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 24px; }
+.vr-sign span { border-top: 1px solid var(--hair); padding-top: 6px; font-size: 13px; color: var(--quiet); }
+
+@media (max-width: 700px) {
+  .call-form .call-grid { grid-template-columns: 1fr; }
+  .vr-summary li { flex-direction: column; align-items: flex-start; }
+  .vr-summary li b { text-align: left; max-width: none; }
+  .vr-sign div { grid-template-columns: 1fr; }
+}
+@media print {
+  .vendor-review .marked, .checklist-page { padding: 0 !important; }
+  .vr-section h2, .prose h2, .prose h3 { break-after: avoid; }
+  .vq > div, .prose li { break-inside: avoid; }
+  .exam-list .kept, .founding-deadline { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
