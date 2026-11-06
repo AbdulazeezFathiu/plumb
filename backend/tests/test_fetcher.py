@@ -202,3 +202,27 @@ def test_guarded_factory_uses_guarded_transport_and_browser_headers():
         assert callable(fetch)
     finally:
         run(client.aclose())
+
+
+def test_crawl_delay_serialises_and_spaces_requests_capped():
+    order = []
+
+    def handler(req):
+        if req.url.path == "/robots.txt":
+            return httpx.Response(200, text="User-agent: *\nCrawl-delay: 10\nAllow: /\n")
+        order.append(req.url.path)
+        return httpx.Response(200, headers={"content-type": "text/html"}, text=HTML)
+
+    waits = []
+
+    async def rec(s):
+        waits.append(s)
+
+    async def go():
+        async with _client(handler) as c:
+            f = fetcher.make_fetch(c, max_bytes=100_000, result_cls=FetchResult, sleep=rec)
+            await asyncio.gather(*(f(f"https://acme.example/p{i}") for i in range(3)))
+
+    run(go())
+    assert len(order) == 3
+    assert len(waits) == 2 and all(0 < w <= fetcher.CRAWL_DELAY_CAP_S for w in waits)

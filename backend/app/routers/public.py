@@ -3,6 +3,7 @@ import asyncio
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlsplit, urlunsplit
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
 from typing import Literal
@@ -18,7 +19,7 @@ from ..db import SessionLocal, as_utc, get_db, iso, utcnow
 from ..deps import client_ip
 from ..mail import send_mail
 from ..models import CallRequest, Firm, FunnelEvent, ReportRequest, Scan
-from ..netguard import UnsafeURLError, check_url
+from ..netguard import UnsafeURLError, check_url, normalize_url
 from ..ratelimit import hit
 from ..rules import fixpost
 from ..rules.report import group_findings, item_counts, read_coverage
@@ -124,13 +125,36 @@ async def run_scan(scan_id: str, declared: str | None = None) -> None:
         db.close()
 
 
+def www_fallback(raw: str, err: UnsafeURLError) -> str | None:
+    """Some adviser sites only answer on www. (acm-wealth.com has no address record; the site is
+    www.acm-wealth.com). When a bare domain does not resolve, try its www. host, through the same
+    SSRF guard. Any other refusal stands."""
+    if "does not resolve" not in str(err):
+        return None
+    try:
+        norm = normalize_url(raw)
+    except UnsafeURLError:
+        return None
+    p = urlsplit(norm)
+    host = p.hostname or ""
+    if not host or host.startswith("www.") or host.count(".") < 1 or ":" in host:
+        return None
+    netloc = "www." + p.netloc
+    try:
+        return check_url(urlunsplit((p.scheme, netloc, p.path, p.query, "")))
+    except UnsafeURLError:
+        return None
+
+
 @router.post("/scan", status_code=202)
 async def start_scan(body: ScanIn, request: Request, background: BackgroundTasks, db: DBSession = Depends(get_db)):
     s = get_settings()
     try:
         url = check_url(body.url)
     except UnsafeURLError as e:
-        raise HTTPException(422, f"cannot scan that URL: {e}")
+        url = www_fallback(body.url, e)
+        if url is None:
+            raise HTTPException(422, f"cannot scan that URL: {e}")
 
     now = utcnow()
     day_start = datetime(now.year, now.month, now.day, tzinfo=timezone.utc)

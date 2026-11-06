@@ -167,6 +167,26 @@ def test_scan_rejects_unknown_registration_value(rules, monkeypatch):
         assert anon.post("/api/scan", json={"url": "a.example", "registration": "finra"}).status_code == 422
 
 
+def test_bare_domain_without_an_address_falls_back_to_www(rules, monkeypatch, db):
+    from app.models import Scan
+
+    def resolve(host):
+        if host == "www.bare.example":
+            return ["93.184.216.34"]
+        if host == "www.private.example":
+            return ["10.0.0.7"]
+        raise netguard.UnsafeURLError("hostname does not resolve")
+
+    monkeypatch.setattr(netguard, "resolve", resolve)
+    with TestClient(app) as anon:
+        r = anon.post("/api/scan", json={"url": "bare.example"})
+        assert r.status_code == 202, r.text
+        assert db.get(Scan, r.json()["id"]).url == "https://www.bare.example/"
+        # the www. host still has to pass the SSRF guard
+        assert anon.post("/api/scan", json={"url": "private.example"}).status_code == 422
+        assert anon.post("/api/scan", json={"url": "nowhere.example"}).status_code == 422
+
+
 # ------------------------------------------------------------------ paste-text mode (item 14, 19)
 
 @pytest.fixture

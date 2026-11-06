@@ -15,6 +15,8 @@ make_fetch(client) returns `fetch(url) -> FetchResult` for site.scan_site. Every
 1. checks robots.txt for that host (fetched once per host per scan, cached on the fetcher);
 2. GETs the page with the primary (Chrome) header set, following redirects;
 3. on 403, 429 or 503, waits briefly and tries once more with the alternate (Firefox) header set.
+A robots.txt Crawl-delay makes that host's requests sequential, spaced by the delay (capped at
+CRAWL_DELAY_CAP_S).
 """
 from __future__ import annotations
 
@@ -30,6 +32,9 @@ ROBOTS_MAX_BYTES = 500_000
 RETRY_STATUSES = frozenset({403, 429, 503})
 RETRY_DELAY_S = 1.5
 RETRY_AFTER_MAX_S = 4.0
+# Crawl-delay is honoured by reading that host's pages one at a time, at most this many seconds
+# apart: a full 10-second delay over eight pages would outlast the scan's time budget.
+CRAWL_DELAY_CAP_S = 2.0
 
 # Bump with the browser's stable release; the client hints below must name the same major version.
 CHROME_MAJOR = "152"
@@ -110,6 +115,8 @@ def make_fetch(client, *, max_bytes: int, result_cls, capture: list | None = Non
     transport is netguard.GuardedTransport). `result_cls` is site.FetchResult."""
     robots: dict[str, RobotFileParser | None] = {}
     robots_lock = asyncio.Lock()
+    pace: dict[str, tuple[asyncio.Lock, float, list[float]]] = {}  # origin -> (lock, delay, [last request time])
+    loop_time = lambda: asyncio.get_running_loop().time()  # noqa: E731
 
     async def _robots_for(url: str) -> RobotFileParser | None:
         origin = _origin(url)
@@ -135,6 +142,14 @@ def make_fetch(client, *, max_bytes: int, result_cls, capture: list | None = Non
             except Exception:  # noqa: BLE001 - robots trouble must not break the check
                 rp = None
             robots[origin] = rp
+            delay = 0.0
+            if rp is not None:
+                try:
+                    delay = float(rp.crawl_delay(ROBOTS_AGENT) or 0)
+                except (TypeError, ValueError):
+                    delay = 0.0
+            if delay > 0:
+                pace[origin] = (asyncio.Lock(), min(delay, CRAWL_DELAY_CAP_S), [])
             return rp
 
     async def _get(url: str, headers: dict[str, str]):
@@ -152,15 +167,32 @@ def make_fetch(client, *, max_bytes: int, result_cls, capture: list | None = Non
                 text = bytes(buf[:max_bytes]).decode("utf-8", errors="replace")
             return str(r.url), r.status_code, ctype, text, r.headers
 
+    async def _fetch_with_retry(url: str):
+        got = await _get(url, chrome_headers())
+        if got[1] in RETRY_STATUSES:
+            await sleep(_retry_wait(got[4]))
+            got = await _get(url, firefox_headers())
+        return got
+
     async def fetch(url: str):
         if respect_robots:
             rp = await _robots_for(url)
             if rp is not None and not rp.can_fetch(ROBOTS_AGENT, url):
                 raise RobotsDisallowed(f"robots.txt asks automated readers not to read {urlsplit(url).path or '/'}")
-        final, status, ctype, text, hdrs = await _get(url, chrome_headers())
-        if status in RETRY_STATUSES:
-            await sleep(_retry_wait(hdrs))
-            final, status, ctype, text, hdrs = await _get(url, firefox_headers())
+        paced = pace.get(_origin(url))
+        if paced is None:
+            final, status, ctype, text, hdrs = await _fetch_with_retry(url)
+        else:
+            lock, delay, last = paced
+            async with lock:
+                if last:
+                    wait = last[0] + delay - loop_time()
+                    if wait > 0:
+                        await sleep(wait)
+                try:
+                    final, status, ctype, text, hdrs = await _fetch_with_retry(url)
+                finally:
+                    last[:] = [loop_time()]
         if capture is not None:
             capture.append((final, status, text))
         return result_cls(final, status, ctype, text)
