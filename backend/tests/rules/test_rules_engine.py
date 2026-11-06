@@ -22,6 +22,8 @@ SPEC_IDS = {
     "TR-1", "TR-2", "TR-3", "TR-4", "PF-1", "PF-2", "PF-3", "PF-4", "PF-5", "RD-1", "RD-2",
     # added after the Nov 2026 user tests: media "as seen in" claims, projected returns
     "GP-5", "PF-6",
+    # paste-check review (Nov 2026): outcome claims in testimonials, star ratings as possible ratings
+    "TE-6", "TR-5",
 }
 
 

@@ -36,6 +36,8 @@ def _group_title(fs: list[dict]) -> str:
         return "Award or rating shown without the required disclosures"
     if fams == {"TE"}:
         return "Testimonial without the required disclosures"
+    if fams == {"TE", "TR"}:
+        return "Review or testimonial shown without the required disclosures"
     if fams == {"PF"}:
         return "Performance shown without the required presentation"
     return fs[0].get("title") or ""

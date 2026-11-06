@@ -20,6 +20,7 @@ from ..mail import send_mail
 from ..models import CallRequest, Firm, FunnelEvent, ReportRequest, Scan
 from ..netguard import UnsafeURLError, check_url
 from ..ratelimit import hit
+from ..rules import fixpost
 from ..rules.report import group_findings, item_counts, read_coverage
 from ..security import ip_hash
 
@@ -209,6 +210,8 @@ def check_text(body: TextCheckIn, request: Request, db: DBSession = Depends(get_
     return {
         "channel": body.channel, "chars": len(text), "checked_at": iso(utcnow()),
         "findings": findings, "items": items, "counts": item_counts(items),
+        # "Fix my post": built from the findings, no AI; a starting point the CCO decides on
+        "suggested": fixpost.suggest(text, findings),
     }
 
 

@@ -22,7 +22,7 @@ from .models import Finding
 # helpers
 # --------------------------------------------------------------------------------------------
 
-_SENT_END = re.compile(r"[.!?](?=\s|$)|\n")
+_SENT_END = re.compile(r"[.!?]['\"”’)]*(?=\s|$)|\n")
 _NEG = re.compile(
     r"\b(?:not|never|no|without|cannot|nor|nothing|none|neither|isn't|aren't|don't|doesn't|didn't|"
     r"can't|won't|wouldn't|shouldn't|couldn't|unable|impossible)\b|n't\b",
@@ -63,6 +63,11 @@ def _excerpt(t: str, s: int, e: int, side: int = 120, limit: int = 300) -> str:
         sp = t.rfind(" ", e, hi)
         hi = sp if sp != -1 else hi
     core = " ".join(t[lo:hi].split())
+    # a closing quote left over from the previous sentence ("…early.' Up 22%") is not part of this one
+    for q in ("'", '"', "”", "’"):
+        if core.startswith(q) and core.count(q) % 2 == 1:
+            core = core[1:].lstrip()
+            break
     return ("…" if lo > a else "") + core + ("…" if hi < b else "")
 
 
@@ -293,6 +298,14 @@ _CLIENT_STATUS = re.compile(
     r"|\b(?:testimonials?|reviews?)\b[^.\n]{0,120}\b(?:opinions?|experiences?|views?) of\b[^.\n]{0,30}\bclients?",
     re.I,
 )
+# Naming the person as the adviser's client states their client status: "my client Jordan",
+# "one of our clients", "clients like Jenna", "a client of ours".
+_CLIENT_NAMED = re.compile(
+    r"\b(?:my|our)\s+(?:(?:amazing|wonderful|awesome|longtime|long-time|dear|valued|current|fantastic|great|lovely)\s+)?"
+    r"clients?,?\s+(?-i:[A-Z])[a-z]+"
+    r"|\bone of (?:my|our) (?:\w+ )?clients\b|\bclients? of (?:ours|mine)\b|\bclients? like (?-i:[A-Z])[a-z]+",
+    re.I,
+)
 _COMPENSATION = re.compile(
     r"\bcompensat\w*|\b(?:were|was|is|are|not|un)[- ]?paid\b|\bno (?:cash|payment|fee|remuneration)|"
     r"\bnon-cash\b|\bgift cards?\b|\bremunerat\w*|\bpaid (?:testimonial|endorsement|promoter|for)",
@@ -399,7 +412,7 @@ def _te(c: _Ctx, context: dict) -> list[Finding]:
             0 <= first.start - h.start() <= 2500 and re.search(r"client", h.group(0), re.I)
             for h in _TESTI_HEADING.finditer(t)
         )
-        if not _CLIENT_STATUS.search(near):
+        if not _CLIENT_STATUS.search(near) and not _CLIENT_NAMED.search(near):
             if heading_client:
                 out.append(make_finding("TE-1", first.excerpt, loc, match=first.match, severity="medium",
                                         title="Testimonial does not say the person is a current client",
@@ -633,6 +646,30 @@ _HAS_GROSS = re.compile(
 _P1 = re.compile(r"\b(?:1|one)[- ](?:year|yr)\b|\b1[- ]?y(?:r|ear)?\b|\btrailing (?:1|one|twelve|12)\b", re.I)
 _P5 = re.compile(r"\b(?:5|five)[- ](?:years?|yr)\b|\b5[- ]?yr?\b", re.I)
 _P10 = re.compile(r"\b(?:10|ten)[- ](?:years?|yr)\b|\b10[- ]?yr?\b", re.I)
+# what follows "5 years" when it is not a performance period: "retire 5 years early", "10 years of
+# experience", "a 5-year-old", "5 years ago"
+_NOT_PERIOD_AFTER = re.compile(
+    r"^[\s-]*(?:early|earlier|sooner|later|ahead|ago|from now|old|older|younger|of (?:experience|service|marriage|retirement|"
+    r"working|helping|serving|practice)|in (?:business|practice|the (?:industry|business))|experience|anniversary|"
+    r"stars?\b|plan|horizon|before|after|until|left|away|younger)",
+    re.I,
+)
+_YTD = re.compile(
+    r"\b(?:ytd|year[- ]to[- ]date|this year|so far (?:this|in (?:the )?)year|(?:in|for) 20\d\d so far|since (?:january|jan\.?) 1)\b",
+    re.I,
+)
+
+
+def _has_period(pat: re.Pattern, region: str) -> bool:
+    for m in pat.finditer(region):
+        if _NOT_PERIOD_AFTER.search(region[m.end():m.end() + 30]):
+            continue
+        if re.search(r"\bretir\w*\s+$", region[max(0, m.start() - 12):m.start()], re.I):
+            continue
+        return True
+    return False
+
+
 _INCEPTION = re.compile(r"since inception|inception[- ]to[- ]date|life of (?:the )?(?:portfolio|composite|strategy)", re.I)
 _HYPO = re.compile(
     r"\b(?:back[- ]?test(?:ed|ing|s)?|hypothetical (?:performance|returns?|results|portfolio|track record)|"
@@ -717,10 +754,21 @@ def _pf(c: _Ctx) -> list[Finding]:
                                     note="We could not find whether the figures are gross or net of fees."))
         # periods: look at the region holding the performance figures
         region = t[max(0, s - 1500):min(len(t), perf[-1][1] + 1500)]
-        has1, has5, has10, inc = (bool(p.search(region)) for p in (_P1, _P5, _P10, _INCEPTION))
+        has1, has5, has10 = (_has_period(p, region) for p in (_P1, _P5, _P10))
+        inc = bool(_INCEPTION.search(region))
         if not has1 or (not inc and not (has5 and has10)):
             missing = [n for n, ok in (("1-year", has1), ("5-year", has5 or inc), ("10-year", has10 or inc)) if not ok]
-            out.append(make_finding("PF-2", ex, loc, match=mt, note=f"Missing: {', '.join(missing)}." if missing else None))
+            a, b = _sentence_bounds(t, s, e)
+            ytd = _YTD.search(t[a:b])
+            if ytd:
+                out.append(make_finding(
+                    "PF-2", ex, loc, match=mt,
+                    title="Year-to-date performance without the required 1, 5 and 10-year periods",
+                    note=(f"The {mt} figure is year-to-date (\"{ytd.group(0)}\"), which is not one of the required periods. "
+                          f"Missing: {', '.join(missing)}."),
+                ))
+            else:
+                out.append(make_finding("PF-2", ex, loc, match=mt, note=f"Missing: {', '.join(missing)}." if missing else None))
     for m in _HYPO.finditer(t):
         if _negated_before(t, m.start(), 60):
             continue
@@ -875,7 +923,8 @@ def _te_social(c: _Ctx) -> list[Finding]:
     ex = _excerpt(t, m.start(), m.end())
     loc = _loc(c, m.start())
     out: list[Finding] = []
-    current = re.search(r"\b(?:current|former|existing|non)[- ]?clients?\b|\bnot (?:a |our |current )?clients?\b", t, re.I)
+    current = re.search(r"\b(?:current|former|existing|non)[- ]?clients?\b|\bnot (?:a |our |current )?clients?\b", t, re.I) \
+        or _CLIENT_NAMED.search(t)
     if not current:
         out.append(make_finding(
             "TE-1", ex, loc, match=m.group(0), severity="medium",
@@ -887,6 +936,82 @@ def _te_social(c: _Ctx) -> list[Finding]:
     if not _CONFLICT.search(t):
         out.append(make_finding("TE-3", ex, loc, match=m.group(0)))
     return out
+
+
+# --------------------------------------------------------------------------------------------
+# TE-6 outcome claims in testimonials; TR-5 star ratings as possible third-party ratings
+# --------------------------------------------------------------------------------------------
+
+_OUTCOME = re.compile(
+    r"\b(?:helped|help(?:s|ing)?|allowed|enabled|let|got) (?:me|us|my (?:wife|husband|family|partner)(?: and me)?) "
+    r"(?:to )?(?:retire|double|triple|grow|save|make|earn|beat|pay off|become|reach|build|quit)\b[^.!?\n'\"”]{0,60}"
+    r"|\b(?:doubled|tripled|grew|increased|boosted) (?:my|our) (?:money|portfolio|investments?|savings|net worth|wealth|returns?|nest egg|income)\b"
+    r"|\b(?:I|we) (?:was |were )?(?:able to )?retired? (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) years? (?:early|earlier|sooner)\b"
+    r"|\bretire(?:d)? (?:\d+|one|two|three|four|five|six|seven|eight|nine|ten) years? (?:early|earlier|sooner)\b"
+    r"|\b(?:made|earned|gained) (?:me|us) (?:\$[\d,.]+\s*[kKmM]?|a fortune|thousands|millions)"
+    r"|\bmy (?:portfolio|investments?|money|account|savings) (?:is up|grew|doubled|tripled|gained|went up)\b",
+    re.I,
+)
+_QUOTED_SPAN = re.compile(r"[“\"]([^“”\"\n]{8,600})[”\"]|(?<![A-Za-z])'([^'\n]{8,400}[.!?]?)'(?![A-Za-z])")
+_TESTI_SIGNAL = re.compile(r"\btestimonials?\b|\breviews?\b|\bkind words\b|\bshout[- ]?out|\bfeedback\b|\bclients? (?:said|says|wrote|told)", re.I)
+
+
+def _te6(c: _Ctx, testis: list) -> list[Finding]:
+    """A testimonial that states the result the client got. Only inside a testimonial: a quote, a
+    testimonial found by the TE detectors, or (on social posts) a post that is plainly sharing praise."""
+    t = c.text
+    spans = [(q.start, q.end) for q in testis]
+    for m in _QUOTED_SPAN.finditer(t):
+        spans.append((m.start(), m.end()))
+    social_praise = c.channel in ("social", "paste") and (_SHOUTOUT.search(t) or _TESTI_SIGNAL.search(t))
+    for m in _OUTCOME.finditer(t):
+        inside = any(a <= m.start() < b for a, b in spans)
+        if not inside and not social_praise:
+            continue
+        if _negated_before(t, m.start(), 40) or _sentence(t, m.start(), m.end()).rstrip().endswith("?"):
+            continue
+        sent = _sentence(t, m.start(), m.end())
+        if re.search(r"\b(?:can we|could we|how (?:to|we|i)|want to|wants to|hoping to|plan to|goal|dream)\b", sent, re.I) and not inside:
+            continue
+        return [make_finding("TE-6", _excerpt(t, m.start(), m.end()), _loc(c, m.start()), match=m.group(0).strip())]
+    return []
+
+
+_STAR_RATING = re.compile(
+    r"\b(?:5|five|4\.\d|4|four)[- ]stars?\b(?:\s+(?:reviews?|ratings?|rated))?"
+    r"|★{3,5}|⭐{3,5}"
+    r"|\b[1-5](?:\.\d)?\s*(?:out of 5|/\s?5)\s*(?:stars?)?\b"
+    r"|\brated [1-5](?:\.\d)? (?:stars?|out of)\b",
+    re.I,
+)
+_RATING_PERIOD = re.compile(
+    r"\b(?:from|between)\s+(?:[A-Z][a-z]+\.?\s+)?(?:19|20)\d\d\s*(?:to|through|and|-|–)"
+    r"|\bbased on (?:\d+ )?(?:client )?reviews? (?:from|between|during|since|over|in)\b",
+    re.I,
+)
+_STAR_AWARD_AFTER = re.compile(r"^\s*(?:wealth managers?|professional|award|advis[oe]r award)", re.I)
+
+
+def _tr5(c: _Ctx) -> list[Finding]:
+    t = c.text
+    for m in _STAR_RATING.finditer(t):
+        if _STAR_AWARD_AFTER.search(t[m.end():m.end() + 30]):
+            continue  # "Five Star Wealth Manager" is an award, handled by TR-1..4
+        sent = _sentence(t, m.start(), m.end())
+        if _REVIEW_POLICY.search(sent) or _negated_before(t, m.start(), 30):
+            continue
+        near = t[max(0, m.start() - 300):m.end() + 400]
+        has_provider = bool(_THIRD_PARTY_REVIEW_SRC.search(near))
+        has_date = _has_year(near)
+        has_period = bool(_PERIOD.search(near) or _RATING_PERIOD.search(near))
+        has_fee = _comp_about_rating(near) or bool(re.search(r"\bno (?:fee|payment|compensation)\b", near, re.I))
+        missing = [n for n, ok in (("the platform that gave it", has_provider), ("the date", has_date),
+                                   ("the period it covers", has_period), ("whether anything was paid", has_fee)) if not ok]
+        if not missing:
+            return []
+        note = "Not shown with it: " + ", ".join(missing) + "."
+        return [make_finding("TR-5", _excerpt(t, m.start(), m.end()), _loc(c, m.start()), match=m.group(0), note=note)]
+    return []
 
 
 # --------------------------------------------------------------------------------------------
@@ -944,7 +1069,11 @@ def review_text(
     if c.channel in ("social", "paste") and not any(f.rule_id in ("TE-1", "TE-2", "TE-3") for f in te):
         te += _te_social(c)
     findings += te
+    if not legal_page:
+        findings += _te6(c, [] if context.get("legal_page") else _find_testimonials(c))
     findings += _tr(c)
+    if c.channel != "website" and not legal_page:
+        findings += _tr5(c)  # on websites, review widgets and star feeds are TE-5
     findings = sort_findings(_dedupe(findings))
 
     if use_llm is None:
