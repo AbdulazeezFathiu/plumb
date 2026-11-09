@@ -1,6 +1,7 @@
 /* /guides and /guides/:slug. Prerendered to static HTML at build time, so
    everything here must render the same on the server and in the browser
    (no Date.now, no window, no data fetched before first paint). */
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { GUIDES, guideBySlug, longDate } from '../guides';
 import { DISCLAIMER, Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
@@ -10,6 +11,7 @@ import { track } from '../track';
 import type { GuideMeta } from '../guides/types';
 
 export function GuidesIndex() {
+  useEffect(() => track('guide_view', { where: 'guides' }, true), []);
   return (
     <div className="site">
       <Scaffold />
@@ -117,6 +119,9 @@ function GuideCta({ kind = 'site', slug }: { kind?: GuideMeta['cta']; slug?: str
 export function GuidePage() {
   const { slug = '' } = useParams();
   const g = guideBySlug(slug);
+  useEffect(() => {
+    if (g) track('guide_view', { where: `guide:${slug}` }, true);
+  }, [g, slug]);
   if (!g) return <NotFound />;
   const { meta, Body } = g;
   const related = (meta.related ?? []).map(guideBySlug).filter((x): x is NonNullable<typeof x> => !!x);

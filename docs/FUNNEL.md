@@ -29,6 +29,7 @@ or Global Privacy Control turned on send nothing.
 |---|---|---|---|
 | `landing_view` | client, `/` | | Front page viewed |
 | `pricing_view` | client, `/pricing` | | Pricing page viewed |
+| `guide_view` | client, `/guides`, `/guides/:slug` | `where`: `guides` or `guide:<slug>` | Guide index or a guide viewed (`ref` shows the search engine) |
 | `check_view` | client, `/check` | `from`: prefilled or blank | Check page opened (prefilled = link from an email or audit) |
 | `check_started` | client | `from`: link or form | A check was started |
 | `scan_created` | server | `scan` | Backend accepted a scan |
