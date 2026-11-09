@@ -34,7 +34,7 @@ or Global Privacy Control turned on send nothing.
 | `scan_created` | server | `scan` | Backend accepted a scan |
 | `scan_finished` | server | `scan`, `findings`, `high`, `crs` | Scan done. `crs` = Form CRS link found |
 | `report_viewed` | client, `/r/:id` | `scan`, `findings`, `high`, `medium`, `low`, `crs` | Finished report seen |
-| `report_cta` | client | `cta`: signup, demo, ask, signup_bottom, security, print, hero_demo, demo_signup, demo_check, demo_ask | Which next step was clicked |
+| `report_cta` | client | `cta`: signup, founding, call, pricing, demo, ask, checklist, social, binder, signup_bottom, call_bottom, social_bottom, binder_bottom, security, print, paste_fix_copy, hero_demo, demo_signup, demo_check, demo_ask | Which next step was clicked. Call links on the report also send `call_cta` |
 | `report_emailed` | client and server | `scan`, `ok` | "Email me this report" used. Server `ok` = mail actually sent |
 | `demo_view` | client, `/demo` | `from` | Sample record viewed |
 | `security_view` | client, `/security` | | Security page viewed |
@@ -59,6 +59,10 @@ email sent (count from the sending tool, by touch)
   -> scan_finished -> report_viewed -> report_cta{signup}
   -> signup_started -> account_created -> plan_view -> checkout_started -> paid
 ```
+
+The admin endpoint also drops every event from a browser tab that signed up an internal firm
+(`smoke+`, `livecheck+`, `sample+`), so a walk-through on production does not count as a visitor
+(`excluded_internal_visits`).
 
 Joins:
 - A report and a signup join on `scan`.

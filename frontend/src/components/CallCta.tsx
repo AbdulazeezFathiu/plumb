@@ -6,9 +6,27 @@ export function callHref(where: string): string {
   return `/call?from=${encodeURIComponent(where)}`;
 }
 
-export function CallLink({ where, className = 'button outline', children = 'Book a 15-minute call' }: { where: string; className?: string; children?: React.ReactNode }) {
+export function CallLink({
+  where,
+  className = 'button outline',
+  children = 'Book a 15-minute call',
+  onClick,
+}: {
+  where: string;
+  className?: string;
+  children?: React.ReactNode;
+  /** Extra tracking, e.g. the report page also counts the click as a report_cta. */
+  onClick?: () => void;
+}) {
   return (
-    <Link className={className} to={callHref(where)} onClick={() => track('call_cta', { where })}>
+    <Link
+      className={className}
+      to={callHref(where)}
+      onClick={() => {
+        track('call_cta', { where });
+        onClick?.();
+      }}
+    >
       {children}
     </Link>
   );

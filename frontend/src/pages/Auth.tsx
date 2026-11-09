@@ -103,6 +103,7 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const skip = useRef(false);
+  const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (skip.current) {
@@ -117,7 +118,8 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
     const t = setTimeout(() => {
       api.searchFirms(q).then((r) => {
         setResults(r);
-        setOpen(true);
+        // A name filled in for the visitor (from their website check) should not pop the list open.
+        setOpen(document.activeElement === input.current);
         setActive(-1);
       }).catch(() => setResults([]));
     }, 200);
@@ -136,6 +138,7 @@ function FirmSearch({ value, onChange, onPick }: { value: string; onChange: (v: 
       <label className="field" style={{ marginBottom: 0 }}>
         <span>Firm name</span>
         <input
+          ref={input}
           type="text"
           value={value}
           required
@@ -198,6 +201,33 @@ export function Signup() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<ReactNode>('');
   const [errs, setErrs] = useState<{ firm?: string; email?: string; password?: string }>({});
+  const [fromScan, setFromScan] = useState('');
+  const typed = useRef(false);
+
+  // Coming from a website check: the report already knows the firm (the SEC roster entry for the
+  // site, or the name on the site), so fill it in and leave only email and password to type.
+  useEffect(() => {
+    if (!scan) return;
+    let alive = true;
+    api
+      .getScan(scan)
+      .then((r) => {
+        if (!alive) return;
+        const host = r.url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+        const onRoster = !!r.registration_crd && !!r.registration_firm && r.crd_on_sec_roster !== false &&
+          (r.registration_source === 'roster' || r.registration_source === 'roster_crd' || r.registration_source === 'crs_filing');
+        const guess = (r.firm_name_guess || '').replace(/\s+/g, ' ').trim();
+        const name = onRoster ? niceFirmName(r.registration_firm as string) : guess.length > 2 && guess.length <= 70 ? guess : '';
+        if (!name || typed.current) return;
+        setFirmName(name);
+        if (onRoster) setPicked({ crd: r.registration_crd as string, name: r.registration_firm as string });
+        setFromScan(host);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [scan]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -246,7 +276,9 @@ export function Signup() {
         <FirmSearch
           value={firmName}
           onChange={(v) => {
+            typed.current = true;
             setFirmName(v);
+            setFromScan('');
             if (errs.firm) setErrs((x) => ({ ...x, firm: undefined }));
           }}
           onPick={setPicked}
@@ -254,7 +286,13 @@ export function Signup() {
         {errs.firm && <span className="field-error">{errs.firm}</span>}
         <p className="hint-line">
           {picked ? (
-            <>Matched SEC roster · CRD {picked.crd}{picked.city ? ` · ${picked.city}, ${picked.state}` : ''}</>
+            <>
+              Matched SEC roster · CRD {picked.crd}
+              {picked.city ? ` · ${picked.city}, ${picked.state}` : ''}
+              {fromScan ? ` · from your check of ${fromScan}` : ''}
+            </>
+          ) : fromScan ? (
+            `Filled in from your check of ${fromScan}. Change it if it is not your firm's name.`
           ) : (
             'Start typing to match your firm on the SEC adviser roster, or enter it as you like.'
           )}

@@ -2,6 +2,7 @@ import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BrowserRouter, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import { ChunkBoundary, chunkLoadedOk, lazyRoute, prefetch, type LazyRoute } from './lazyRoute';
 import { NotFound } from './pages/NotFound';
+import { warmApi } from './warm';
 
 /* Every page is its own chunk: the public site never downloads the app, and the
    app never downloads the guides. See lazyRoute.tsx for how prerendered pages
@@ -197,6 +198,7 @@ function PageEffects() {
   useEffect(() => {
     chunkLoadedOk();
     prefetch(pathname.startsWith('/app') || pathname === '/choose-plan' ? APP_PAGES : PUBLIC_NEXT);
+    warmApi();
   }, [pathname]);
 
   return null;

@@ -24,7 +24,7 @@ from ..models import CallBooking, CallRequest, Firm, FunnelEvent, Membership, Re
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 
 STEPS = ["landing_view", "scan_created", "scan_finished", "report_viewed", "report_cta", "signup_started",
-         "checkout_created", "paid"]
+         "account_created", "checkout_started", "checkout_created", "paid"]
 _INTERNAL_EMAIL = re.compile(r"^(smoke|livecheck|sample)\+", re.I)
 _INTERNAL_ACCOUNT = re.compile(r"^(smoke|livecheck|sample)\+[a-z0-9._-]+@plumbcompliance\.com$", re.I)
 _TEST_WORD = re.compile(r"\btest\b|^(smoke|livecheck|sample)\+", re.I)
@@ -49,8 +49,14 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
     _authorize(request)
     since = utcnow() - timedelta(days=days)
     internal = _internal_firms(db)
-    rows = [e for e in db.execute(select(FunnelEvent).where(FunnelEvent.created_at >= since)).scalars().all()
-            if e.firm_id is None or e.firm_id not in internal]
+    every = db.execute(select(FunnelEvent).where(FunnelEvent.created_at >= since)).scalars().all()
+    # A browser tab that signed up an internal firm (smoke+/livecheck+/sample+) is our own walk-through:
+    # drop its client events too (landing, report, signup), not only the server events with a firm id.
+    internal_ids = {str(i) for i in internal}
+    internal_visits = {e.visit for e in every if e.visit and e.name == "signup_completed"
+                       and str((e.props or {}).get("firm", "")) in internal_ids}
+    rows = [e for e in every
+            if (e.firm_id is None or e.firm_id not in internal) and not (e.visit and e.visit in internal_visits)]
 
     by_day: dict[str, Counter] = defaultdict(Counter)
     totals: Counter = Counter()
@@ -85,6 +91,7 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
         "since": since.isoformat(),
         "events": len(rows),
         "excluded_internal_firms": len(internal),
+        "excluded_internal_visits": len(internal_visits),
         "by_day": {d: dict(c) for d, c in sorted(by_day.items())},
         "totals": dict(totals),
         "steps": steps,

@@ -21,6 +21,7 @@
 .next-step .steps b { font-weight: 600; }
 .next-step .quiet { font-size: 15px; margin: 0 0 10px; }
 .next-step .next-terms { margin: 14px 0 0; }
+.next-step .next-founding { display: block; margin: 16px 0 0; }
 .next-step .ask { margin: 10px 0 0; font-size: 14px; color: var(--quiet); }
 .next-step .ask a { color: var(--ink); }
 

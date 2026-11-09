@@ -30,6 +30,11 @@ def test_admin_funnel_counts_and_excludes_internal(client, settings_env, db):
     _ev(db, "report_cta", visit="v1", props={"cta": "signup"})
     _ev(db, "text_checked", source="server")
     _ev(db, "paid", source="server", firm_id=smoke)  # internal: excluded
+    # our own walk-through tab: its client events go too, once it signs up an internal firm
+    _ev(db, "landing_view", visit="v9")
+    _ev(db, "report_cta", visit="v9", props={"cta": "founding"})
+    _ev(db, "signup_completed", visit="v9", props={"firm": str(smoke)})
+    _ev(db, "checkout_started", visit="v2", props={"plan": "monthly"})
     db.add(CallRequest(name="Jane Owner", firm="Owner LLC", email="jane@example.com", created_at=utcnow()))
     db.add(CallRequest(name="TEST", firm=None, email="x@example.com", created_at=utcnow()))
     db.commit()
@@ -41,6 +46,8 @@ def test_admin_funnel_counts_and_excludes_internal(client, settings_env, db):
     assert steps["landing_view"]["events"] == 5 and steps["landing_view"]["unique_visits"] == 2
     assert steps["scan_created"]["from_previous"] == 0.2
     assert steps["paid"]["events"] == 0 and d["excluded_internal_firms"] == 1
+    assert d["excluded_internal_visits"] == 1 and "signup_completed" not in d["totals"]
+    assert steps["checkout_started"]["events"] == 1 and steps["account_created"]["events"] == 0
     assert d["call_requested"] == 1 and d["text_checked"] == 1 and d["scans_with_findings"] == 1
     assert d["top_referrers"][0] == {"host": "linkedin.com", "events": 4}
     assert d["report_cta"] == {"signup": 1}

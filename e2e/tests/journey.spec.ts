@@ -88,6 +88,25 @@ test('free website check on the fixture site produces a report with findings', a
   await fresh.close();
 });
 
+test('report: founding offer at the next step, and signup from it arrives with the firm filled in', async () => {
+  await page.goto(`/r/${encodeURIComponent(reportId)}`);
+  const offer = page.locator('.next-step .next-founding');
+  await expect(offer).toContainText('Founding offer: $1,990 a year');
+  const ctas: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/api/events') && r.method() === 'POST') {
+      const b = JSON.parse(r.postData() || '{}');
+      if (b.name === 'report_cta') ctas.push(b.props.cta);
+    }
+  });
+  await offer.getByRole('link', { name: 'Take a founding place' }).click();
+  await expect(page).toHaveURL(/\/signup\?plan=founding&from=report&scan=/);
+  await expect(page.getByRole('combobox')).toHaveValue('Harbor Ridge Wealth Partners');
+  await expect(page.locator('.hint-line')).toContainText('Filled in from your check of');
+  await expect(page.locator('#firm-results')).toHaveCount(0);
+  await expect.poll(() => ctas).toContain('founding');
+});
+
 test('signup with firm typeahead from the SEC roster lands on the plan picker', async () => {
   await page.goto('/signup?plan=founding');
   await page.getByLabel('Firm name').fill('harbor');

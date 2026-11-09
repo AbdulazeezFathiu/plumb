@@ -193,6 +193,10 @@ call after idle about 5 s. Most of that cold start is the Python function bootin
 Free plan scaling the database to zero after 5 minutes idle; importing the app itself takes about
 0.5 s. To remove it: on a paid Neon plan turn off scale to zero for the production branch, or keep it
 warm with a Vercel cron hitting `/api/health` every few minutes (needs a plan with sub-daily crons).
+The project is on the Hobby plan (daily crons only), and an always-warm database would also use up
+Neon Free's compute hours, so instead the browser wakes the API: every public page calls
+`/api/health` once on arrival (`frontend/src/warm.ts`, at most every 4 minutes per tab), and the
+visitor is reading while the function and the database wake.
 
 Every authenticated request reads session, user, membership and firm in one joined query
 (`app/deps.py`), so a page's API calls each pay one database round trip for auth, not four.

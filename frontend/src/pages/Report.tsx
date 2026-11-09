@@ -6,7 +6,7 @@ import { PasteCheck } from '../components/PasteCheck';
 import { countItems, ItemCard } from '../components/ScanItems';
 import { Wordmark } from '../components/Mark';
 import { DISCLAIMER, Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
-import { usePricing } from '../components/Sections';
+import { longDay, SHOW_PLACES_FROM, usePricing } from '../components/Sections';
 import { CONTACT_EMAIL, mailto } from '../contact';
 import { UPGRADE_SHORT } from '../offer';
 import { plumbFor } from '../plumbFor';
@@ -203,6 +203,11 @@ function CoverageNotice({ cov, host }: { cov: ScanCoverage; host: string }) {
 function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: string; host: string; attention: number; limited: boolean }) {
   const p = usePricing();
   const signup = `/signup?plan=monthly&from=report&scan=${encodeURIComponent(id)}`;
+  const signupFounding = `/signup?plan=founding&from=report&scan=${encodeURIComponent(id)}`;
+  const total = p.founding_total ?? 20;
+  const left = p.founding_remaining;
+  const closes = longDay(p.founding_closes);
+  const foundingOpen = p.founding_open !== false && left !== 0;
   const reportLink = typeof window !== 'undefined' ? window.location.href : `/r/${id}`;
   const ask = mailto(`Question about the website check for ${host}`, `Report: ${reportLink}\n\n`);
   const cta = (name: string) => () => track('report_cta', { cta: name, scan: id, findings: (r.items ?? groupFindings(r.findings)).length });
@@ -248,7 +253,8 @@ function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: stri
             </li>
             <li>
               <b>Keep the record.</b> An examiner asks to see that you reviewed the page, when, and what changed, not only
-              the fixed page. That record is what Plumb keeps.
+              the fixed page. That record is what Plumb keeps: the review of {host} before and after the fix, dated and
+              fingerprinted.
             </li>
           </ol>
         </>
@@ -284,7 +290,7 @@ function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: stri
           <p className="quiet">
             The full list, printable, with sources: <Link to="/new-ria-checklist" onClick={cta('checklist')}>what examiners ask new RIAs for</Link>.
             Not sure where your firm stands on any of these?{' '}
-            <CallLink where="report-clean" className="inline-link">Book a 15-minute call</CallLink> and walk through it with the founder.
+            <CallLink where="report-clean" className="inline-link" onClick={cta('call')}>Book a 15-minute call</CallLink> and walk through it with the founder.
           </p>
         </>
       )}
@@ -292,13 +298,29 @@ function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: stri
         <Link className="button" to={signup} onClick={cta('signup')}>
           Start monthly, ${p.monthly_usd}/mo, cancel anytime
         </Link>
-        <CallLink where="report-results" className="button outline">
+        <CallLink where="report-results" className="button outline" onClick={cta('call')}>
           Book 15 minutes to go over your results
         </CallLink>
       </div>
+      {foundingOpen && (
+        <p className="founding-deadline next-founding">
+          <b>
+            Founding offer: ${p.founding_usd_per_year.toLocaleString('en-US')} a year, price locked while you stay, setup with us in
+            week one.
+          </b>{' '}
+          First {total} firms{closes ? `, until ${closes}` : ''}
+          {left > 0 && total - left >= SHOW_PLACES_FROM ? `, ${left} of ${total} places left` : ''}.{' '}
+          <Link to={signupFounding} onClick={cta('founding')} className="inline-link">
+            Take a founding place
+          </Link>
+        </p>
+      )}
       <p className="note next-terms">
-        {p.guarantee_days}-day money back on your first payment. Founding annual (${p.founding_usd_per_year.toLocaleString('en-US')}
-        a year, first {p.founding_total ?? 20} firms) is on the <Link to="/pricing">pricing page</Link>. {UPGRADE_SHORT}
+        {p.guarantee_days}-day money back on your first payment, on both plans. {foundingOpen ? UPGRADE_SHORT : ''}{' '}
+        <Link to="/pricing" onClick={cta('pricing')}>
+          Compare the plans
+        </Link>
+        .
       </p>
       <p className="note">
         Next:{' '}
@@ -317,7 +339,7 @@ function NextStep({ r, id, host, attention, limited }: { r: ScanResult; id: stri
       <p className="ask">
         A question about a finding? Write to <a href={ask} onClick={cta('ask')}>{CONTACT_EMAIL}</a>, usually answered the same day.
         Anything about an account or a refund is handled by a person. Or{' '}
-        <CallLink where="report" className="inline-link">book a 15-minute call</CallLink>.
+        <CallLink where="report" className="inline-link" onClick={cta('call')}>book a 15-minute call</CallLink>.
       </p>
     </div>
   );
@@ -538,13 +560,13 @@ export default function Report() {
                       >
                         Start monthly, cancel anytime
                       </Link>
-                      <CallLink where="report-bottom" className="button outline">
+                      <CallLink where="report-bottom" className="button outline" onClick={() => track('report_cta', { cta: 'call_bottom', scan: id })}>
                         Book 15 minutes to go over your results
                       </CallLink>
                       <Link className="button link" to="/check?mode=text" onClick={() => track('report_cta', { cta: 'social_bottom', scan: id })}>
                         Check a social post
                       </Link>
-                      <a className="button link" href="/sample-binder.pdf" target="_blank" rel="noopener">
+                      <a className="button link" href="/sample-binder.pdf" target="_blank" rel="noopener" onClick={() => track('report_cta', { cta: 'binder_bottom', scan: id })}>
                         See a sample exam binder
                       </a>
                       <Link className="button link" to="/security" onClick={() => track('report_cta', { cta: 'security', scan: id })}>
