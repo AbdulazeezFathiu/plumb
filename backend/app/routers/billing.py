@@ -54,6 +54,9 @@ def checkout(body: CheckoutIn, ctx: Ctx = Depends(current_ctx), db: DBSession = 
         client_reference_id=str(firm.id),
         metadata={"firm_id": str(firm.id), "plan": body.plan},
         subscription_data={"metadata": {"firm_id": str(firm.id), "plan": body.plan}},
+        # the Stripe account's public name is the parent company, so say so where the buyer pays
+        custom_text={"submit": {"message": "Plumb is a product of The Meridian Intelligence, the name on this page "
+                                           "and on your card statement (PLUMBCOMPLIANCE.COM). 30-day money back."}},
     )
     if firm.stripe_customer_id:
         params["customer"] = firm.stripe_customer_id
