@@ -24,7 +24,7 @@ const dist = join(root, 'dist');
 const ssrDir = join(root, 'dist-ssr');
 
 const ssr = await import(pathToFileURL(join(ssrDir, 'entry-server.js')).href);
-const { render, renderGuideBody, publicRoutes, GUIDES, SITE, OFFER_TEXT: O, ready } = ssr;
+const { render, renderGuideBody, publicRoutes, GUIDES, SITE, SOCIAL_CHECK, OFFER_TEXT: O, ready } = ssr;
 await ready; // page chunks are lazy in the client; load them all before rendering
 
 const shell = readFileSync(join(dist, 'index.html'), 'utf8');
@@ -81,6 +81,7 @@ const PAGE_SRC = {
   '/vendor-review': ['src/pages/VendorReview.tsx'],
   '/call': ['src/pages/CallRequest.tsx'],
   '/new-ria-checklist': ['src/pages/NewRiaChecklist.tsx'],
+  '/linkedin-post-compliance-check': ['src/pages/SocialCheck.tsx'],
 };
 const srcFor = (url) => PAGE_SRC[url] ?? (url.startsWith('/guides/') ? PAGE_SRC['/guides'] : []);
 
@@ -196,6 +197,7 @@ if (problems.length) {
 const lastmod = (url) => {
   const g = GUIDES.find((x) => `/guides/${x.meta.slug}` === url);
   if (g) return g.meta.updated;
+  if (url === SOCIAL_CHECK.path) return SOCIAL_CHECK.updated;
   if (url === '/guides') return GUIDES.reduce((m, x) => (x.meta.updated > m ? x.meta.updated : m), SITE.reviewed);
   return SITE.reviewed;
 };
@@ -267,6 +269,7 @@ ${facts}
 - [Sample exam binder (PDF)](${SITE.origin}/sample-binder.pdf): the indexed exam binder Plumb produces, for a fictional two-person firm.
 - [Guides](${SITE.origin}/guides): dated, sourced answers for small RIAs.
 - [What examiners ask new RIAs for](${SITE.origin}/new-ria-checklist): a printable checklist for newly registered advisers.
+- [LinkedIn post compliance check for financial advisers](${SITE.origin}${SOCIAL_CHECK.path}): what the SEC Marketing Rule asks of a LinkedIn (or Instagram, Facebook) post, with the free paste check and "Fix my post" embedded, a worked example and FAQ (updated ${SOCIAL_CHECK.updated}).
 - [Vendor due-diligence pack](${SITE.origin}/vendor-review): prefilled Regulation S-P service provider questionnaire for the firm's vendor file.
 - [About](${SITE.origin}/about): who runs Plumb and how to reach a person.
 - [For compliance consultants](${SITE.origin}/consultants): a free read-only seat in each client's record, no compensation paid to consultants, access logged for the firm owner.
@@ -317,6 +320,18 @@ function toMarkdown(html) {
 }
 
 const full = [llms.trim()];
+{
+  const m = SOCIAL_CHECK;
+  full.push(
+    [
+      `# ${m.title}`,
+      `Source: ${SITE.origin}${m.path}\nPublished ${m.published}, updated ${m.updated}. By Plumb. General information, not legal advice. The page embeds the free paste check (${SITE.origin}/check?mode=text).`,
+      `Short answer: ${m.answer}`,
+      '## Questions\n\n' + m.faq.map((f) => `**${f.q}**\n${f.a}`).join('\n\n'),
+      '## Sources\n\n' + m.sources.map((s) => `- [${s.label}](${s.url})`).join('\n'),
+    ].join('\n\n'),
+  );
+}
 for (const g of GUIDES) {
   const m = g.meta;
   const parts = [

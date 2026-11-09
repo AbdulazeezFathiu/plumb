@@ -9,6 +9,7 @@ import { CONSULTANT_POINTS } from './consultants';
 import { CONTACT_EMAIL, SUPPORT_EMAIL } from './contact';
 import { GUIDES, guideBySlug } from './guides';
 import { QUESTIONNAIRE } from './securityFaq';
+import { SOCIAL_CHECK } from './socialCheck';
 import { VENDOR_SECTIONS } from './vendorReview';
 
 export const SITE = {
@@ -344,6 +345,36 @@ export function headFor(pathname: string): Head {
       'Printable checklist for 1 to 5 person SEC-registered advisers: what a first exam asks for, from compliance program and Form ADV to custody and Reg S-P.',
       'New RIA exam checklist',
     );
+  if (path === SOCIAL_CHECK.path) {
+    const url = SITE.origin + path;
+    return {
+      title: `${SOCIAL_CHECK.title} · Plumb`,
+      description: SOCIAL_CHECK.description,
+      path,
+      ogType: 'website',
+      jsonLd: graph(
+        {
+          '@type': 'WebPage',
+          '@id': `${url}#page`,
+          name: SOCIAL_CHECK.title,
+          description: SOCIAL_CHECK.description,
+          abstract: SOCIAL_CHECK.answer,
+          url,
+          inLanguage: 'en-US',
+          datePublished: SOCIAL_CHECK.published,
+          dateModified: SOCIAL_CHECK.updated,
+          about: { '@id': APP_ID },
+          publisher: { '@id': ORG_ID },
+          citation: SOCIAL_CHECK.sources.map((s) => ({ '@type': 'CreativeWork', name: s.label, url: s.url })),
+          isAccessibleForFree: true,
+        },
+        faqPage(SOCIAL_CHECK.faq, path),
+        crumbs([['Plumb', '/'], ['Free check', '/check'], ['LinkedIn post check', path]]),
+      ),
+      published: SOCIAL_CHECK.published,
+      updated: SOCIAL_CHECK.updated,
+    };
+  }
   const m = /^\/guides\/([^/]+)$/.exec(path);
   const g = m ? guideBySlug(m[1]) : undefined;
   if (g) {
@@ -390,7 +421,7 @@ export function headFor(pathname: string): Head {
 /** Every public, indexable route, in sitemap order. */
 export function publicRoutes(): string[] {
   return [
-    '/', '/product', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/consultants', '/call', '/new-ria-checklist', '/guides',
+    '/', '/product', '/pricing', '/check', '/security', '/vendor-review', '/demo', '/about', '/consultants', '/call', '/new-ria-checklist', SOCIAL_CHECK.path, '/guides',
     ...GUIDES.map((g) => `/guides/${g.meta.slug}`), '/terms', '/privacy', '/dpa',
   ];
 }

@@ -15,6 +15,8 @@ export function render(url: string): { html: string; head: string } {
 }
 
 export { GUIDES, headFor, publicRoutes, SITE };
+/** The LinkedIn post check page's facts, for its sitemap date and llms.txt / llms-full.txt. */
+export { SOCIAL_CHECK } from './socialCheck';
 /** The offer wording, so llms.txt says exactly what the pages say. */
 export * as OFFER_TEXT from './offer';
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api, ApiError, type Registration } from '../api';
 import { PasteCheck } from '../components/PasteCheck';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
@@ -236,6 +236,10 @@ export default function Check() {
           <p className="src">
             Automated rule checks, no AI, not legal advice. No issues found does not mean compliant. If we cannot read enough of
             a site, the report says so.
+          </p>
+          <p className="src">
+            Posting on LinkedIn? <Link to="/linkedin-post-compliance-check">What the Marketing Rule asks of a LinkedIn post</Link>:
+            client shout-outs, awards, returns and a worked example.
           </p>
         </div>
       </section>

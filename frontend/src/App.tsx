@@ -21,6 +21,7 @@ const Dpa = lazyRoute(() => import('./pages/Legal'), 'Dpa');
 const VendorReview = lazyRoute(() => import('./pages/VendorReview'), 'default');
 const CallRequest = lazyRoute(() => import('./pages/CallRequest'), 'default');
 const NewRiaChecklist = lazyRoute(() => import('./pages/NewRiaChecklist'), 'default');
+const SocialCheck = lazyRoute(() => import('./pages/SocialCheck'), 'default');
 const GuidesIndex = lazyRoute(() => import('./pages/Guides'), 'GuidesIndex');
 const GuidePage = lazyRoute(() => import('./pages/Guides'), 'GuidePage');
 const Signup = lazyRoute(() => import('./pages/Auth'), 'Signup');
@@ -69,6 +70,7 @@ function routesFor(pathname: string): LazyRoute[] {
   if (p === '/vendor-review') return [VendorReview];
   if (p === '/call') return [CallRequest];
   if (p === '/new-ria-checklist') return [NewRiaChecklist];
+  if (p === '/linkedin-post-compliance-check') return [SocialCheck];
   if (p === '/guides') return [GuidesIndex];
   if (p.startsWith('/guides/')) return [GuidePage];
   if (p === '/signup' || p === '/login' || p === '/forgot' || p === '/reset' || p === '/invite') return [Signup];
@@ -90,7 +92,7 @@ export function preloadFor(pathname: string): Promise<unknown> {
 /** Build-time prerender: every chunk loaded, so renderToString never suspends. */
 export function preloadAll(): Promise<unknown> {
   return Promise.all(
-    [Landing, Check, Report, PricingPage, Product, Security, Demo, About, Consultants, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
+    [Landing, Check, Report, PricingPage, Product, Security, Demo, About, Consultants, Terms, Privacy, Dpa, VendorReview, CallRequest, NewRiaChecklist, SocialCheck, GuidesIndex, GuidePage, Signup, Shell, Dashboard, ReviewList, Promoters, Calendar].map((r) =>
       r.preload(),
     ),
   );
@@ -242,6 +244,7 @@ export function AppRoutes() {
             <Route path="/vendor-review" element={<VendorReview />} />
             <Route path="/call" element={<CallRequest />} />
             <Route path="/new-ria-checklist" element={<NewRiaChecklist />} />
+            <Route path="/linkedin-post-compliance-check" element={<SocialCheck />} />
             <Route path="/guides" element={<GuidesIndex />} />
             <Route path="/guides/:slug" element={<GuidePage />} />
             <Route path="/signup" element={<Signup />} />

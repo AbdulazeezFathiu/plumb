@@ -13,7 +13,7 @@
           "destination": "/index.html"
         },
         {
-          "source": "/(product|pricing|check|security|demo|guides|about|consultants|terms|privacy|dpa|vendor-review|call|new-ria-checklist)",
+          "source": "/(product|pricing|check|security|demo|guides|about|consultants|terms|privacy|dpa|vendor-review|call|new-ria-checklist|linkedin-post-compliance-check)",
           "destination": "/$1/index.html"
         },
         {

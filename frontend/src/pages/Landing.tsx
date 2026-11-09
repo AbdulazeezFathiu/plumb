@@ -370,7 +370,8 @@ export default function Landing() {
             ))}
           </div>
           <p className="note" style={{ marginTop: 16 }}>
-            <Link to="/guides">All guides</Link>: Form CRS, books and records, Reg S-P vendors, the first-year calendar.
+            <Link to="/guides">All guides</Link>: Form CRS, books and records, Reg S-P vendors, the first-year calendar. Posting on
+            LinkedIn? <Link to="/linkedin-post-compliance-check">Check a LinkedIn post before it goes out</Link>.
           </p>
         </div>
       </section>

@@ -66,3 +66,35 @@ test('website mode offers the registration choice', async ({ page }) => {
   await page.getByRole('button', { name: 'A social post or text' }).click();
   await expect(page.getByLabel('Text to check')).toBeVisible();
 });
+
+/* /linkedin-post-compliance-check (9 Nov 2026): the page embeds the paste check, and its worked example
+   says what the check really returns for that post, and that the corrected version comes back clean. */
+test('LinkedIn page: the worked example gets the four items the page lists, the fixed version none', async ({ page }) => {
+  await page.goto('/linkedin-post-compliance-check');
+  await expect(page.locator('h1')).toHaveText('LinkedIn post compliance check for financial advisers');
+  const [draft, fixed] = await page.locator('.prose ~ .fix-post .fix-post-text').allTextContents();
+  const listed = await page.locator('.example-findings li strong').allTextContents();
+  expect(listed).toHaveLength(4);
+
+  await page.getByLabel('Text to check').fill(draft);
+  await page.getByRole('button', { name: 'Check this text' }).click();
+  await expect(page.locator('.paste-result h2')).toContainText('4 items to look at');
+  const result = page.locator('.paste-result');
+  for (const title of listed) await expect(result).toContainText(title);
+  await expect(page.locator('.paste-result .fix-post-text')).toContainText('[net of fees');
+
+  await page.getByLabel('Text to check').fill(fixed);
+  await page.getByRole('button', { name: 'Check this text' }).click();
+  await expect(page.locator('.paste-result h2')).toHaveText('Nothing flagged by these checks.');
+});
+
+test('LinkedIn page: linked from /check, no sideways scroll on a phone', async ({ page }) => {
+  await page.goto('/check');
+  await page.getByRole('link', { name: 'What the Marketing Rule asks of a LinkedIn post' }).click();
+  await expect(page).toHaveURL(/\/linkedin-post-compliance-check$/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.getByLabel('Text to check')).toBeVisible();
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});

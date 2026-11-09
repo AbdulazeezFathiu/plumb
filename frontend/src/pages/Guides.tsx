@@ -32,6 +32,10 @@ export function GuidesIndex() {
               </li>
             ))}
           </ol>
+          <p className="note" style={{ marginTop: 16 }}>
+            Posting on LinkedIn? <Link to="/linkedin-post-compliance-check">LinkedIn post compliance check for financial advisers</Link>:
+            what the rule asks of a post, with the free paste check and a worked example.
+          </p>
         </div>
       </section>
       <GuideCta />
