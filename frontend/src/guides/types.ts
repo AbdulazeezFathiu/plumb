@@ -34,6 +34,9 @@ export interface GuideMeta {
   faq?: QA[];
   /** Slugs of related guides for the "Related" list. */
   related?: string[];
+  /** The one call to action under the guide: the free website check (default), the free
+      new-RIA exam checklist, or the paste-a-post check (/check?mode=text). */
+  cta?: 'site' | 'checklist' | 'paste';
 }
 
 export interface Guide {

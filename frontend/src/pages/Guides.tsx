@@ -6,6 +6,8 @@ import { GUIDES, guideBySlug, longDate } from '../guides';
 import { DISCLAIMER, Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { InlineCheck } from './Landing';
 import { NotFound } from './NotFound';
+import { track } from '../track';
+import type { GuideMeta } from '../guides/types';
 
 export function GuidesIndex() {
   return (
@@ -45,7 +47,54 @@ export function GuidesIndex() {
   );
 }
 
-function GuideCta() {
+function GuideCta({ kind = 'site', slug }: { kind?: GuideMeta['cta']; slug?: string }) {
+  const where = slug ? `guide:${slug}` : 'guides';
+  if (kind === 'checklist') {
+    return (
+      <section className="grey marked guide-cta">
+        <div className="wrap narrow">
+          <span className="eyebrow">Free checklist</span>
+          <h2>What examiners ask new RIAs for, in one checklist.</h2>
+          <p className="lede" style={{ marginBottom: 26 }}>
+            The documents a first SEC exam request list usually covers, grouped the way you will gather them, each linked to the
+            rule it comes from. Print it or download the PDF. No email or account needed.
+          </p>
+          <div className="actions" style={{ justifyContent: 'flex-start' }}>
+            <Link className="button" to="/new-ria-checklist" onClick={() => track('report_cta', { cta: 'guide_checklist', where })}>
+              Get the free checklist
+            </Link>
+          </div>
+          <p className="note" style={{ marginTop: 14 }}>
+            General information, not legal advice. <Link to="/pricing">Plumb pricing</Link>: $249 a month, or $1,990 a year for the
+            first 20 firms until 30 November 2026.
+          </p>
+        </div>
+      </section>
+    );
+  }
+  if (kind === 'paste') {
+    return (
+      <section className="grey marked guide-cta">
+        <div className="wrap narrow">
+          <span className="eyebrow">Free post check</span>
+          <h2>Paste a post before it goes out.</h2>
+          <p className="lede" style={{ marginBottom: 26 }}>
+            Paste a LinkedIn post, newsletter paragraph or ad and Plumb flags testimonials, ratings, performance figures and
+            guarantee language against the SEC Marketing Rule, with the rule each point comes from. No account needed.
+          </p>
+          <div className="actions" style={{ justifyContent: 'flex-start' }}>
+            <Link className="button" to="/check?mode=text" onClick={() => track('report_cta', { cta: 'guide_paste', where })}>
+              Check a post free
+            </Link>
+          </div>
+          <p className="note" style={{ marginTop: 14 }}>
+            Automated checks, not legal advice. <Link to="/pricing">Plumb pricing</Link>: $249 a month, or $1,990 a year for the
+            first 20 firms until 30 November 2026.
+          </p>
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="grey marked guide-cta">
       <div className="wrap narrow">
@@ -151,7 +200,7 @@ export function GuidePage() {
           )}
         </div>
       </article>
-      <GuideCta />
+      <GuideCta kind={meta.cta} slug={meta.slug} />
       </main>
       <SiteFooter />
     </div>

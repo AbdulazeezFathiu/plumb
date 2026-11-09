@@ -5,13 +5,22 @@ import type { Guide, GuideMeta } from './types';
 import type { ComponentType } from 'react';
 
 const ORDER = [
+  'first-sec-exam-new-ria',
+  'sec-exam-document-request-list',
+  'new-ria-first-90-days',
   'marketing-rule-checklist',
+  'ria-performance-advertising-rules',
   'testimonials-endorsements-risk-alert-2025',
   'five-star-wealth-manager-award-disclosure',
   'form-crs-website',
   'marketing-books-and-records',
   'reg-s-p-vendor-oversight',
   'new-ria-compliance-calendar',
+  'form-adv-annual-amendment-deadline',
+  'reg-s-p-amendments-compliance-date',
+  'ria-annual-compliance-review-template',
+  'ria-code-of-ethics-small-firm',
+  'ria-books-and-records-retention',
   'plumb-vs-ria-in-a-box-vs-smartria',
 ];
 

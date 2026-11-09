@@ -8,7 +8,7 @@ import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { CONTACT_EMAIL, mailto } from '../contact';
 import { CallLink } from '../components/CallCta';
 import { COMPANY_LINE } from '../legal';
-import { AFTER_CLOSE, BINDER_SCOPE, MONEY_BACK, OFFER_SUMMARY, UPGRADE_SHORT } from '../offer';
+import { AFTER_CLOSE, BINDER_SCOPE, UPGRADE_SHORT } from '../offer';
 import { track } from '../track';
 import '../styles/convert.css';
 import '../styles/home.css';
@@ -107,6 +107,13 @@ export default function Landing() {
           </div>
           <p className="hero-note">
             Both checks are free · no account · rule checks, no AI
+          </p>
+          <p className="hero-note">
+            New SEC registrant? Examiners prioritize advisers never examined.{' '}
+            <Link to="/new-ria-checklist" onClick={() => track('report_cta', { cta: 'hero_checklist' })}>
+              See what they ask for
+            </Link>
+            , free.
           </p>
         </div>
         <div className="wrap">
@@ -370,7 +377,8 @@ export default function Landing() {
             ))}
           </div>
           <p className="note" style={{ marginTop: 16 }}>
-            <Link to="/guides">All guides</Link>: Form CRS, books and records, Reg S-P vendors, the first-year calendar. Posting on
+            <Link to="/guides">All guides</Link>: your first SEC exam, the document request list, Form ADV, Reg S-P, the annual
+            review, the first-year calendar. Posting on
             LinkedIn? <Link to="/linkedin-post-compliance-check">Check a LinkedIn post before it goes out</Link>.
           </p>
         </div>
@@ -385,21 +393,33 @@ export default function Landing() {
           <h2>
             {usd(p.monthly_usd)} a month, or {usd(p.founding_usd_per_year)} a year.
           </h2>
-          <p className="lede" style={{ marginBottom: 20 }}>
-            Everything in Plumb, for one firm. {OFFER_SUMMARY} {BINDER_SCOPE} Monthly has no contract. Paid at signup, export
-            any time. {MONEY_BACK} {AFTER_CLOSE}
+          <p className="lede" style={{ marginBottom: 12 }}>
+            Everything in Plumb, for one firm, on either plan. Paid at signup, export any time, including after you cancel.
           </p>
+          <ul className="ledger plain price-points" style={{ marginBottom: 20 }}>
+            <li>
+              <b>Monthly, {usd(p.monthly_usd)} a month.</b> No contract, cancel any time.
+            </li>
+            <li>
+              <b>Founding, {usd(p.founding_usd_per_year)} a year, prepaid.</b> For the first 20 firms, until 30 November 2026.
+              Price locked while subscribed, setup with us in week one, and the binder complete in 14 days or your money back.{' '}
+              {BINDER_SCOPE}
+            </li>
+            <li>
+              <b>Both: 30 days money back.</b> Ask within 30 days of your first payment and we refund it in full, once per firm.
+            </li>
+          </ul>
           <div className="actions" style={{ justifyContent: 'flex-start' }}>
             <Link className="button" to="/signup?plan=monthly" onClick={() => track('plan_click', { plan: 'monthly', where: '/' })}>
               Start monthly, {usd(p.monthly_usd)}/mo, cancel anytime
             </Link>
-            <CallLink where="landing-pricing" />
-            <Link className="button link" to="/pricing">
-              See both plans
+            <Link className="button outline" to="/pricing#founding" onClick={() => track('report_cta', { cta: 'landing_founding' })}>
+              The Founding offer in full
             </Link>
+            <CallLink where="landing-pricing" />
           </div>
           <p className="note" style={{ marginTop: 12 }}>
-            {UPGRADE_SHORT}{' '}
+            {UPGRADE_SHORT} {AFTER_CLOSE}{' '}
             <a href="/sample-binder.pdf" target="_blank" rel="noopener">See a sample exam binder</a> first.
           </p>
           <p className="pricing-ask" style={{ marginTop: 28 }}>

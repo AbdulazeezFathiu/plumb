@@ -146,3 +146,8 @@ details.how code { font-family: var(--mono); font-size: 12.5px; }
 }
 .slate .button.link { background: none; color: var(--ink); }
 .slate .button.link::before { display: none; }
+
+/* ---------------------------------------------------- home pricing, the plans as three plain lines */
+.price-points { max-width: 760px; }
+.price-points li { font-size: 15px; line-height: 1.55; }
+.price-points li b { font-family: inherit; font-size: inherit; font-weight: 600; text-align: left; }

@@ -5,7 +5,6 @@ import '../styles/convert.css';
 import { CompareSection, Faq, PricingSection } from '../components/Sections';
 import { Scaffold, SiteFooter, SiteHeader } from '../components/SiteChrome';
 import { CallLink } from '../components/CallCta';
-import { AFTER_CLOSE, MONEY_BACK, OFFER_SUMMARY } from '../offer';
 
 export default function PricingPage() {
   useEffect(() => track('pricing_view', {}, true), []);
@@ -19,11 +18,11 @@ export default function PricingPage() {
           <span className="eyebrow">Pricing</span>
           <h1>$249 a month for any firm. $1,990 a year for the first 20 founding firms.</h1>
           <p className="lede" style={{ marginBottom: 0 }}>
-            {OFFER_SUMMARY} {MONEY_BACK} {AFTER_CLOSE} The
-            website check stays free and needs no account, you can look around a <Link to="/demo">sample record</Link> or a{' '}
-            <a href="/sample-binder.pdf" target="_blank" rel="noopener">sample exam binder</a>, and you
-            can <CallLink where="pricing-hero" className="inline-link">book a 15-minute call</CallLink> with the founder before you
-            decide.
+            Everything in Plumb, for one firm, on either plan. Monthly has no contract. Founding is prepaid for the year, for the
+            first 20 firms until 30 November 2026, with the price locked and setup done with us in week one. Both come with 30
+            days money back. Not sure yet? Look at a <Link to="/demo">sample record</Link> or a{' '}
+            <a href="/sample-binder.pdf" target="_blank" rel="noopener">sample exam binder</a>, or{' '}
+            <CallLink where="pricing-hero" className="inline-link">book a 15-minute call</CallLink> before you decide.
           </p>
         </div>
       </section>
