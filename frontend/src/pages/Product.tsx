@@ -55,6 +55,17 @@ const PARTS: { h: string; p: string; cite: string }[] = [
   },
 ];
 
+const TRANSCRIPT = [
+  "If you own a small RIA and you're also the firm's CCO, this is Plumb. It checks your marketing before it goes out and keeps a dated record you can hand an examiner.",
+  'Start with something real. Here is a LinkedIn post with a client shout-out. Plumb flags it as a testimonial without the disclosures the Marketing Rule asks for, and says what to add. No account needed for this part.',
+  'Inside Plumb, the same check is the start of a review. You see each item, the rule it comes from, and how to fix it.',
+  'You decide: approve, approve with changes, or reject, with a note. The decision is dated and locked. The fixed post becomes a new version linked to this one.',
+  'Testimonials, endorsements and awards go in the register with their disclosures and agreements. The calendar is built from your firm profile: Form ADV, the IARD renewal, code of ethics reports and your annual review.',
+  'Every change is chained to the one before it. Keep your exports and any later edit shows, whoever made it.',
+  'When the exam letter comes, one click makes an indexed binder, laid out like a typical document request, with what Plumb holds and what to gather from elsewhere.',
+  'Start monthly, cancel anytime, with 30 days money back. Or book 15 minutes and we will walk through your own results with you.',
+];
+
 export default function Product() {
   useEffect(() => track('product_view', {}, true), []);
   return (
@@ -85,6 +96,39 @@ export default function Product() {
               See a sample exam binder
             </a>
           </div>
+        </div>
+      </section>
+
+      <section id="walkthrough" className="marked" style={{ paddingTop: 0 }}>
+        <div className="wrap">
+          <span className="eyebrow">Two-minute walkthrough</span>
+          <h2>See it on a sample firm.</h2>
+          <p className="quiet" style={{ fontSize: 15.5, maxWidth: 680 }}>
+            A paste check, a review and a locked decision, the registers and calendar, the evidence chain, and the exam binder,
+            recorded on the fictional Sample Advisers LLC. Captions are on the video.
+          </p>
+          <div className="frame" style={{ marginTop: 24 }}>
+            <video
+              controls
+              playsInline
+              preload="none"
+              poster="/walkthrough/poster.jpg"
+              width={1280}
+              height={720}
+              style={{ display: 'block', width: '100%', height: 'auto', background: '#111' }}
+            >
+              <source src="/walkthrough/walkthrough.mp4" type="video/mp4" />
+              <a href="/walkthrough/walkthrough.mp4">Download the walkthrough (MP4, 1 min 50 s)</a>
+            </video>
+          </div>
+          <details style={{ marginTop: 16 }}>
+            <summary className="quiet">Read the transcript</summary>
+            {TRANSCRIPT.map((t) => (
+              <p className="quiet" key={t} style={{ fontSize: 15 }}>
+                {t}
+              </p>
+            ))}
+          </details>
         </div>
       </section>
 
