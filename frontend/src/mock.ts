@@ -573,7 +573,7 @@ export async function mockFetch(method: string, rawPath: string, body?: unknown)
   // ---------------------------------------------------------------- public
   if (path === '/api/health') return json({ ok: true });
   if (path === '/api/pricing')
-    return json({ monthly_usd: 249, founding_usd_per_year: 1990, founding_remaining: foundingRemaining, founding_total: 20, guarantee_days: 30, founding_closes: '2026-11-30', founding_open: true });
+    return json({ monthly_usd: 249, founding_usd_per_year: 1990, founding_remaining: foundingRemaining, founding_total: 20, guarantee_days: 30, founding_closes: '2027-01-31', founding_open: true });
   if (path === '/api/call-request' && method === 'POST') return json({ ok: true });
   if (path === '/api/call-slots') {
     // weekdays 14:00-18:00 UTC, from two days out, 15-minute slots

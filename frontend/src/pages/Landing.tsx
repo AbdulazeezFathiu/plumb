@@ -401,7 +401,7 @@ export default function Landing() {
               <b>Monthly, {usd(p.monthly_usd)} a month.</b> No contract, cancel any time.
             </li>
             <li>
-              <b>Founding, {usd(p.founding_usd_per_year)} a year, prepaid.</b> For the first 20 firms, until 30 November 2026.
+              <b>Founding, {usd(p.founding_usd_per_year)} a year, prepaid.</b> For the first 20 firms, until 31 January 2027.
               Price locked while subscribed, setup with us in week one, and the binder complete in 14 days or your money back.{' '}
               {BINDER_SCOPE}
             </li>

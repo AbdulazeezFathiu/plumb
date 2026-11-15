@@ -22,8 +22,8 @@ export const SITE = {
   foundingUsdPerYear: 1990,
   foundingSeats: 20,
   /** Founding pricing closes to new firms after this day (must match FOUNDING_CLOSES in the backend). */
-  foundingCloses: '2026-11-30',
-  foundingClosesLong: '30 November 2026',
+  foundingCloses: '2027-01-31',
+  foundingClosesLong: '31 January 2027',
   guaranteeDays: 30,
   /** Date the facts on the public pages (prices, rules, competitors) were last checked. */
   reviewed: '2026-11-06',
@@ -171,7 +171,7 @@ export function headFor(pathname: string): Head {
     return {
       title: 'Pricing · Plumb: $249 a month or $1,990 a year',
       description:
-        '$249 a month for any firm, or $1,990 a year for the first 20 founding firms until 30 November 2026, with the binder complete in 14 days or money back.',
+        '$249 a month for any firm, or $1,990 a year for the first 20 founding firms until 31 January 2027, with the binder complete in 14 days or money back.',
       path,
       ogType: 'website',
       jsonLd: graph(software, faqPage(FAQ, '/pricing'), crumbs([['Plumb', '/'], ['Pricing', '/pricing']])),

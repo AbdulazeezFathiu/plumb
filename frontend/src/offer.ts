@@ -5,10 +5,10 @@
    offer cannot drift between pages. Change the wording here, nowhere else.
 
    Facts behind the words (keep them true to the code):
-     - backend/app/config.py: FOUNDING_SEATS_LIMIT 20, FOUNDING_CLOSES 2026-11-30, GUARANTEE_DAYS 30,
+     - backend/app/config.py: FOUNDING_SEATS_LIMIT 20, FOUNDING_CLOSES 2027-01-31, GUARANTEE_DAYS 30,
        FOUNDING_USD_PER_YEAR 1990; the monthly price is STRIPE_PRICE_MONTHLY ($249).
      - backend/app/routers/billing.py: checkout refuses the founding plan once the offer closes or the
-       places are taken, so after 30 November 2026 new firms can only buy monthly (there is no other
+       places are taken, so after 31 January 2027 new firms can only buy monthly (there is no other
        annual price). upgrade_eligibility(): a monthly plan that started before the close may move to
        Founding within 60 days of its first monthly payment, while a founding place is free.
    Never call the binder ready for an exam: the guarantee is about the binder being complete, not about an exam. */
@@ -17,7 +17,7 @@ export const OFFER = {
   monthlyUsd: 249,
   foundingUsdPerYear: 1990,
   foundingFirms: 20,
-  closesLong: '30 November 2026',
+  closesLong: '31 January 2027',
   guaranteeDays: 30,
   upgradeDays: 60,
   binderDays: 14,
@@ -40,7 +40,7 @@ export const BINDER_SCOPE =
 
 /** The upgrade path in full. */
 export const UPGRADE_PATH =
-  'Start on monthly before 30 November 2026 and you can upgrade to Founding from your billing page within 60 days of your first monthly payment, while a founding place is free, even after the offer has closed to new firms. The Founding price and the Founding Firm terms then apply from the day you upgrade.';
+  'Start on monthly before 31 January 2027 and you can upgrade to Founding from your billing page within 60 days of your first monthly payment, while a founding place is free, even after the offer has closed to new firms. The Founding price and the Founding Firm terms then apply from the day you upgrade.';
 
 /** The upgrade path in one line. */
 export const UPGRADE_SHORT =
@@ -52,8 +52,8 @@ export const MONEY_BACK =
 
 /** What can be bought once the Founding offer closes. */
 export const AFTER_CLOSE =
-  'After 30 November 2026, Plumb is monthly only for new firms, at $249 a month: there is no annual plan once the Founding offer closes. Founding firms keep their price, and monthly firms that started before the close keep their 60-day upgrade window, while a founding place is free.';
+  'After 31 January 2027, Plumb is monthly only for new firms, at $249 a month: there is no annual plan once the Founding offer closes. Founding firms keep their price, and monthly firms that started before the close keep their 60-day upgrade window, while a founding place is free.';
 
 /** The offer in one sentence, for summaries (llms.txt, meta text). */
 export const OFFER_SUMMARY =
-  'Plumb is $249 a month for any firm. Until 30 November 2026, the first 20 firms can instead take the Founding plan at $1,990 a year, prepaid, with the price locked while subscribed, setup with us in week one, and the binder complete in 14 days or their money back.';
+  'Plumb is $249 a month for any firm. Until 31 January 2027, the first 20 firms can instead take the Founding plan at $1,990 a year, prepaid, with the price locked while subscribed, setup with us in week one, and the binder complete in 14 days or their money back.';

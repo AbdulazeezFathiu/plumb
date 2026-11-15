@@ -53,7 +53,7 @@ export default function Body() {
         <a href="https://www.comply.com/products/comply-ria/">Comply for RIA</a> (formerly RIA in a Box) or{' '}
         <a href="https://smart-ria.com/">Smartria</a>, a focused tool such as Plumb, or spreadsheets and a
         shared drive. Only Plumb's price is published: $249 a month, or $1,990 a year for the first 20
-        founding firms (founding pricing closes 30 November 2026). For the others we give reported ranges from our own research, which you must confirm
+        founding firms (founding pricing closes 31 January 2027). For the others we give reported ranges from our own research, which you must confirm
         with the vendor.
       </p>
 

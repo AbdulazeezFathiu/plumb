@@ -19,7 +19,7 @@ export default function PricingPage() {
           <h1>$249 a month for any firm. $1,990 a year for the first 20 founding firms.</h1>
           <p className="lede" style={{ marginBottom: 0 }}>
             Everything in Plumb, for one firm, on either plan. Monthly has no contract. Founding is prepaid for the year, for the
-            first 20 firms until 30 November 2026, with the price locked and setup done with us in week one. Both come with 30
+            first 20 firms until 31 January 2027, with the price locked and setup done with us in week one. Both come with 30
             days money back. Not sure yet? Look at a <Link to="/demo">sample record</Link> or a{' '}
             <a href="/sample-binder.pdf" target="_blank" rel="noopener">sample exam binder</a>, or{' '}
             <CallLink where="pricing-hero" className="inline-link">book a 15-minute call</CallLink> before you decide.

@@ -36,7 +36,7 @@ def post_event(etype, obj, eid=None):
 def test_pricing_public(client):
     p = client.get("/api/pricing").json()
     assert p == {"monthly_usd": 249, "founding_usd_per_year": 1990, "founding_remaining": 20, "founding_total": 20,
-                 "guarantee_days": 30, "founding_closes": "2026-11-30", "founding_open": p["founding_open"]}
+                 "guarantee_days": 30, "founding_closes": "2027-01-31", "founding_open": p["founding_open"]}
 
 
 def test_founding_closes_after_deadline(client, settings_env):
@@ -248,7 +248,7 @@ def test_upgrade_allowed_after_close_if_monthly_started_before(client, stripe_on
     from datetime import datetime, timedelta, timezone
     from app.routers.billing import upgrade_eligibility
 
-    s = settings_env(FOUNDING_CLOSES="2026-11-30")
+    s = settings_env(FOUNDING_CLOSES="2027-01-31")
     closes = s.founding_closes_at
     fid = _monthly_firm(client)
     ev = db.execute(select(BillingEvent).where(BillingEvent.firm_id == fid,

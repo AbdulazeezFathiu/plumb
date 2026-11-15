@@ -132,7 +132,7 @@ export function Terms() {
 
       <h2 id="founding">4A. Founding Firm terms</h2>
       <p>
-        These apply to firms on the Founding plan, open to the first 20 firms until 30 November 2026. {UPGRADE_PATH} On
+        These apply to firms on the Founding plan, open to the first 20 firms until 31 January 2027. {UPGRADE_PATH} On
         upgrade, Stripe charges the Founding price less a credit for the unused part of the current month, and the 14-day
         binder guarantee applies from that day. {AFTER_CLOSE}
       </p>

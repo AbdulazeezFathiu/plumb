@@ -18,7 +18,7 @@ import { Break } from './Break';
 import { CallLink } from './CallCta';
 import '../styles/home.css';
 
-/** "30 November 2026" from "2026-11-30" (no Date, so server and browser render the same). */
+/** "31 January 2027" from "2027-01-31" (no Date, so server and browser render the same). */
 export function longDay(iso: string | null | undefined): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
   if (!m) return '';
@@ -35,7 +35,7 @@ const DEFAULT_PRICING: Pricing = {
   founding_usd_per_year: 1990,
   founding_remaining: -1,
   founding_total: 20,
-  founding_closes: '2026-11-30',
+  founding_closes: '2027-01-31',
   founding_open: true,
   guarantee_days: 30,
 };

@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     STRIPE_PRICE_FOUNDING: str = ""
     FOUNDING_SEATS_LIMIT: int = 20
     # Last day (inclusive, US Eastern) new firms can choose the founding price. Empty = no deadline.
-    FOUNDING_CLOSES: str = "2026-11-30"
+    FOUNDING_CLOSES: str = "2027-01-31"
     MONTHLY_USD: int = 249
     FOUNDING_USD_PER_YEAR: int = 1990
     GUARANTEE_DAYS: int = 30
