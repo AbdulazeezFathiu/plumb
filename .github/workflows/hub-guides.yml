@@ -1,0 +1,36 @@
+# Rebuild the site when the marketing agency publishes or retires a guide in the hub.
+# The build pulls hub guides itself (frontend/scripts/sync-guides.mjs); this only notices that the hub's published
+# list changed and records it in frontend/hub-guides.lock, and that commit makes Vercel rebuild production.
+# It stands in for a Vercel deploy hook (which needs a Vercel login to create). No secrets; $0 (a few seconds per run).
+name: hub-guides
+on:
+  schedule:
+    - cron: "17 */2 * * *"   # every 2 hours
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency: hub-guides
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare the hub's published guides with the last build's
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 60 -o /tmp/hub.json https://hub-0g31.onrender.com/seller/public/content/plumb \
+            || { echo "hub unreachable: try again next run"; exit 0; }
+          python3 - <<'PY' > /tmp/hub-guides.lock
+          import json
+          d = json.load(open("/tmp/hub.json"))
+          for i in sorted(d.get("items") or [], key=lambda x: x["slug"]):
+              print(i["slug"], i.get("updated_at") or "")
+          PY
+          if cmp -s /tmp/hub-guides.lock frontend/hub-guides.lock; then echo "no change"; exit 0; fi
+          cp /tmp/hub-guides.lock frontend/hub-guides.lock
+          git config user.name "Subomi-olagoke"
+          git config user.email "solagoke21@gmail.com"
+          git add frontend/hub-guides.lock
+          git commit -m "Guides: the hub's published list changed, rebuild ($(wc -l < frontend/hub-guides.lock | tr -d ' ') hub guides)"
+          git push
