@@ -26,7 +26,7 @@ def test_admin_funnel_counts_and_excludes_internal(client, settings_env, db):
     _ev(db, "landing_view", visit="v2", ref="google.com")
     _ev(db, "scan_created", source="server")
     _ev(db, "scan_finished", source="server", props={"findings": 2})
-    _ev(db, "report_viewed", visit="v1")
+    _ev(db, "report_viewed", visit="v1", src="email")
     _ev(db, "report_cta", visit="v1", props={"cta": "signup"})
     _ev(db, "text_checked", source="server")
     _ev(db, "paid", source="server", firm_id=smoke)  # internal: excluded
@@ -51,6 +51,7 @@ def test_admin_funnel_counts_and_excludes_internal(client, settings_env, db):
     assert d["call_requested"] == 1 and d["text_checked"] == 1 and d["scans_with_findings"] == 1
     assert d["top_referrers"][0] == {"host": "linkedin.com", "events": 4}
     assert d["report_cta"] == {"signup": 1}
+    assert d["by_src"] == {"email": {"report_viewed": 1}}  # clicks from cold email links (src=email)
     assert sum(sum(v.values()) for v in d["by_day"].values()) == d["events"]
     # counts only: no emails or names anywhere in the response
     assert "@" not in r.text and "Jane" not in r.text

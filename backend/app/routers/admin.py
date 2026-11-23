@@ -58,6 +58,7 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
     rows = [e for e in every
             if (e.firm_id is None or e.firm_id not in internal) and not (e.visit and e.visit in internal_visits)]
 
+    by_src: dict[str, Counter] = defaultdict(Counter)
     by_day: dict[str, Counter] = defaultdict(Counter)
     totals: Counter = Counter()
     visits: dict[str, set] = defaultdict(set)
@@ -71,6 +72,8 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
             visits[e.name].add(e.visit)
         if e.ref:
             refs[e.ref.lower().removeprefix("www.")] += 1
+        if e.src:  # the campaign tag on the link (src=email from cold email): clicks that prove an email was read
+            by_src[e.src.lower()[:40]][e.name] += 1
         if e.name == "report_cta":
             ctas[str((e.props or {}).get("cta", "?"))] += 1
 
@@ -103,6 +106,7 @@ def funnel_report(request: Request, days: int = Query(30, ge=1, le=365), db: DBS
         "report_emails": {"requested": len(emailed), "sent": sum(1 for r in emailed if r.sent)},
         "report_cta": dict(ctas.most_common()),
         "top_referrers": [{"host": h, "events": n} for h, n in refs.most_common(15)],
+        "by_src": {k: dict(c) for k, c in sorted(by_src.items())},
     }
 
 
