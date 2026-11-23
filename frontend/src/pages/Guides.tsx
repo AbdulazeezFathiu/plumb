@@ -168,6 +168,7 @@ export function GuidePage() {
             </div>
           )}
 
+          {meta.sources.length > 0 && (
           <div className="guide-block">
             <h2>Sources</h2>
             <ol className="sources">
@@ -185,6 +186,7 @@ export function GuidePage() {
               summary, including this one.
             </p>
           </div>
+          )}
 
           <p className="disclaimer guide-disclaimer">{DISCLAIMER} This page is general information, not legal advice.</p>
 

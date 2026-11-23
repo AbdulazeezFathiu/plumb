@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "dev:mock": "VITE_MOCK=1 vite",
-    "build": "tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr --emptyOutDir && node scripts/prerender.mjs",
+    "build": "node scripts/sync-guides.mjs && tsc --noEmit && vite build && vite build --ssr src/entry-server.tsx --outDir dist-ssr --emptyOutDir && node scripts/prerender.mjs",
     "typecheck": "tsc --noEmit",
+    "sync-guides": "node scripts/sync-guides.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

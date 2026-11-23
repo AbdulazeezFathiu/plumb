@@ -3,3 +3,4 @@ dist
 screens
 .env.local
 dist-ssr
+src/content/guides-hub/

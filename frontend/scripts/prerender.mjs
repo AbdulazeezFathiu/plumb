@@ -341,7 +341,7 @@ for (const g of GUIDES) {
     toMarkdown(renderGuideBody(m.slug)),
   ];
   if (m.faq?.length) parts.push('## Questions\n\n' + m.faq.map((f) => `**${f.q}**\n${f.a}`).join('\n\n'));
-  parts.push('## Sources\n\n' + m.sources.map((s) => `- [${s.label}](${s.url})`).join('\n'));
+  if (m.sources.length) parts.push('## Sources\n\n' + m.sources.map((s) => `- [${s.label}](${s.url})`).join('\n'));
   full.push(parts.join('\n\n'));
 }
 write('llms-full.txt', full.join('\n\n---\n\n') + '\n');
